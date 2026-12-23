@@ -1,0 +1,67 @@
+<!DOCTYPE html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>TC 목록 · 디자인 시안</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font:14px/1.5 "Noto Sans KR","Malgun Gothic",sans-serif;color:#19243a;--line:#e4e8ef;--muted:#68778d;--main:#6146d9;display:flex;min-height:100vh;letter-spacing:-.025em}button,select,input{font:inherit;letter-spacing:inherit;color:inherit;background:none;border:0;cursor:pointer}button,select{border-radius:7px}button:hover,select:hover{background:#eef1f7}button:focus-visible{outline:2px solid var(--main)}svg{width:18px;height:18px;stroke-width:1.7;fill:none;stroke:currentColor;stroke-linejoin:round;stroke-linecap:round;flex-shrink:0}button,.row,h1,h2,.logo,.project,.search{display:flex;align-items:center;gap:8px}aside{width:202px;flex:none;background:#f6f7fb;border-right:1px solid var(--line);padding:23px 14px;display:flex;flex-direction:column}aside .logo{font:bold 20px Arial;letter-spacing:-.8px;padding:0 9px;gap:10px}.logo b{width:30px;height:30px;background:var(--main);border-radius:9px;color:white;display:grid;place-items:center}.logo svg{stroke-width:2.7}.project{margin:27px 1px 25px;border:1px solid #dee2eb;padding:10px;background:white;border-radius:9px;font-weight:600;font-size:13px;justify-content:space-between}.nav{display:flex;align-items:center;gap:12px;color:#4d5a71;font-weight:500;height:42px;padding:0 12px;margin-bottom:3px;border-radius:8px}.nav.on{color:#5539c5;font-weight:700;background:#eae6ff}.group{color:var(--muted);font-size:12px;font-weight:600;margin:0 12px 9px}.divider{border-top:1px solid var(--line);margin:20px 8px}.demo{margin-top:auto;padding:20px 12px 0;color:var(--muted);font-size:12px}main{flex:1;min-width:0}header{height:87px;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--line);padding:0 28px}h1{font-size:23px;font-weight:720;gap:14px}h2{font-size:18px;margin:0}small,.muted{color:var(--muted);font-size:12px;font-weight:400}.main{background:var(--main);color:white;font-weight:600;padding:9px 15px}.main:hover{background:#503abc}.main svg{width:16px}.workspace{display:flex;min-height:calc(100vh - 87px)}.tree{width:225px;flex:none;padding:24px 13px;border-right:1px solid var(--line)}.tree .row{justify-content:space-between;font-weight:650;padding:0 6px 0 12px;margin-bottom:15px}.tree button{padding:10px;width:100%;color:#44526a;gap:8px;margin:2px 0;font-size:13px}.tree .row button,.tree .fold{width:auto;padding:5px}.tree .fold{position:absolute;left:0;top:6px}.tree .fold svg{width:14px}.tree button svg{width:16px;color:#75869d}.tree button.active{color:#18253a;background:#edf1f7;font-weight:650;box-shadow:inset 3px 0 #65758e}.tree small{margin-left:auto;font-size:12px}.tree .parent{padding-left:25px}.tree .child{padding-left:45px;position:relative}.child:before{content:"";position:absolute;width:1px;height:calc(100% + 2px);background:#dce2ea;left:32px}.list{flex:1;min-width:0;padding:24px 26px}.list>.row{justify-content:space-between;min-height:32px}.count{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums;font-weight:500}.tools{margin:19px 0 16px;font-size:13px}.search,select,.outline{border:1px solid #dce1ea;border-radius:7px;color:#45526a;padding:0 11px;height:36px;background:white}input[type=search]{cursor:text;outline:none;width:100%;min-width:60px}.search:focus-within{border-color:var(--main)}.search{width:clamp(160px,21vw,320px)}.search svg{width:16px;color:#8692a8}select{padding-right:7px}input[type=checkbox]{width:15px;height:15px;margin:0;accent-color:var(--main);vertical-align:middle}table{border-collapse:collapse;width:100%;white-space:nowrap;text-align:left;font-size:13px}th,td{padding:12px 10px;border-bottom:1px solid var(--line)}th{color:#637188;font-weight:550;background:#f6f8fb;font-size:12px}th:first-child,td:first-child{width:38px;padding-left:14px}td{height:72px;color:#47556b}td:nth-child(2){min-width:175px;width:43%}tr:hover td,tr:has(:checked) td{background:#fafaff}.name{padding:0;font-size:14px;font-weight:600;color:#212d42;white-space:normal;text-align:left}.name:hover{color:var(--main);background:none;text-decoration:underline}td small{display:block;margin-top:3px}td:last-child{width:95px}td .outline{font-weight:550;color:#34435c;font-size:13px;height:31px}.dots{padding:5px;color:var(--muted)}.badge{color:#087750;background:#e6f6ef;padding:3px 8px;border-radius:5px;font:bold 11px/1.45 Arial;letter-spacing:0}.fail{color:#bb3042;background:#ffebee}.right{margin-left:auto}.bulk{font-size:13px;color:#5233bc;background:#f1efff;padding:7px 12px;margin:12px 0;border-radius:8px}.bulk button{padding:4px 9px}.foot{margin-top:18px;color:#78859a;font-size:12px}.foot span{color:#363f56}#menu{position:fixed;border:1px solid #dce1ea;background:white;box-shadow:0 8px 35px #21304d20;border-radius:10px;padding:6px;width:174px;z-index:5}#menu button{width:100%;padding:9px;font-size:13px}dialog{border:none;margin:0 0 0 auto;height:100%;max-height:100%;width:min(490px,92vw);padding:28px;color:inherit;box-shadow:-10px 0 50px #0001}dialog::backdrop{background:#141f363d}dialog .row{margin-bottom:20px}dialog p{line-height:1.8}dialog li{margin-bottom:16px}dialog a{color:var(--main)}#notice{position:fixed;bottom:28px;left:50%;transform:translateX(-50%);border-radius:9px;background:#222f49;color:white;padding:11px 18px}[hidden]{display:none!important}@media(max-width:1200px){aside{width:64px;padding:20px 10px}.nav span,.group,.demo,.project,.logo span{display:none}.logo{margin:0 -3px 29px}.tree{width:184px}.list{padding:22px 15px}}@media(max-width:900px){.workspace{display:block}.tree{width:100%;min-height:0;border-bottom:1px solid var(--line)}.list{overflow-x:auto}.tools{flex-wrap:wrap}}
+</style>
+<aside><div class="logo"><b data-icon="check"></b><span>QA Studio</span></div><div class="project">QA 스토어 검증 <i data-icon="down"></i></div><div class="group">테스트</div><div id="nav"></div><div class="demo">디자인 시안 · 예시 데이터</div></aside>
+<main><header><h1>TC 목록</h1><button class="main" onclick="demo('새 TC를 만들고 녹화 준비')"><i data-icon="plus"></i>새 녹화</button></header>
+<div class="workspace"><div class="tree"><div class="row">섹션<button title="섹션 추가" onclick="demo('현재 섹션 아래에 섹션 추가')"><i data-icon="plus"></i></button></div><div id="nodes"></div></div>
+<div class="list"><div class="row"><h2 id="title"></h2><select aria-label="스위트" id="suite"><option>모든 스위트</option><option>장바구니 회귀</option><option>상품 탐색 점검</option></select></div>
+<div class="row tools"><label class="search"><i data-icon="search"></i><input id="query" type="search" placeholder="TC 이름 검색"></label><div class="row"><select id="status" aria-label="상태"><option>모든 상태</option><option>승인본 있음</option><option>초안</option><option>검토 대기</option><option>녹화 미완료</option><option>보관</option></select><select aria-label="정렬" id="sort"><option>최근 실행순</option><option>이름순</option></select></div></div>
+<div class="row bulk" id="bulk" hidden></div>
+<table><thead><tr><th><input aria-label="현재 페이지 전체 선택" id="all" type="checkbox"></th><th>테스트 케이스</th><th>대상</th><th>버전</th><th>최근 실행</th><th></th></tr></thead><tbody id="rows"></tbody></table><div class="row foot" id="foot"></div></div></div></main>
+<div id="menu" hidden></div><dialog id="panel"></dialog><div id="notice" hidden role="status"></div>
+<script>
+const $=s=>document.getElementById(s)
+const icons={check:'M5 12l4 4L20 5',plus:'M12 4v16M4 12h16',down:'M6 9l6 6 6-6',right:'M9 6l6 6-6 6',grid:'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',list:'M8 5h13M8 12h13M8 19h13M3 5h.8M3 12h.8M3 19h.8',layer:'M2 7l10-5 10 5-10 5z M2 12l10 5 10-5 M2 17l10 5 10-5',play:'M6 3l14 9-14 9Z',graph:'M3 20h18M5 16v-6M12 16V3M19 16V7',phone:'M7 2h10q1 0 1 1v18q0 1-1 1H7q-1 0-1-1V3q0-1 1-1M11 19h2',settings:'M3 7h5m5 0h8M3 17h10m5 0h3M8 7a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0M13 17a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0',folder:'M2 6a2 2 0 0 1 2-2h5l3 3h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2Z',search:'M17 17l5 5M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 1 1 15 0',more:'M4 12h.1M12 12h.1M20 12h.1',book:'M4 3h11l5 5v13H4zM14 3v6h6M8 13h8M8 17h6'}
+const icon=k=>'<svg aria-hidden="true" viewBox="0 0 24 24"><path '+(k==='more'?'style="stroke-width:4"':'')+' d="'+icons[k]+'"/></svg>'
+document.querySelectorAll('i,b').forEach(e=>e.tagName==='B'?e.innerHTML=icon(e.dataset.icon):e.outerHTML=icon(e.dataset.icon))
+$('nav').innerHTML=['프로젝트 개요','TC 목록','스위트','테스트 실행','리포트','실행 환경','TC 원문 관리','프로젝트 설정'].map((x,i)=>(i===5?'<div class="divider"></div><div class="group">관리</div>':'')+'<div class="nav '+(i===1?'on':'')+'">'+icon(['grid','list','layer','play','graph','phone','book','settings'][i])+'<span>'+x+'</span></div>').join('')
+const folders=['전체 TC','상품 탐색','검색','상품 상세','장바구니','찜 목록','미분류']
+const data=[
+['무선 마우스 2개 담기 및 합계 검증',4,'v3','검토 대기','PASS','오늘 20:21'],
+['무선 마우스 상세 가격 확인',3,'v2','승인본 있음','PASS','오늘 16:32'],
+['상품명으로 검색 후 결과 확인',2,'v4','승인본 있음','PASS','오늘 15:10'],
+['장바구니에서 상품 삭제',4,'v2','검토 대기','FAIL','어제 17:42'],
+['검색 결과가 없을 때 안내 문구 확인',2,'v1','초안','PASS','어제 14:20'],
+['찜 목록에 상품 추가',5,'v1','초안','',''],
+['입력장치 필터 적용',1,'v1','녹화 미완료','',''],
+['비회원 주문 진입 화면 확인',6,'v1','초안','','']]
+let here=0,fold=false,picks=new Set(),visible=[],tid;
+function demo(s){clearTimeout(tid);$('notice').textContent='시안에서의 동작 · '+s;$('notice').hidden=false;tid=setTimeout(()=>$('notice').hidden=true,2100)}
+function match(i,j){return i===0||j===i||(i===1&&[2,3].includes(j))}
+function draw(){
+ picks.clear();const suite=$('suite').selectedIndex
+ const pool=data.map((_,i)=>i).filter(i=>!suite||match(suite===1?4:1,data[i][1]))
+ $('nodes').innerHTML=folders.map((s,i)=>(fold&&(i===2||i===3))?'':'<div style="position:relative">'+(i===1?'<button class="fold" aria-expanded="'+!fold+'" aria-label="상품 탐색 접기 또는 펼치기" onclick="fold=!fold;draw()">'+icon(fold?'right':'down')+'</button>':'')+'<button class="'+(i===2||i===3?'child':i&&i!==6?'parent':'')+(here===i?' active':'')+'" onclick="here='+i+';draw()">'+icon(!i?'grid':i===6?'book':'folder')+s+'<small>'+pool.filter(k=>match(i,data[k][1])).length+'</small></button></div>').join('')
+ visible=pool.filter(i=>match(here,data[i][1])&&data[i][0].includes($('query').value.trim())&&(!$('status').selectedIndex||$('status').value===data[i][3]))
+ if($('sort').selectedIndex)visible.sort((a,b)=>data[a][0].localeCompare(data[b][0],'ko'))
+ $('title').innerHTML=folders[here]+' <span class="count">'+visible.length+'개</span>'
+ $('rows').innerHTML=visible.map(i=>{const [name,f,v,state,r,t]=data[i];return '<tr><td><input type="checkbox" aria-label="'+name+' 선택" onchange="this.checked?picks.add('+i+'):picks.delete('+i+');bulk()"></td><td><button class="name" onclick="detail('+i+')">'+name+'</button><small>'+folders[f]+'</small></td><td>Android</td><td>'+v+'<small>'+state+'</small></td><td>'+(r?'<span class="badge '+(r==='FAIL'?'fail':'')+'">'+r+'</span><small>'+t+'</small>':'<small>실행 전</small>')+'</td><td><div class="row"><button class="outline" onclick="detail('+i+')">상세</button><button class="dots" aria-label="더보기" onclick="more(this,'+i+')">'+icon('more')+'</button></div></td></tr>'}).join('')||'<tr><td colspan="6">조건에 맞는 TC가 없습니다.</td></tr>'
+ $('foot').innerHTML='총 '+visible.length+'개'+(visible.length?' <span>1 – '+visible.length+'</span>':'')
+ bulk()
+}
+function bulk(){
+ const n=picks.size
+ $('all').checked=n>0&&n===visible.length;$('all').indeterminate=n>0&&n<visible.length;$('all').disabled=!visible.length
+ $('bulk').hidden=!n
+ $('bulk').innerHTML='<b>'+n+'개 선택</b><div class="row">'+['실행 준비','섹션 이동','복제','보관'].map(s=>'<button onclick="demo(this.textContent)">'+s+'</button>').join('')+'<button onclick="draw()">선택 해제</button></div>'
+}
+$('all').onchange=()=>{picks=new Set($('all').checked?visible:[]);document.querySelectorAll('#rows input').forEach(el=>el.checked=$('all').checked);bulk()}
+;['suite','query','status','sort'].forEach(k=>$(k).oninput=draw)
+function more(btn,i){
+ const m=$('menu'),rect=btn.getBoundingClientRect()
+ if(!m.hidden&&m.dataset.for===String(i)){m.hidden=true;return}
+ m.dataset.for=i;m.hidden=false
+ m.innerHTML=[data[i][4]?'다시 녹화':'녹화 준비',...(data[i][4]?['시범 실행 준비']:[]),...(data[i][3]==='검토 대기'?['검토']:[]),'TC 정보 편집','ID 복사'].map(s=>'<button onclick="demo(this.textContent)">'+s+'</button>').join('')
+ m.style.right=innerWidth-rect.right+'px';m.style.top=Math.min(rect.bottom+4,innerHeight-m.offsetHeight-10)+'px'
+}
+function detail(i){
+ const [name,f,v,state,r]=data[i],panel=$('panel')
+ panel.innerHTML='<div class="row"><b>TC 상세</b><button class="right outline" onclick="this.closest(&quot;dialog&quot;).close()">닫기 ×</button></div><small>'+folders[f]+'　/　Android</small><h2>'+name+'</h2><p>'+v+' · '+state+'</p>'+(i===0?'<h3>녹화 단계</h3><ol><li>입력장치 카테고리를 탭합니다.</li><li>무선 마우스 상품 상세를 엽니다.</li><li>장바구니에 상품을 담습니다.</li><li>수량을 2개로 늘립니다.</li></ol><h3>최종 어설션</h3><p>무선 마우스 2개와 상품 합계 49,800원이 표시되는지 확인합니다.</p><a href="../cart-paid/index.html#recording">실제 녹화 증거 보기 ↗</a>':'<p class="muted">목록 배치 확인용 예시입니다.</p>')
+ panel.showModal()
+}
+document.addEventListener('click',e=>{if(!e.target.closest('.dots'))$('menu').hidden=true})
+document.addEventListener('keydown',e=>{if(e.key==='Escape')$('menu').hidden=true})
+window.addEventListener('scroll',()=>$('menu').hidden=true)
+draw()
+</script></html>

@@ -1,0 +1,81 @@
+{
+  "recording": "2798b179-411a-43eb-aeff-5ada22011628",
+  "execution": "0524859e-1961-4a27-bbff-cdb71d9f0e64",
+  "attempt": "2d534cb3-5798-4c26-88b7-187754e1a66d",
+  "checks": [
+    {
+      "index": 1,
+      "check_id": "price",
+      "status": "violated",
+      "reason": "XML 텍스트가 기대값과 다릅니다.",
+      "method": "XML 요소 검증",
+      "expected": "25,900원",
+      "target": "com.aiqa.testshop:id/product_price",
+      "stamp": "2026-12-22T11:52:59.167136+00:00",
+      "artifact": "f232e442-65db-4e90-8662-f14b4c1094b8",
+      "findings": [],
+      "markers": [
+        {
+          "kind": "box",
+          "bounds": [
+            53,
+            1258,
+            1027,
+            1351
+          ],
+          "index": 1,
+          "size": [
+            1080,
+            2400
+          ]
+        }
+      ]
+    }
+  ],
+  "recording_marker": {
+    "kind": "tap",
+    "size": [
+      1080,
+      2400
+    ],
+    "x": 290,
+    "y": 1228,
+    "x2": null,
+    "y2": null,
+    "confirmed": true
+  },
+  "execution_marker": {
+    "kind": "tap",
+    "size": [
+      1080,
+      2400
+    ],
+    "x": 290,
+    "y": 1228,
+    "x2": null,
+    "y2": null,
+    "confirmed": true
+  },
+  "images": [
+    {
+      "role": "recording",
+      "id": "3cdb4f1a-7853-44e4-9325-417a264e2013",
+      "hash": "sha256:9e1c81f0e7aefc944a06c2f58d804c81c2a3abafaa63f16374cf72793efba3ff",
+      "time": "2026-12-22T11:52:23.319217+00:00"
+    },
+    {
+      "role": "replay",
+      "id": "42c7b26c-9fd2-41ee-b563-9e99288be718",
+      "hash": "sha256:8d4a2c873c413ad0b9cc92b2b01ab5df1ee902cdb69b84e2accd24260449628e",
+      "time": "2026-12-22T11:53:01.384195+00:00"
+    },
+    {
+      "role": "assertion",
+      "id": "f232e442-65db-4e90-8662-f14b4c1094b8",
+      "hash": "sha256:f41502c70b29e4c06465e61f2155248920fc0d2b87eb67290c0234601de50613",
+      "time": "2026-12-22T11:53:01.384195+00:00"
+    }
+  ],
+  "mode": "scripted authoring, actual ADB recording and replay, deterministic XML check",
+  "result": "FAIL"
+}

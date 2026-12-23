@@ -67,6 +67,27 @@ def observe(handler,targets):
     return reads
 
 
+def test_bound_check_commits_the_frame_captured_with_its_xml(recorded, tmp_path):
+    from types import SimpleNamespace
+    handler, job, _, _ = prepared(recorded, tmp_path, verification=deterministic())
+    frame = _observation(geometry=_geometry(physical=(1000,2000), model=(500,1000)))
+    target = AndroidHierarchyTarget('com.example.app:id/query', 'available', 'mouse', bounds=(10,35,90,60))
+    def paired(**kwargs):
+        assert kwargs['resource_ids'] == (target.resource_id,)
+        return SimpleNamespace(snapshot=AndroidHierarchy(0,(target,)), observation=frame,
+                               captured_at=frame.captured_at)
+    handler.context.hierarchy_capture = paired
+    result = handler.handle(job)
+    assertion = next(r for r in result.check_results if r['result']['check_id'] == 'c1')
+    evidence = {item['role']:item for item in result.evidence_artifacts if item['action_id'] == assertion['action_id']}
+    assert [item['filename'] for item in result.evidence_artifacts if item['role']=='after'] == ['a2-after.png','a5-after.png']
+    assert sum(item['role']=='before' for item in result.evidence_artifacts) == 5
+    basis = json.loads(assertion['result']['sanitized_observed'])
+    assert basis['bounds'] == [10,35,90,60]
+    assert basis['image_hash'] == evidence['after']['declared_hash']
+    assert ('after=' + frame.captured_at) in base64.b64decode(evidence['log']['body_b64']).decode()
+
+
 def test_unapproved_policy_keeps_required_unknown_and_does_not_read(recorded,tmp_path):
     handler,job,calls,pngs=prepared(recorded,tmp_path)
     reads=observe(handler,{});result=handler.handle(job)

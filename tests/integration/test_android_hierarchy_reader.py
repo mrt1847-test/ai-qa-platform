@@ -141,7 +141,7 @@ def test_prepared_worker_exposes_same_shared_reader_without_running_it_at_build(
     assert handler.authoring_calls_seen==handler.verifier_calls==handler.healer_calls==0
 
 
-def test_existing_recording_capture_stays_png_only(source):
+def test_unbound_capture_for_app_preparation_stays_png_only(source):
     from aiqa.worker.android_jobs import _live_android_capture_pair
     fake,_=source
     capture,_=_live_android_capture_pair(adb_path=Path('C:/sdk/adb.exe'),serial='emulator-5580',expected_avd='AIQA_API36')

@@ -17,6 +17,7 @@ class AndroidHierarchyTarget:
     selected:bool|None=None
     focused:bool|None=None
     visible:bool|None=None
+    bounds:tuple[int,int,int,int]|None=None
 
 
 @dataclass(frozen=True,slots=True)
@@ -35,7 +36,9 @@ def _target(resource,attrs):
         flags.append(None if value is None else value=='true')
     text=attrs.get('text')
     if text is not None and len(text.encode('utf-8'))>MAX_TEXT_BYTES:return AndroidHierarchyTarget(resource,'unavailable')
-    return AndroidHierarchyTarget(resource,'available',text,*flags)
+    match = re.fullmatch(r"\[([0-9]{1,6}),([0-9]{1,6})\]\[([0-9]{1,6}),([0-9]{1,6})\]", attrs.get("bounds", ""))
+    bounds = tuple(map(int, match.groups())) if match else None
+    return AndroidHierarchyTarget(resource,'available',text,*flags,bounds=bounds)
 
 
 def parse_android_hierarchy(raw:bytes,*,package:str,resource_ids:tuple[str,...],rotation:int)->AndroidHierarchy:

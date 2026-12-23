@@ -1,0 +1,28 @@
+<section class="tc-detail-body" data-panel-content>
+  <div class="tc-heading"><span class="tc-kicker">실행 결과 · {{ items|length }} TC</span>
+    <h2>{{ run_name or "테스트 수행" }}</h2>
+    <p>{{ requested_at }} · 완료 {{ done_count }} · 성공 {{ pass_count }}{% if suite_name %} · {{ suite_name }}{% endif %}</p>
+    {% if not run_controls %}<a href="/ui/projects/{{ project_id }}/executions/{{ execution_id }}">실행 관리 열기</a>{% endif %}
+  </div>
+  <ol class="tc-run-list">
+    {% for item in items %}
+    <li {% if item.selected %}data-selected="true"{% endif %}>
+      <span class="tc-number">{{ loop.index }}</span>
+      <div><strong>{{ item.case_name }}</strong>
+        <small>{{ item.entry_id }} · {{ item.phase }} · 이벤트 {{ item.event_count }}</small>
+        {% if item.skip_reason %}<small>건너뜀 사유 {{ item.skip_reason }} · {{ item.skip_actor }}</small>{% endif %}
+      </div>
+      <span class="tc-state" data-state="{{ item.core_result }}">{{ item.core_result or {'running':'진행 중','waiting':'대기','done':'판정 대기'}.get(item.list_state, '미확정') }}</span>
+      <a class="tc-detail" data-panel="steps" aria-label="{{ item.case_name }} 단계별 결과와 증거 보기" href="/ui/projects/{{ project_id }}/case-runs/{{ item.case_run_id }}">상세</a>
+      {% if run_controls %}
+      <details class="tc-run-meta"><summary>항목 관리</summary>
+        <p>항목 {{ item.case_run_id }} · 항목 id {{ item.entry_id }} · 승인 버전 {{ item.case_version_id }} · 승인 {{ item.approval_id }}</p>
+        <p>결과 {{ item.core_result }} · 현재 화면 {{ item.screen }} · 경과 {{ item.elapsed }} · 자원 {{ item.resource }} · 단계 {{ item.phase }} · 호출 {{ item.calls }} · 취소 단계 {{ item.cancel_label }}</p>
+        <button type="button" data-cancel-item="{{ item.case_run_id }}">항목 취소</button>
+        <button type="button" data-skip-item="{{ item.case_run_id }}">건너뛰기</button>
+      </details>
+      {% endif %}
+    </li>
+    {% else %}<li>실행에 포함된 TC가 없습니다.</li>{% endfor %}
+  </ol>
+</section>

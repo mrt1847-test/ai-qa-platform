@@ -65,7 +65,7 @@
       var fallbackState=entry.dispatch_state==='observed'&&entry.before==='stored'&&entry.after==='stored'&&entry.log==='stored'?'화면·로그 수신':stateLabels[entry.dispatch_state]||'상태 확인 필요';
       var state=textNode('small',entry.state_label||fallbackState,'data-dispatch');
       state.setAttribute('data-dispatch-state',entry.dispatch_state);link.appendChild(state);
-      link.appendChild(textNode('small','이전 '+(entry.before_label||shotLabels[entry.before]||'확인 필요')+' · 이후 '+(entry.after_label||shotLabels[entry.after]||'확인 필요')+' · 로그 '+(entry.log_label||shotLabels[entry.log]||'확인 필요'),'data-shot-state'));
+      link.appendChild(textNode('small','화면 '+(entry.before_label||shotLabels[entry.before]||'확인 필요')+' · 로그 '+(entry.log_label||shotLabels[entry.log]||'확인 필요'),'data-shot-state'));
       if(entry.error_text)link.appendChild(textNode('small','오류 '+entry.error_text,'data-error'));
       else if(entry.check_status)link.appendChild(textNode('small','검증 '+(entry.check_label||checkLabels[entry.check_status]||'확인 필요'),'data-check'));
       fragment.appendChild(link);

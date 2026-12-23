@@ -158,6 +158,23 @@ def _validate_result(connection, owner, source, item):
     return check, stored_method, refs
 
 
+def _xml_observation(connection, finish, source, item, check, refs):
+    from aiqa.contracts.check_evidence import xml_basis
+    result = item['result']
+    if (not result['sanitized_observed'] or source.binding is None
+            or result['reason'] not in {'exact_text_match','text_mismatch','state_match','state_mismatch'}
+            or result['status'] not in {'satisfied','violated'}):
+        return ''
+    target = dict(source.binding.targets).get(check['id'])
+    rows = connection.execute("""SELECT artifact_id,content_hash FROM artifact_objects
+        WHERE project_id=? AND attempt_id=? AND action_id=? AND owner_kind='ITEM'
+        AND role='after' AND media_type='image/png' AND acked=1 AND status='ready'""",
+        (str(finish.project_id), str(finish.attempt_id), item['action_id'])).fetchall()
+    if len(rows) != 1 or rows[0][0] not in refs:
+        return ''
+    return xml_basis(result['sanitized_observed'], target, rows[0][1])
+
+
 def persist_replay_check_results(connection, finish):
     """Persist normalized rows and return the required-check aggregate, or legacy None.
 
@@ -192,9 +209,10 @@ def persist_replay_check_results(connection, finish):
             continue
         result = item['result']
         connection.execute("""INSERT INTO check_results(project_id,attempt_id,action_id,check_id,status,method,
-            expected_snapshot,sanitized_observed,reason,artifact_refs,observed_at) VALUES(?,?,?,?,?,?,?,'',?,?,?)""",
+            expected_snapshot,sanitized_observed,reason,artifact_refs,observed_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)""",
             (str(finish.project_id), str(finish.attempt_id), item['action_id'], check['id'], result['status'], method,
-             check['expected'], result['reason'], json.dumps(refs, separators=(',', ':')), result['observed_at']))
+             check['expected'], _xml_observation(connection, finish, source, item, check, refs),
+             result['reason'], json.dumps(refs, separators=(',', ':')), result['observed_at']))
     statuses = []
     for check_id, (check, phase, step_id) in source.checks().items():
         row = connection.execute('SELECT action_id,status,method,expected_snapshot,reason,observed_at FROM check_results WHERE project_id=? AND attempt_id=? AND check_id=?', (str(finish.project_id), str(finish.attempt_id), check_id)).fetchone()

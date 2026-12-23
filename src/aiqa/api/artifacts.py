@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import base64
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timezone
 from uuid import UUID, uuid4
 
@@ -283,6 +283,11 @@ class _ActionView:
     check_status: str
     error_text: str
     detail: object | None = None
+    checks: tuple = ()
+    reference: _ActionView | None = None
+    source_action_id: str = ""
+    recording_id: str = ""
+    markers: tuple = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -356,12 +361,14 @@ def _viewer(connection: object, root: object, project_id: UUID, selection: Evide
         SELECT action_id, role, artifact_id, object_key, content_hash, status, custody, stored_at, media_type
         FROM artifact_objects
         WHERE project_id = ? AND attempt_id = ? AND owner_kind = ? AND owner_id = ?
+        ORDER BY stored_at, artifact_id
         """,
         (str(project_id), selection.attempt_id, selection.owner_kind, selection.owner_id),
     ).fetchall()
     checks = connection.execute(  # type: ignore[attr-defined]
         """
-        SELECT action_id, status, reason
+        SELECT action_id, status, reason, check_id, method, expected_snapshot, sanitized_observed,
+               artifact_refs, observed_at
         FROM check_results
         WHERE project_id = ? AND attempt_id = ?
         ORDER BY check_id
@@ -369,22 +376,68 @@ def _viewer(connection: object, root: object, project_id: UUID, selection: Evide
         (str(project_id), selection.attempt_id),
     ).fetchall()
     by_action: dict[str, dict[str, object]] = {}
+    after_files = {}
     for item in files:
         if artifact_ids is not None and str(item[2]) not in artifact_ids:
             continue
         by_action.setdefault(str(item[0] or ""), {})[str(item[1])] = item
-    check_by_action = {str(item[0]): (str(item[1]), str(item[2])) for item in checks}
+        if item[1] == "after":
+            after_files.setdefault(item[0], {})[item[2]] = item
+    from aiqa.api.step_comparison import check_view, recording_attempt, referenced_ids, replay_detail, replay_steps
+    check_by_action = {}
+    for item in checks:
+        check_by_action.setdefault(str(item[0]), []).append(item)
+    mapping, targets = replay_steps(connection, project_id, selection)
+    references = {}
+    if mapping and artifact_ids is None:
+        recording = next(iter(mapping.values()))[0]
+        ids = {step.action_id for _, step in mapping.values()}
+        attempt = recording_attempt(connection, project_id, recording, ids)
+        if attempt:
+            source = EvidenceViewerSelection("REC", recording, attempt, "")
+            recorded = _viewer(connection, root, project_id, source, now)
+            references = {action.action_id: action for action in recorded.actions if action.action_id in ids}
     actions: list[_ActionView] = []
     first = ""
     for action_id, step_id, action_seq, dispatch_state in rows:
         roles = by_action.get(str(action_id), {})
-        check = check_by_action.get(str(action_id))
-        if first == "" and check is not None and check[0] == "violated":
+        results = check_by_action.get(str(action_id), [])
+        priority = {"violated": 0, "unknown": 1, "not_run": 2, "satisfied": 3}
+        ranked = sorted(results, key=lambda r: priority.get(r[1], 1))
+        primary = ranked[0] if ranked else None
+        candidates = after_files.get(action_id, {})
+        if len(candidates) > 1:
+            # A retried capture must not replace the exact image used by the verifier.
+            for result in ranked:
+                matched = [candidates[ref] for ref in referenced_ids(result) if ref in candidates]
+                if len(matched) == 1:
+                    roles["after"] = matched[0]
+                    break
+        check = primary[1:3] if primary else None
+        if first == "" and (dispatch_state in {"lookup_failed", "unknown"} or check and check[0] == "violated"):
             first = str(action_id)
         before=_shot(root,roles.get('before'),now);after=_shot(root,roles.get('after'),now);log_text=_log(root,roles.get('log'),now)
+        if selection.owner_kind == "REC" and "after" not in roles and str(action_id).startswith("ma-"):
+            from aiqa.recording.timeline_display import load_known_recorded_log, stored_log_state
+            proof = load_known_recorded_log(action_id, dispatch_state, log_text, stored_log_state(log_text))
+            if proof and proof.get("schema") == "mobile-agent-step-v2":
+                after = _Shot("not_required", "", "", "")
         from aiqa.recording.action_evidence_display import describe_action_evidence
         detail=describe_action_evidence(connection,project_id,selection,action_id=str(action_id),action_seq=int(action_seq),
             dispatch_state=str(dispatch_state),roles=roles,before=before,after=after,log_text=log_text,check_status='' if check is None else str(check[0]))
+        source_id = recording_id = ""
+        if action_id in mapping:
+            recording_id, step = mapping[action_id]
+            source_id = step.action_id
+            detail = replay_detail(detail, step, dispatch_state, log_text)
+            if not first and (dispatch_state == "acknowledged" or "failure=loading_timeout" in log_text.splitlines()):
+                first = str(action_id)
+        digest = roles["after"][4] if "after" in roles else ""
+        annotations = tuple(check_view(row, i, targets.get(row[3], ""), after, digest)
+                            for i, row in enumerate(results, 1))
+        reference = references.get(source_id)
+        if reference and detail.marker and reference.detail.marker is None and not source_id.startswith("ma-"):
+            reference = replace(reference, detail=replace(reference.detail, marker={**detail.marker, "confirmed": True}))
         actions.append(
             _ActionView(
                 str(action_id),
@@ -394,7 +447,8 @@ def _viewer(connection: object, root: object, project_id: UUID, selection: Evide
                 log_text,
                 "" if check is None else check[0],
                 "" if check is None or check[0] != "violated" else check[1],
-                detail,
+                detail, annotations, reference, source_id, recording_id,
+                tuple(mark for item in annotations for mark in item["markers"]),
                 )
         )
     return _ViewerPage(tuple(actions), first)

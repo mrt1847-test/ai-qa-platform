@@ -4,7 +4,9 @@
 
 ## 결론
 
-최근 검증 연결 pin/명시 resource XML 관찰은 Mobile-Agent의 AI 행동 판단 재구현이 아니다. 다만 프로젝트 내부에 기존 XML 수집 CLI와 별도 frame guard XML 해석이 있다. 새 수집기를 병렬로 만들지 않고 기존 수집·관찰 경로를 제품 공통 포트로 추출해 재사용해야 한다. 검토 당시 새 production native XML reader는 아직 작성하지 않았으며 이 검토로 구현 방향을 수정했다. 이후 [b3b1a 인계](../validation/tasks/RX-87-B2-ANDROID-HIERARCHY-READER.md)대로 공통 수집 포트를 추출하고 기존 CLI가 이를 소비하도록 전환했다. 일반 managed 녹화의 PNG 경로는 XML을 요구하지 않는다.
+최초 검토 이후 [공통 수집기 추출](../validation/tasks/RX-87-B2-ANDROID-HIERARCHY-READER.md) 단계에서 검증 CLI가 AndroidHierarchyReader를 사용하게 됐다. 당시 플랫폼 녹화는 PNG만 읽었다.
+
+2026-12-21 [Android 녹화 탭 대상 검사](../validation/tasks/ANDROID_RECORDING_FRAME_GUARD.md)부터 플랫폼과 검증 CLI가 같은 수집기와 탭 비교 함수를 사용한다. Mobile-Agent가 고른 좌표에서 대상이 유지됐는지 검사한다. 기대값 검증은 별도 단계다.
 
 | 책임 | 실제 원본/현재 코드 | 판단 |
 |---|---|---|
@@ -14,8 +16,8 @@
 | 녹화 후 AI0 재생 | 원본 main175~190은 매 turn 새 화면으로 VLM을 호출한다. 플랫폼의 native trace/package/AndroidReplayHandler는 저장 명령을 실행한다 | 사용자 비용 목표를 위한 플랫폼 책임. 테스트 때 original AI main 전체를 다시 돌리지 않는다 |
 | source check와 실제 gesture 경계/resource 연결 | recording.check_bindings와 worker.check_binding_pin | 플랫폼 TC/검증 계약. logical step과 gesture ordinal을 임의 동일시하지 않는다 |
 | 지정 resource의 deterministic text/상태 관찰 | 새 environments.android_hierarchy; 원본 pinned main/utils/packages에는 UIAutomator XML/resource assertion 경로가 없다 | AI 없이 검증하기 위한 추가 책임. 화면 판단 AI를 복제한 것이 아니다 |
-| 실제 XML 수집 | tools/android_mobile_agent_record_replay.py:51의 capture_once가 dump→cat→삭제→기존 PNG provider→focus 확인을 이미 수행한다 | 새 수집 알고리즘을 복제하지 않고 공통 모듈로 추출해야 한다. CLI와 운영 worker 모두 같은 포트를 사용한다 |
-| XML 기반 재생 target 보호 | recording.mobile_agent_frames._anchor/require_guarded_frame | 클릭할 대상이 바뀌었는지 보호하는 기능이며 기대값 assertion과 다르다. 공통 bounded XML decode는 재사용하되 target 보호를 assertion PASS와 합치지 않는다 |
+| 녹화 시 XML 수집 | environments.android_hierarchy_reader.AndroidHierarchyReader.capture_once | 검증 CLI와 Android 녹화 워커가 기기, 화면 방향, 전면 앱을 확인하고 XML과 PNG를 읽는다 |
+| 녹화 시 탭 대상 확인 | recording.mobile_agent_frames._anchor/require_guarded_frame | 모델이 본 화면과 입력 직전 화면을 비교한다. 이 결과만으로 기대값 검증을 통과시키지 않는다 |
 
 ## 바로 반영한 실행 방향
 

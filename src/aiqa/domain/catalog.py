@@ -19,7 +19,7 @@ from aiqa.store.models import Actor, CaseListQuery, CaseListRow, CaseView, Clone
 
 _store: ContextVar[Store] = ContextVar("aiqa_catalog_store")
 _actor: ContextVar[Actor] = ContextVar("aiqa_catalog_actor")
-_SORTS = {"name": "automation_cases.name", "priority": "COALESCE(automation_cases.priority, '')", "case_id": "automation_cases.case_id"}
+_SORTS = {"recent": "-COALESCE(julianday(recent.last_run), 0)", "name": "automation_cases.name", "priority": "COALESCE(automation_cases.priority, '')", "case_id": "automation_cases.case_id"}
 _PRIORITIES = {"low", "normal", "high"}
 
 
@@ -190,15 +190,75 @@ def update_case_metadata(
     return _view(actor, case_id, row)
 
 
-def list_cases(query: CaseListQuery) -> CursorPage:
-    if query.sort not in _SORTS:
-        raise ValueError("invalid sort")
-    if query.limit < 1 or query.limit > 100:
-        raise ValueError("invalid limit")
+def case_sections(project_id: UUID):
+    if _require_actor().project_scope != project_id:
+        raise CatalogNotFound("project not found")
+    rows = _bound_store()._connection.execute(
+        """SELECT folder_id, parent_folder_id, name FROM folders
+           WHERE project_id=? ORDER BY name, folder_id""", (str(project_id),)
+    ).fetchall()
+    children = {}
+    for key, parent, name in rows:
+        children.setdefault(parent, []).append((key, name))
+    # Preorder keeps the tree and both destination pickers in the same order.
+    result = []
+    stack = [(key, name, ()) for key, name in reversed(children.get(None, ()))]
+    while stack:
+        key, name, parents = stack.pop()
+        result.append(dict(id=key, name=name, parents=parents, branch=key in children))
+        stack.extend((child, label, parents + (key,)) for child, label in reversed(children.get(key, ())))
+    return result
+
+
+def move_cases(items: list[tuple[UUID, int]], folder_id: UUID | None) -> None:
     actor = _require_actor()
-    if actor.project_scope != query.project_id:
+    if not 1 <= len(items) <= 100 or len({key for key, _ in items}) != len(items):
+        raise ValueError("invalid selection")
+    with _bound_store().transaction() as connection:
+        if folder_id is not None and not _folder_exists(connection, actor, folder_id):
+            raise CatalogNotFound("folder was not found")
+        for key, revision in items:
+            result = connection.execute(
+                """UPDATE automation_cases SET folder_id=?, lock_version=lock_version+1
+                   WHERE project_id=? AND case_id=? AND lock_version=?""",
+                (str(folder_id) if folder_id else None, str(actor.project_scope), str(key), revision),
+            )
+            if result.rowcount != 1:
+                raise StaleRevision("case selection changed")
+
+
+def case_suite_choices(project_id: UUID):
+    if _require_actor().project_scope != project_id:
+        raise CatalogNotFound("project not found")
+    return _bound_store()._connection.execute(
+        """SELECT suite_id, name FROM suites WHERE project_id=? AND archived_at IS NULL
+           ORDER BY name, suite_id""", (str(project_id),)
+    ).fetchall()
+
+
+_PENDING_REVIEW = """
+            EXISTS (
+                SELECT 1 FROM reviews
+                WHERE reviews.project_id = automation_cases.project_id
+                  AND reviews.case_id = automation_cases.case_id
+                  AND NOT EXISTS (
+                    SELECT 1 FROM approval_events
+                    WHERE approval_events.project_id = reviews.project_id
+                      AND approval_events.review_id = reviews.review_id
+                  )
+            )"""
+_INCOMPLETE_RECORDING = """
+            EXISTS (
+                SELECT 1 FROM recordings
+                WHERE recordings.project_id = automation_cases.project_id
+                  AND recordings.case_id = automation_cases.case_id
+                  AND (recordings.completion_status = 'open' OR recordings.stop_status = 'running')
+            )"""
+
+
+def _case_scope(query: CaseListQuery):
+    if _require_actor().project_scope != query.project_id:
         raise CatalogNotFound("case was not found")
-    order = _SORTS[query.sort]
     clauses = ["automation_cases.project_id = ?"]
     params: list[object] = [str(query.project_id)]
     if query.view not in {"", "all", "ready", "draft", "review", "incomplete", "archived"}:
@@ -214,36 +274,58 @@ def list_cases(query: CaseListQuery) -> CursorPage:
             "automation_cases.latest_draft_version_id IS NOT NULL AND automation_cases.current_approval_id IS NULL"
         )
     elif query.view == "review":
-        clauses.append(
-            """
-            EXISTS (
-                SELECT 1 FROM reviews
-                WHERE reviews.project_id = automation_cases.project_id
-                  AND reviews.case_id = automation_cases.case_id
-                  AND NOT EXISTS (
-                    SELECT 1 FROM approval_events
-                    WHERE approval_events.project_id = reviews.project_id
-                      AND approval_events.review_id = reviews.review_id
-                  )
-            )
-            """
-        )
+        clauses.append(_PENDING_REVIEW)
     elif query.view == "incomplete":
-        clauses.append(
-            """
-            EXISTS (
-                SELECT 1 FROM recordings
-                WHERE recordings.project_id = automation_cases.project_id
-                  AND recordings.case_id = automation_cases.case_id
-                  AND (recordings.completion_status = 'open' OR recordings.stop_status = 'running')
-            )
-            """
-        )
+        clauses.append(_INCOMPLETE_RECORDING)
     if query.text.strip() != "":
         escaped = query.text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
         clauses.append("automation_cases.name LIKE ? ESCAPE '\\'")
         params.append(f"%{escaped}%")
-    if query.folder_id is not None:
+    if query.suite_id is not None:
+        clauses.append("""EXISTS (
+            SELECT 1 FROM suites s JOIN suite_entries e
+              ON e.project_id=s.project_id AND e.suite_version_id=s.head_version_id
+            WHERE s.project_id=automation_cases.project_id AND e.case_id=automation_cases.case_id
+              AND s.suite_id=? AND s.archived_at IS NULL)""")
+        params.append(str(query.suite_id))
+    return clauses, params
+
+
+def case_section_counts(query: CaseListQuery, sections: list[dict]) -> dict[str, int]:
+    """Count the filtered catalog before narrowing to one folder or cursor."""
+    clauses, params = _case_scope(query)
+    rows = _bound_store()._connection.execute(
+        f"SELECT folder_id, COUNT(*) FROM automation_cases WHERE {' AND '.join(clauses)} GROUP BY folder_id",
+        params,
+    ).fetchall()
+    counts = {key or "unfiled": count for key, count in rows}
+    counts[""] = sum(counts.values())
+    for node in reversed(sections):
+        if node["parents"]:
+            parent = node["parents"][-1]
+            counts[parent] = counts.get(parent, 0) + counts.get(node["id"], 0)
+    return counts
+
+
+def list_cases(query: CaseListQuery) -> CursorPage:
+    if query.sort not in _SORTS:
+        raise ValueError("invalid sort")
+    if query.limit < 1 or query.limit > 100:
+        raise ValueError("invalid limit")
+    order = _SORTS[query.sort]
+    clauses, params = _case_scope(query)
+    if query.unfiled:
+        clauses.append("automation_cases.folder_id IS NULL")
+    elif query.folder_id is not None and query.include_descendants:
+        clauses.append("""automation_cases.folder_id IN (
+            WITH RECURSIVE branch(id) AS (
+                SELECT folder_id FROM folders WHERE project_id=? AND folder_id=?
+                UNION
+                SELECT f.folder_id FROM folders f JOIN branch ON f.parent_folder_id=branch.id
+                WHERE f.project_id=?
+            ) SELECT id FROM branch)""")
+        params.extend((str(query.project_id), str(query.folder_id), str(query.project_id)))
+    elif query.folder_id is not None:
         clauses.append("automation_cases.folder_id = ?")
         params.append(str(query.folder_id))
     if query.priority is not None:
@@ -267,24 +349,31 @@ def list_cases(query: CaseListQuery) -> CursorPage:
         params.append(query.tag)
     connection = _bound_store()._connection
     scope_where = ' AND '.join(clauses)
+    total = int(connection.execute(f"SELECT COUNT(*) FROM automation_cases WHERE {scope_where}", params).fetchone()[0])
+    source = "automation_cases"
+    if query.sort == "recent":
+        source += """ LEFT JOIN (
+            SELECT project_id, case_id, MAX(requested_at) AS last_run FROM case_runs
+            WHERE project_id=? GROUP BY project_id, case_id
+        ) recent ON recent.project_id=automation_cases.project_id AND recent.case_id=automation_cases.case_id"""
+        params.insert(0, str(query.project_id))
     scope_params = tuple(params)
-    total = int(connection.execute(f"SELECT COUNT(*) FROM automation_cases WHERE {scope_where}", scope_params).fetchone()[0])
     offset = 0
     previous_cursor = None
     if query.cursor is not None:
         anchor = connection.execute(
-            f"SELECT {order}, automation_cases.case_id FROM automation_cases WHERE {scope_where} AND automation_cases.case_id = ?",
+            f"SELECT {order}, automation_cases.case_id FROM {source} WHERE {scope_where} AND automation_cases.case_id = ?",
             (*scope_params, query.cursor),
         ).fetchone()
         if anchor is None:
             raise ValueError("invalid cursor")
         offset = int(connection.execute(
-            f"SELECT COUNT(*) FROM automation_cases WHERE {scope_where} AND ({order} < ? OR ({order} = ? AND automation_cases.case_id <= ?))",
+            f"SELECT COUNT(*) FROM {source} WHERE {scope_where} AND ({order} < ? OR ({order} = ? AND automation_cases.case_id <= ?))",
             (*scope_params, anchor[0], anchor[0], anchor[1]),
         ).fetchone()[0])
         if offset > query.limit:
             previous = connection.execute(
-                f"SELECT automation_cases.case_id FROM automation_cases WHERE {scope_where} ORDER BY {order}, automation_cases.case_id LIMIT 1 OFFSET ?",
+                f"SELECT automation_cases.case_id FROM {source} WHERE {scope_where} ORDER BY {order}, automation_cases.case_id LIMIT 1 OFFSET ?",
                 (*scope_params, max(0, offset - query.limit - 1)),
             ).fetchone()
             previous_cursor = None if previous is None else str(previous[0])
@@ -295,7 +384,7 @@ def list_cases(query: CaseListQuery) -> CursorPage:
         SELECT automation_cases.case_id, automation_cases.name, automation_cases.folder_id,
                automation_cases.priority, automation_cases.assignee_id, automation_cases.current_approval_id,
                automation_cases.archived_at, automation_cases.lock_version, automation_cases.tc_reference
-        FROM automation_cases
+        FROM {source}
         WHERE {' AND '.join(clauses)}
         ORDER BY {order}, automation_cases.case_id
         LIMIT ?
@@ -319,14 +408,16 @@ def list_cases(query: CaseListQuery) -> CursorPage:
                   ON f.project_id = r.project_id AND f.case_run_id = r.case_run_id
                 WHERE r.project_id = ? AND r.case_id IN ({','.join('?' for _ in ids)})
             )
-            SELECT c.case_id, json_extract(d.settings_json, '$.target_kind'), d.revision,
-                   a.revision, r.core_result, r.requested_at
-            FROM automation_cases c
-            LEFT JOIN case_versions d ON d.project_id = c.project_id AND d.version_id = c.latest_draft_version_id
-            LEFT JOIN approval_events e ON e.project_id = c.project_id AND e.approval_id = c.current_approval_id AND e.event_kind = 'approved'
+            SELECT automation_cases.case_id, json_extract(d.settings_json, '$.target_kind'), d.revision,
+                   a.revision, r.core_result, r.requested_at, d.source_manifest_id IS NOT NULL,
+                   {_PENDING_REVIEW},
+                   {_INCOMPLETE_RECORDING}
+            FROM automation_cases
+            LEFT JOIN case_versions d ON d.project_id = automation_cases.project_id AND d.version_id = automation_cases.latest_draft_version_id
+            LEFT JOIN approval_events e ON e.project_id = automation_cases.project_id AND e.approval_id = automation_cases.current_approval_id AND e.event_kind = 'approved'
             LEFT JOIN case_versions a ON a.project_id = e.project_id AND a.version_id = e.case_version_id
-            LEFT JOIN latest_run r ON r.case_id = c.case_id AND r.position = 1
-            WHERE c.project_id = ? AND c.case_id IN ({','.join('?' for _ in ids)})
+            LEFT JOIN latest_run r ON r.case_id = automation_cases.case_id AND r.position = 1
+            WHERE automation_cases.project_id = ? AND automation_cases.case_id IN ({','.join('?' for _ in ids)})
         """, (str(query.project_id), *ids, str(query.project_id), *ids)).fetchall()
         projections = {str(item[0]): tuple(item[1:]) for item in details}
     next_cursor = None if len(rows) <= query.limit else str(visible[-1][0])
@@ -531,7 +622,7 @@ def _row(item, projection=None) -> CaseListRow:
         archived_at=None if item[6] is None else str(item[6]),
         lock_version=int(item[7]),
         tc_reference=None if item[8] is None else UUID(str(item[8])),
-        **({} if projection is None else dict(zip(('target_kind', 'draft_revision', 'approved_revision', 'latest_result', 'latest_run_at'), projection))),
+        **({} if projection is None else dict(zip(('target_kind', 'draft_revision', 'approved_revision', 'latest_result', 'latest_run_at', 'has_source', 'pending_review', 'incomplete'), projection))),
     )
 
 

@@ -1,6 +1,7 @@
 (function () {
   const button = document.getElementById('start-rerun');
   if (!button) return;
+  const wait = document.getElementById('element-wait');
   const reason = document.getElementById('rerun-reason');
   const scope = document.getElementById('rerun-scope');
   const connection = document.getElementById('rerun-connection');
@@ -41,12 +42,14 @@
         + ' · 범위 ' + scope.value
         + ' · 항목 ' + selected.length
         + ' · 사유 ' + (reason.value.trim() || '아직 없음')
+        + ' · Android 요소 대기 ' + (wait?.value ? wait.value + '초' : '기존 설정')
         + ' · 저장된 버전·승인·환경·기기·상한을 다시 사용합니다. 예상 비용을 계산하지 않습니다.';
     }
     button.disabled = sending || !(command.pending() ? connected : available);
     button.textContent = command.pending() && !sending ? '같은 요청으로 다시 접수' : '다시 실행';
   }
 
+  wait?.addEventListener('input', update);
   scope.addEventListener('change', update);
   reason.addEventListener('input', update);
   const refresh = window.aiqaPcAvailability.watch(button.dataset.project, rows => {
@@ -63,10 +66,12 @@
         reason.focus();
         return;
       }
-      payload = {reason: reason.value, scope: scope.value};
+      if (window.aiqaPrep?.validWait && !window.aiqaPrep.validWait(feedback)) return;
+      payload = {...window.aiqaPrep?.waitSetting?.(), reason: reason.value, scope: scope.value};
       if (scope.value === 'items') payload.case_run_ids = [button.dataset.selected];
     }
     sending = true;
+    if (wait) wait.disabled = true;
     reason.disabled = scope.disabled = true;
     update();
     try {
@@ -81,6 +86,7 @@
       feedback.textContent = '응답을 받지 못했습니다. 연결된 상태에서 같은 요청으로 다시 접수할 수 있습니다.';
     } finally {
       sending = false;
+      if (wait) wait.disabled = command.pending();
       reason.disabled = scope.disabled = command.pending();
       update();
     }

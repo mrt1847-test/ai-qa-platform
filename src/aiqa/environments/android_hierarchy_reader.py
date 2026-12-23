@@ -19,7 +19,15 @@ def _observation_reason(reason):
     return reason if reason in _TRANSIENT_OBSERVATION else 'target_unavailable'
 
 
-class AndroidHierarchyReadError(ValueError):pass
+class AndroidHierarchyReadError(ValueError):
+    @property
+    def transient(self):
+        """Only retry read-only observations during a display or focus transition."""
+        return str(self) in _TRANSIENT_OBSERVATION or str(self) in {
+            'foreground_unavailable', 'foreground_changed', 'hierarchy_transition'
+        }
+
+
 class _Failure(Exception):pass
 
 
@@ -29,6 +37,7 @@ class AndroidHierarchyObservation:
     geometry:CaptureGeometry
     captured_at:str
     foreground:str
+    observation:object|None=None
 
 
 class AndroidHierarchyReader:
@@ -100,16 +109,23 @@ class AndroidHierarchyReader:
 
     def _project(self,capture,resources):
         xml,after,foreground,captured,deadline=self._collect(capture)
-        if capture:result=(replace(after.observation,dom=xml.decode('utf-8')),foreground)
+        if capture and not resources:result=(replace(after.observation,dom=xml.decode('utf-8')),foreground)
         else:
             facts=parse_android_hierarchy(xml,package=self.package,resource_ids=resources,rotation=after.geometry.rotation)
-            result=AndroidHierarchyObservation(facts,after.geometry,captured,foreground)
+            result=AndroidHierarchyObservation(facts,after.geometry,captured,foreground,
+                after.observation if capture else None)
         self._check(deadline)
         return result
 
     def capture_once(self):
-        """Legacy evaluation capture: local raw DOM, caller must sanitize before use."""
+        """Recording frame with local XML for target checks. Never publish the raw tree."""
         return self._safe_project(True)
+
+    def capture_targets(self,resource_ids):
+        """Read XML and the paired PNG under the same package and geometry checks."""
+        resources=validate_hierarchy_request(self.package,resource_ids)
+        if not resources:raise ValueError("target required")
+        return self._safe_project(True,resources)
 
     def observe_targets(self,resource_ids):
         """Check-time observation only; no screenshot/model or assertion verdict."""

@@ -83,29 +83,33 @@ def bind_case_store(store: Store) -> Iterator[None]:
         _store.reset(token)
 
 
-def create_case(actor: Actor, name: str, tc_reference: str | None) -> CaseMetadata:
+def create_case(actor: Actor, name: str, tc_reference: str | None, *, folder_id: UUID | None = None) -> CaseMetadata:
     if actor.project_scope is None:
         raise CaseNotFound("case was not found")
     if type(name) is not str or name.strip() == "":
         raise ValueError("case name is required")
     case_id = uuid4()
     with _bound_store().transaction() as connection:
+        if folder_id and not connection.execute(
+            "SELECT 1 FROM folders WHERE project_id=? AND folder_id=?", (str(actor.project_scope), str(folder_id))
+        ).fetchone():
+            raise CaseNotFound("folder not found")
         connection.execute(
             """
             INSERT INTO automation_cases (
                 project_id, case_id, name, folder_id, tc_reference,
                 next_revision, latest_draft_version_id, current_approval_id,
                 lock_version, archived_at
-            ) VALUES (?, ?, ?, NULL, ?, 1, NULL, NULL, 0, NULL)
+            ) VALUES (?, ?, ?, ?, ?, 1, NULL, NULL, 0, NULL)
             """,
-            (str(actor.project_scope), str(case_id), name, tc_reference),
+            (str(actor.project_scope), str(case_id), name, str(folder_id) if folder_id else None, tc_reference),
         )
     return CaseMetadata(
         project_id=actor.project_scope,
         case_id=case_id,
         name=name,
         tc_reference=tc_reference,
-        folder_id=None,
+        folder_id=folder_id,
         lock_version=0,
     )
 
@@ -230,6 +234,8 @@ def _setting_limits(payload: object, submitted: dict[str, object]) -> dict[str, 
     if type(payload) is not dict:
         raise SettingsRejected("invalid limit", submitted)
     limits: dict[str, object] = {"timeout_seconds": _setting_integer(payload.get("timeout_seconds", 600), 1, 600, submitted)}
+    if "element_wait_seconds" in payload:
+        limits["element_wait_seconds"] = _setting_integer(payload["element_wait_seconds"], 1, 30, submitted)
     for name, maximum in (("max_actions", 50), ("max_model_calls", 80), ("max_episodes_per_item", 1), ("max_model_calls_per_item", 2), ("max_seconds", 30)):
         if name in payload:
             limits[name] = _setting_integer(payload[name], 0, maximum, submitted)

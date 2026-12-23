@@ -1,0 +1,131 @@
+{% set base = '/ui/projects/' ~ project_id %}
+{% set case_url = base ~ '/cases/' ~ case_id %}
+{% set replay = case_run_id is defined %}
+{% set statuses = {'violated':'불일치', 'satisfied':'충족', 'unknown':'판정 불명', 'not_run':'미실행', 'error':'검증 오류'} %}
+{% macro shot(image, title, marks) %}
+{% if image and image.state == 'stored' %}
+<button type="button" class="tc-shot" data-zoom aria-label="{{ title }} 확대" data-artifact="{{ image.artifact_id }}">
+  <span>{{ title }}</span>
+  <span class="tc-image">
+    <img loading="lazy" alt="{{ title }}" src="/api/v1/artifacts/{{ image.artifact_id }}">
+    {% for mark in marks %}
+    {% set w,h = mark.size %}
+    <svg aria-hidden="true" viewBox="0 0 {{ w }} {{ h }}" preserveAspectRatio="none" class="{{ 'box' if mark.kind == 'box' else 'actual' if mark.confirmed else 'planned' }}">
+    {% if mark.kind == 'box' %}
+      {% set l,t,r,b = mark.bounds %}
+      <rect x="{{ l }}" y="{{ t }}" width="{{ r-l }}" height="{{ b-t }}"/>
+    {% else %}
+      <circle cx="{{ mark.x }}" cy="{{ mark.y }}" r="{{ [w,h]|min * 0.044 }}"/>
+      {% if mark.kind == 'swipe' %}
+        {% set key = 'arrow-' ~ image.artifact_id %}
+        <defs><marker id="{{ key }}" markerWidth="4" markerHeight="4" orient="auto" refX="3" refY="2"><path d="M0 0 L4 2 L0 4Z" fill="currentColor" stroke="none"/></marker></defs>
+        <line x1="{{ mark.x }}" y1="{{ mark.y }}" x2="{{ mark.x2 }}" y2="{{ mark.y2 }}" marker-end="url(#{{ key }})"/>
+      {% endif %}
+    {% endif %}
+    </svg>
+    {% if mark.kind == 'box' and marks|length > 1 %}
+      {# Keep numbers outside the evidence. AI and XML can identify the same price. #}
+      {% set side = l >= w * 0.16 %}
+      <span aria-hidden="true" class="tc-proof-number {{ 'left' if side else 'above' }}"
+            style="--x:{{ 100*l/w }}%;--y:{{ 50*(t+b)/h if side else 100*t/h }}%;--offset:{{ (mark.index - 1) % 2 }}">{{ mark.index }}</span>
+    {% endif %}
+    {% endfor %}
+  </span>
+</button>
+{% else %}<small class="tc-missing">{{ title }} · {{ image.reason if image and image.reason else '화면 없음' }}</small>{% endif %}
+{% endmacro %}
+<section class="tc-detail-body" data-panel-content>
+  <header class="tc-heading">
+    <span class="tc-kicker">{{ '수행 상세' if replay else '녹화 상세' }}{% if revision %} · TC v{{ revision }}{% endif %} · {{ target_kind }}</span>
+    <h2>{{ case_name }}</h2>
+    {% if objective %}<p>{{ objective }}</p>{% endif %}
+    <div class="tc-actions">
+    {% if replay %}
+      <span class="tc-state" data-state="{{ core_result }}">{{ core_result or '판정 대기' }}</span>
+      <a href="{{ base }}/case-runs/{{ case_run_id }}?attempt={{ selected_attempt_id }}">전체 결과와 로그</a>
+    {% else %}
+      <a href="{{ case_url }}/definition">TC 정보</a>
+      {% if not archived %}<a href="{{ base }}/recordings/wizard?case={{ case_id }}">녹화 준비</a>{% endif %}
+      {% if recording_id %}<a href="{{ base }}/recordings/{{ recording_id }}">녹화 검토</a>{% endif %}
+    {% endif %}
+    </div>
+    {% if history %}
+    <label>녹화 이력
+      <select data-history>
+      {% for id, version, outcome, rev in history %}
+        <option value="{{ case_url }}/recordings?recording={{ id }}"{% if id == recording_id %} selected{% endif %}>{{ '최근 · ' if loop.first else '' }}#{{ loop.revindex }} · v{{ rev }} · {{ {'completed':'완료','open':'진행 중','error':'오류','cancelled':'취소'}.get(outcome,outcome) }} · {{ id[:8] }}</option>
+      {% endfor %}
+      </select>
+    </label>
+    {% endif %}
+  </header>
+  <div class="tc-step-header"><strong>{{ '실행' if replay else '녹화' }} 단계 · {{ steps|length }}</strong><small>화면을 누르면 확대됩니다</small></div>
+  <ol class="tc-steps">
+  {% for step in steps %}
+    {% set a = step.action %}{% set d = a.detail %}
+    <li class="tc-step" data-step-action="{{ a.action_id }}"{% if a.action_id == first_failure %} data-first-failure{% endif %}>
+      <div class="tc-input">
+        <span class="tc-number">{{ '%02d'|format(loop.index) }}</span>
+        <div>
+          <strong>{{ d.action_name }}</strong> <span class="tc-state" data-state="{{ a.check_status }}">{{ d.state_label }}</span>
+          {% if step.instruction %}<p class="tc-instruction">{{ step.instruction }}</p>{% endif %}
+          <p>{{ step.description }}</p>
+          {% if d.coordinates or d.swipe_path or d.duration %}<code>{{ d.coordinates or d.swipe_path }} {{ d.duration }}</code>{% endif %}
+          {% if d.marker and not d.marker.confirmed %}<small>예정 위치 · 전달 미확인</small>{% endif %}
+          {% if d.notice %}<small>{{ d.notice }}</small>{% endif %}
+          {% if replay and a.source_action_id and not a.reference %}<small>연결된 녹화 화면이 없습니다.</small>{% endif %}
+        </div>
+        <div class="tc-shots">
+          {% if a.reference %}{{ shot(a.reference.before, '녹화 · ' ~ d.action_name ~ ' 직전', [a.reference.detail.marker] if a.reference.detail.marker else []) }}{% endif %}
+          {{ shot(a.before, ('실행 · ' if replay else '') ~ d.action_name ~ ' 직전', [d.marker] if d.marker else []) }}
+        </div>
+      </div>
+      {% if step.checks %}
+      <div class="tc-assertions">
+        <div>
+        {% for check in step.checks %}
+          <section data-check-id="{{ check.check_id }}">
+            <strong>{{ '최종 어설션' if check.final else '단계 어설션' }}</strong>
+            <span class="tc-state" data-state="{{ check.status }}">{{ statuses.get(check.status, check.status) }}</span>
+            <p>{{ check.description }}</p>
+            <small>{{ check.method }} · {{ check.reason }}</small>
+            {% if check.markers and a.markers|length > 1 %}<small>판정 화면 표시 {{ check.index }}</small>{% endif %}
+            {% if check.target %}<code>{{ check.target }}</code>{% endif %}
+            {% for fact in check.findings %}<small>{{ fact }}</small>{% endfor %}
+            {% if not check.artifact %}<small>연결된 판정 화면이 없습니다.</small>
+            {% elif not check.markers %}<small>특정된 화면 영역이 없습니다.</small>{% endif %}
+          </section>
+        {% endfor %}
+        </div>
+        {% if step.checks|selectattr('artifact')|list %}{{ shot(a.after, '판정 화면', a.markers) }}{% endif %}
+      </div>
+      {% endif %}
+      {% if step.expected %}
+      <div class="tc-assertions">
+        <div><strong>단계 어설션</strong>
+        {% for text in step.expected %}<p>{{ text }}</p>{% endfor %}
+        <small>개별 판정 기록 없음{% if not step.boundary %} · 연결된 화면 없음{% endif %}</small></div>
+        {% if step.boundary %}
+          {% if step.shared or (pending and terminal and step.boundary.artifact_id == terminal.before.artifact_id) %}
+          <button type="button" class="secondary" data-shared-shot="{{ step.boundary.artifact_id }}">{{ '다음 동작 직전' if step.shared else '녹화 종료' }} 화면 보기</button>
+          {% else %}{{ shot(step.boundary, '단계 확인 화면', []) }}{% endif %}
+        {% endif %}
+      </div>
+      {% endif %}
+    </li>
+  {% else %}<li class="tc-empty">{{ '저장된 동작이 없습니다.' if replay or recording_id else '아직 녹화한 기록이 없습니다.' }}</li>{% endfor %}
+  </ol>
+  {% if pending %}<div class="tc-assertions" data-final-expectation>
+    <div><strong>최종 어설션</strong>
+      {% for text in pending %}<p>{{ text }}</p>{% endfor %}
+      {% if terminal %}
+      <small>녹화 종료를 판단할 때 본 화면입니다. 개별 어설션의 판정 기록은 없습니다.</small>
+      <a href="{{ base }}/recordings/{{ recording_id }}?action_id={{ terminal.action_id|urlencode }}">원본과 캡처 시각</a>
+      {% elif recording_id %}<small>녹화 종료 판단에 사용한 화면을 확인할 수 없습니다.</small>
+      {% else %}<small>{{ '판정 기록 없음' if replay else '검증 예정' }}</small>{% endif %}
+    </div>
+    {% if terminal %}{{ shot(terminal.before, '녹화 종료 화면', []) }}{% endif %}
+  </div>
+  {% elif not steps|selectattr('checks')|list %}<p class="tc-empty">저장된 어설션이 없습니다.</p>{% endif %}
+  {% if notes %}<details><summary>준비와 제어 기록</summary>{% for note in notes %}<p>{{ note }}</p>{% endfor %}</details>{% endif %}
+</section>

@@ -742,9 +742,10 @@ def _execution_items(
 
     rows = connection.execute(  # type: ignore[attr-defined]
         """
-        SELECT case_run_id, case_version_id FROM case_runs
-        WHERE project_id = ? AND execution_id = ?
-        ORDER BY rowid, case_run_id
+        SELECT r.case_run_id, r.case_version_id, c.name FROM case_runs r
+        LEFT JOIN automation_cases c ON c.project_id=r.project_id AND c.case_id=r.case_id
+        WHERE r.project_id = ? AND r.execution_id = ?
+        ORDER BY r.rowid, r.case_run_id
         """,
         (str(project_id), str(execution_id)),
     ).fetchall()
@@ -831,6 +832,7 @@ def _execution_items(
         items.append(
             {
                 "case_run_id": str(case_run_id),
+                "case_name": row[2] or pin["entry_id"] or "테스트 케이스",
                 "execution_id": str(execution_id),
                 "phase": str(timeline["phase"]),
                 "job_status": str(timeline["job_status"]),

@@ -39,6 +39,11 @@ def test_saved_native_replay_to_server_assertion_and_final_item(visual_job,tmp_p
         assert again['replayed'] is True and again['verdict']==verdict
         assert len(calls)==actions
     with f['store'].transaction() as c:
+        first = 'replay-' + job['attempt_id'] + '-1'
+        first_step = c.execute("""SELECT a.dispatch_state,o.role FROM actions a JOIN artifact_objects o
+            USING(project_id,attempt_id,action_id) WHERE a.attempt_id=? AND a.action_id=? ORDER BY o.role""",
+            (job['attempt_id'], first)).fetchall()
+        assert [tuple(row) for row in first_step] == [('observed','before'), ('observed','log')]
         rows=c.execute('SELECT status FROM check_results WHERE attempt_id=?',(job['attempt_id'],)).fetchall()
         assert rows and all(row[0]==status for row in rows)
         final=c.execute('SELECT core_result FROM item_finalizations WHERE case_run_id=?',(job['snapshot']['case_context']['owner_id'],)).fetchone()

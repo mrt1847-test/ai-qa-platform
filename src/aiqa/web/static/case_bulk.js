@@ -1,7 +1,7 @@
 (function () {
   var clone = document.getElementById("bulk-clone");
   var archive = document.getElementById("bulk-archive");
-  if (!clone || !archive) {
+  if (!clone) {
     return;
   }
   function send(form, action) {
@@ -59,5 +59,5 @@
     });
   }
   send(clone, "clone");
-  send(archive, "archive");
+  if (archive) send(archive, "archive");
 })();

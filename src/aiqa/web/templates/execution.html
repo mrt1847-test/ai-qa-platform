@@ -1,7 +1,10 @@
 {% extends "base.html" %}
 {% block title %}수행{% endblock %}
 {% block content %}
-  <h1>수행</h1>
+  <header class="page-heading"><h1>수행</h1><a href="/ui/projects/{{ project_id }}/executions">수행 목록</a></header>
+  {% set run_controls = true %}
+  {% include "components/run_items.html" %}
+  <details class="panel"><summary>실행 설정과 취소</summary>
   <p>작업 상태 {{ job_status }}</p>
   <p>단계 {{ phase }}</p>
   <p>episode {{ episode_count }} · 호출 {{ call_count }} / {{ max_calls }} · {{ max_seconds }}초</p>
@@ -30,28 +33,8 @@
   <p>{{ connection_label|default('연결 확인') }}</p>
   {% if stale_label %}<p>{{ stale_label }}</p>{% endif %}
   <p id="selected-item">선택 항목 {{ selected_item_id|default('') }}</p>
-  {% include "components/rerun.html" %}
-  <ul>
-    {% for item in items|default([]) %}
-    <li {% if item.selected %}data-selected="true"{% endif %}>
-      항목 {{ item.case_run_id }}
-      항목 id {{ item.entry_id|default('') }}
-      승인 버전 {{ item.case_version_id|default('') }}
-      승인 {{ item.approval_id|default('') }}
-      결과 {{ item.core_result|default(item.verdict|default('')) }}
-      현재 화면 {{ item.screen }}
-      이벤트 {{ item.event_count }}
-      경과 {{ item.elapsed }}
-      자원 {{ item.resource }}
-      단계 {{ item.phase }}
-      호출 {{ item.calls }}
-      취소 단계 {{ item.cancel_label|default('') }}
-      <button type="button" data-cancel-item="{{ item.case_run_id }}">항목 취소</button>
-      <button type="button" data-skip-item="{{ item.case_run_id }}">건너뛰기</button>
-      {% if item.skip_reason %}<p>건너뜀 사유 {{ item.skip_reason }} · {{ item.skip_actor }}</p>{% endif %}
-    </li>
-    {% endfor %}
-  </ul>
+  </details>
+  <details class="panel"><summary>다시 실행</summary>{% include "components/rerun.html" %}</details>
   <script>
     (function () {
       var run = document.getElementById("cancel-execution");

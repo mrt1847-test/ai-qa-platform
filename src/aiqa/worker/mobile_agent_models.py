@@ -47,7 +47,8 @@ class MobileAgentRegisteredObservation:
 
 
 class MobileAgentModelPort:
-    def __init__(self,client,claim,*,token_output_limit=512):
+    def __init__(self,client,claim,*,token_output_limit=512,shared_frames=False):
+        self._shared_frames=shared_frames
         if type(claim) is not dict:raise ModelPortRejected('claim invalid')
         claim=deepcopy(claim);snapshot=claim.get('snapshot')
         if type(snapshot) is not dict:raise ModelPortRejected('claim invalid')
@@ -147,13 +148,15 @@ class MobileAgentModelPort:
         if not self._lock.acquire(blocking=False):raise ModelPortRejected('model request in progress')
         try:
             turn=self._pending
+            if (after_id is None) != self._shared_frames:raise ModelPortRejected('evidence receipt invalid')
+            ids = [log_id] if self._shared_frames else [after_id,log_id]
             try:
-                for identity in (after_id,log_id):
+                for identity in ids:
                     if type(identity) is not str or str(UUID(identity))!=identity:raise ValueError()
             except (ValueError,TypeError,AttributeError):raise ModelPortRejected('evidence receipt invalid') from None
             if (turn is None or turn.call_id!=call_id or type(receipt) is not dict or receipt.get('late') is not False
                 or receipt.get('attempt_id')!=self._claim['attempt_id'] or after_id==log_id
-                or type(receipt.get('artifact_ids')) is not list or receipt['artifact_ids']!=[after_id,log_id]
-                or after_id in self._consumed_artifacts or log_id in self._consumed_artifacts):raise ModelPortRejected('evidence receipt invalid')
-            self._consumed_artifacts.update((after_id,log_id));self._pending=None;self._registered=None
+                or type(receipt.get('artifact_ids')) is not list or receipt['artifact_ids']!=ids
+                or self._consumed_artifacts.intersection(ids)):raise ModelPortRejected('evidence receipt invalid')
+            self._consumed_artifacts.update(ids);self._pending=None;self._registered=None
         finally:self._lock.release()

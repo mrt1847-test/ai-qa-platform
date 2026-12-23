@@ -34,12 +34,13 @@ def project_navigation(request, context):
             "case_total": int(total),
             "search": request.query_params.get("q", ""),
             "links": [
-                {"key": "overview", "label": "개요", "href": f"{base}/overview"},
-                {"key": "cases", "label": "자동화 케이스", "href": f"{base}/cases"},
-                {"key": "suites", "label": "테스트 묶음", "href": f"{base}/suites"},
-                {"key": "runs", "label": "테스트 수행", "href": f"{base}/executions"},
+                {"key": "overview", "label": "프로젝트 개요", "href": f"{base}/overview"},
+                {"key": "cases", "label": "TC 목록", "href": f"{base}/cases"},
+                {"key": "suites", "label": "스위트", "href": f"{base}/suites"},
+                {"key": "runs", "label": "테스트 실행", "href": f"{base}/executions"},
                 {"key": "reports", "label": "리포트", "href": f"{base}/reports"},
                 {"key": "environment", "label": "실행 환경", "href": f"{base}/environments"},
+                {"key": "tcs", "label": "TC 원문 관리", "href": f"{base}/tcs"},
                 {"key": "settings", "label": "프로젝트 설정", "href": f"{base}/settings"},
             ],
         }
@@ -58,8 +59,10 @@ def _section_for_path(path: str) -> str:
         return "suites"
     if path.endswith("/report") or "/report/" in path or "/reports" in path or "/analytics" in path:
         return "reports"
-    if "/executions" in path:
+    if "/executions" in path or "/case-runs/" in path:
         return "runs"
-    if any(part in path for part in ("/cases", "/recordings", "/tcs")):
+    if "/tcs" in path:
+        return "tcs"
+    if any(part in path for part in ("/cases", "/recordings")):
         return "cases"
     return "overview"

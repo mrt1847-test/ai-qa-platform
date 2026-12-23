@@ -11,7 +11,9 @@ from test_rx_65 import _observation
 
 @pytest.mark.parametrize('mode,label,state',[('unknown','탭 요청','전달 결과 확인 불가'),('known','탭 전달','기기 전달 확인'),
     ('not_sent','탭 준비','전달 전 중단'),('model','AI 동작 준비','동작 생성 중단'),('normal','탭 기록','화면·로그 수신')])
-def test_original_timeline_uses_saved_action_and_delivery_labels(platform,tmp_path,monkeypatch,mode,label,state):
+def test_original_timeline_uses_saved_action_and_delivery_labels(platform,tmp_path_factory,monkeypatch,mode,label,state):
+    # Keep the recording subprocess spool within the Windows path limit.
+    tmp_path=tmp_path_factory.mktemp("tl")
     f=platform;w=worker(f);choose(f,w);handler,sent=handler_for(f,w,tmp_path,monkeypatch)
     if mode=='model':fail_authoring(f,w,handler,monkeypatch,'fence')
     elif mode in {'known','normal'}:
@@ -26,7 +28,8 @@ def test_original_timeline_uses_saved_action_and_delivery_labels(platform,tmp_pa
         handler.context.live_capture=capture
     started,_=run(f,w,handler)
     html,body=page(f,started['recording_id'])
-    action=next(a for a in body['actions'] if a['action_id'].startswith('ma-'))
+    action=next((a for a in body['actions'] if a['action_id'].startswith('ma-')), None)
+    assert action is not None, handler.stopped_reason
     assert action['label']==label and action['state_label']==state
     assert action['before_label']=='저장됨'
     assert action['action_id'] not in action['label']
@@ -36,7 +39,7 @@ def test_original_timeline_uses_saved_action_and_delivery_labels(platform,tmp_pa
     assert action['dispatch_state']=={'unknown':'unknown','known':'acknowledged','not_sent':'lookup_failed','model':'planned','normal':'observed'}[mode]
     with sqlite3.connect(f['database']) as db:assert db.execute('SELECT COUNT(*) FROM approval_events').fetchone()[0]==0
     if mode=='model':assert sent==[] and f['model_sent']==[]
-    if mode=='normal':assert body['actions'][-1]['label']=='제어 단계'
+    if mode=='normal':assert body['actions'][-1]['label']=='녹화 종료 판단'
     export(f,'timeline-'+mode,html,body)
 
 

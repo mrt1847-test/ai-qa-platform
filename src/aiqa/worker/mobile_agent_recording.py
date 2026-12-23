@@ -15,7 +15,7 @@ from aiqa.adapters.mobile_agent_android import _physical_identity,_binding_for
 from aiqa.contracts.actions import Observation
 from aiqa.contracts.mobile_agent_engine import mobile_agent_engine_ref
 from aiqa.contracts.model_observations import parse_geometry
-from aiqa.recording.mobile_agent_frames import require_guarded_frame
+from aiqa.recording.mobile_agent_frames import FrameDrift, require_guarded_frame
 from aiqa.replay.android_native_trace import native_event,parse_native_trace
 from aiqa.replay.android_runner import AndroidDeterministicDriver,AndroidPreflight,GeometryLock
 from aiqa.security.redaction import filter_capture
@@ -53,11 +53,12 @@ class MobileAgentRecordingResult:
 
 class MobileAgentRecordingSession:
     """Single use. Recovery resends evidence metadata; it never restarts this session."""
-    def __init__(self,client,claim,*,driver,capture,output,expected_serial,checkpoint,allowed,secrets=(),worker_actions=50,worker_seconds=None):
+    def __init__(self,client,claim,*,driver,capture,output,expected_serial,checkpoint,allowed,secrets=(),worker_actions=50,worker_seconds=None,shared_frames=False):
+        self._shared_frames = shared_frames
         claim=deepcopy(claim)
         if type(claim) is not dict or type(claim.get('worker_id')) is not str or not claim['worker_id'].strip():
             raise ValueError('durable evidence owner invalid')
-        self.model_port=MobileAgentModelPort(client,claim)
+        self.model_port=MobileAgentModelPort(client,claim,shared_frames=shared_frames)
         self.limits=resolve_recording_limits(claim['snapshot'],worker_actions=worker_actions,worker_seconds=worker_seconds,
             supported_engine=mobile_agent_engine_ref())
         if (self.limits is None or self.limits.max_actions<1 or not isinstance(driver,AndroidDeterministicDriver)
@@ -104,8 +105,8 @@ class MobileAgentRecordingSession:
                 messages=clean.messages,reasoning='')
             self._seen.add(current.observation_id)
             return current
-        except Exception:
-            self._fault='capture_failed'
+        except Exception as exc:
+            self._fault='loading_timeout' if str(exc)=='loading_timeout' else 'capture_failed'
             raise
 
     def _capture(self):
@@ -135,12 +136,18 @@ class MobileAgentRecordingSession:
         self._checkpoint('before_dispatch')
         fresh=self._read_capture('before_native_capture')
         if fresh.geometry!=before.geometry:raise ValueError('native geometry changed')
-        require_guarded_frame(before.png,fresh.png,action,before.dom,fresh.dom)
+        try:
+            require_guarded_frame(before.png,fresh.png,action,before.dom,fresh.dom)
+        except FrameDrift as exc:
+            self._fault=exc.reason
+            raise
         from aiqa.replay.readiness import readiness_condition
         event=native_event(action,before,action_id=turn.action_id,line=self._native_actions+1,
             readiness=readiness_condition(before.png,action,rotation=before.geometry.rotation),
             post_wait_seconds=2.0)
-        identity=_physical_identity(fresh);lock=GeometryLock.from_observation(self._serial,identity)
+        # The driver spools capture text. The raw hierarchy belongs only to the local guard.
+        identity=_physical_identity(replace(fresh,dom='',stdout=''))
+        lock=GeometryLock.from_observation(self._serial,identity)
         attempt=self.claim['attempt_id'];started=False;sent=False
         self.journal.append(attempt,turn.action_id,'planned')
         def boundary():
@@ -175,14 +182,21 @@ class MobileAgentRecordingSession:
         if turn is None:return
         physical=turn.action is not None and not turn.terminal
         if physical and self._ack_turn!=turn.call_id:raise ValueError('native evidence has no ACK')
-        if after.geometry!=turn.frame.geometry:raise ValueError('after geometry changed')
-        before=replace(after,observation_id=turn.frame.observation_id,captured_at=turn.frame.captured_at,
-            geometry=turn.frame.geometry,png=turn.frame.png,dom='',stdout='',messages=(),reasoning='')
+        if after is None:
+            if not self._shared_frames or not turn.terminal:raise ValueError('missing next frame')
+        elif after.geometry!=turn.frame.geometry:raise ValueError('after geometry changed')
+        before=self._current
         proof={'schema':'mobile-agent-step-v1','call_id':turn.call_id,'action_id':turn.action_id,'state':'observed',
             'native_calls':1 if physical else 0,'native':asdict(turn.action) if physical else None,
-            'before_image_hash':turn.image_hash,'after_image_hash':_hash(after.png)}
+            'before_image_hash':turn.image_hash,'after_image_hash':_hash(after.png) if after else None}
+        # _capture supplies this same observation to the next model request. Store its
+        # pixels once, with that request. The action event still binds its digest.
+        if self._shared_frames:
+            proof['schema']='mobile-agent-step-v2'
         parts=[]
-        for role,body,media in [('after',after.png,'image/png'),('log',_json(proof).encode('utf-8'),'text/plain')]:
+        files=[] if self._shared_frames else [('after',after.png,'image/png')]
+        files.append(('log',_json(proof).encode('utf-8'),'text/plain'))
+        for role,body,media in files:
             parts.append({'filename':turn.action_id+'-'+('after.png' if role=='after' else 'action.log'),
                 'media_type':media,'declared_hash':_hash(body),'declared_length':len(body),
                 'body_b64':base64.b64encode(body).decode('ascii'),'role':role,'owner_kind':'REC',
@@ -192,7 +206,8 @@ class MobileAgentRecordingSession:
         try:
             self._turn_evidence_started=True
             ack=self.delivery(action_seq=self._turns+1,action_id=turn.action_id,events=events,artifacts=parts)
-            self.model_port.accept_evidence(turn.call_id,ack,after_id=ack['artifact_ids'][0],log_id=ack['artifact_ids'][1])
+            self.model_port.accept_evidence(turn.call_id,ack,after_id=None if self._shared_frames else ack['artifact_ids'][0],
+                                            log_id=ack['artifact_ids'][-1])
             self._accept_ack(ack);self._turns+=1
             if not physical and not turn.terminal and self._native:
                 from aiqa.adapters.mobile_agent_upstream import load_protocol,render_reply
@@ -230,6 +245,7 @@ class MobileAgentRecordingSession:
         physical=turn.action is not None and not turn.terminal
         state='unknown' if self._uncertain else 'acknowledged' if self._ack_turn==turn.call_id else 'not_sent'
         reason=('dispatch_unknown' if state=='unknown' else
+                'loading_timeout' if physical and self._fault=='loading_timeout' else
                 'after_capture_failed' if state=='acknowledged' and self._fault=='capture_failed' else
                 'native_persistence_failed' if state=='acknowledged' and self._fault=='native_persistence_failed' else
                 'execution_stopped' if state=='acknowledged' else 'native_not_sent' if physical else 'control_unobserved')
@@ -259,7 +275,9 @@ class MobileAgentRecordingSession:
             max_steps=self.limits.max_model_calls,max_actions=self.limits.max_actions,timeout_seconds=self.limits.timeout_seconds)
         # A normal child done (including a step limit) may leave its final turn without another capture.
         if result.receipt is not None and not result.cleanup_failed and self._final_authority('after_child') and self.model_port.pending is not None:
-            try:self._flush_turn(self._read_capture('after_final_turn'))
+            try:
+                terminal = self.model_port.pending.terminal
+                self._flush_turn(None if self._shared_frames and terminal else self._read_capture('after_final_turn'))
             except Exception:
                 if not self._fault:self._fault='final_evidence_failed'
         if self.model_port.pending is not None:

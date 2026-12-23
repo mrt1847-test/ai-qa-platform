@@ -1,0 +1,6 @@
+<label>Android 요소 대기 (초)
+  <input type="number" name="element_wait_seconds" id="element-wait" min="1" max="30" step="1"
+    {% if recording_wait|default(false) %}value="{{ draft.get('limits', {}).get('element_wait_seconds', 30) }}" required{% else %}placeholder="저장된 값 사용"{% endif %}
+    aria-describedby="element-wait-hint">
+  <span class="hint" id="element-wait-hint">1~30초 · 기본 30초. {% if recording_wait|default(false) %}앱 화면과 UI 트리가 준비되면 바로 진행합니다.{% else %}비워 두면 기존 설정을 사용합니다. 대상이 나타나면 바로 진행합니다.{% endif %}</span>
+</label>

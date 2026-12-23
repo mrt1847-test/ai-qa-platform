@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}묶음{% endblock %}
 {% block content %}
-  <h1>테스트 묶음</h1>
+  <h1>스위트</h1>
   <form method="get" class="suite-search">
     <label>검색 <input name="q" value="{{ query }}"></label>
     <button type="submit">검색</button>
@@ -33,6 +33,7 @@
       {% for suite in suites %}
       <li data-suite-id="{{ suite.suite_id }}"{% if suite.archived_at %} data-archived="true"{% endif %}>
         <a href="/ui/projects/{{ project_id }}/suites/{{ suite.suite_id }}">{{ suite.name }}</a>
+        {% if not suite.archived_at %}<a href="/ui/projects/{{ project_id }}/cases?suite={{ suite.suite_id }}">TC 목록 · 녹화</a>{% endif %}
         <span>{{ suite.description }}</span>
         <span>{{ suite.target_kind }}</span>
         <span>담당 {{ suite.owner_name }}</span>

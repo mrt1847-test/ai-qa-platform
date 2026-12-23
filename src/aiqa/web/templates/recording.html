@@ -4,6 +4,7 @@
   <header class="page-heading">
     <h1>녹화 기록</h1>
     <div class="actions">
+      {% if case_id %}<a class="secondary-link" data-panel="steps" href="/ui/projects/{{ project_id }}/cases/{{ case_id }}/recordings?recording={{ recording_id }}">단계별 상세</a>{% endif %}
       {% if case_id %}<a id="recording-case-link" class="secondary-link" href="/ui/projects/{{ project_id }}/cases/{{ case_id }}/definition">케이스로</a>{% endif %}
       {% if case_id and rerecord_base_version_id and completion_status != 'open' %}<a id="recording-rerecord-link" class="secondary-link" href="/ui/projects/{{ project_id }}/cases/{{ case_id }}/rerecord?base={{ rerecord_base_version_id }}">재녹화 준비</a>{% endif %}
       {% if case_id and materialized_version_id %}<a id="recording-review-link" class="primary-link" href="/ui/projects/{{ project_id }}/cases/{{ case_id }}/review?version={{ materialized_version_id }}">저장 후보 검토</a>{% endif %}
@@ -45,7 +46,7 @@
           >
             <span data-action-label>순서 {{ entry.action_seq }} · {{ entry.label }}</span>
             <small data-dispatch data-dispatch-state="{{ entry.dispatch_state }}">{{ entry.state_label }}</small>
-            <small data-shot-state>이전 {{ entry.before_label }} · 이후 {{ entry.after_label }} · 로그 {{ entry.log_label }}</small>
+            <small data-shot-state>화면 {{ entry.before_label }} · 로그 {{ entry.log_label }}</small>
             {% if entry.error_text %}<small data-error>오류 {{ entry.error_text }}</small>{% elif entry.check_status %}<small data-check>검증 {{ entry.check_label }}</small>{% endif %}
           </a>
           {% endfor %}

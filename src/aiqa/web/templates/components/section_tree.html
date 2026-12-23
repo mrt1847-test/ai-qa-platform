@@ -1,0 +1,47 @@
+{% macro section_href(value) -%}
+/ui/projects/{{ project_id }}/cases?section={{ value }}&amp;suite={{ suite_id }}&amp;view={{ view }}&amp;sort={{ sort }}&amp;q={{ q|urlencode }}&amp;limit={{ page_size }}&amp;archived={{ 'true' if archived else 'false' }}
+{%- endmacro %}
+{% macro destinations(selected='', empty='최상위') %}
+<option value="">{{ empty }}</option>
+{% for node in sections %}<option value="{{ node.id }}"{% if selected == node.id %} selected{% endif %}>{{ '　' * (node.parents|length) }}{{ node.name }}</option>{% endfor %}
+{% endmacro %}
+{% macro link(key, text) %}
+<a href="{{ section_href(key) }}"{% if section_id == key %} aria-current="page"{% endif %}>
+  <svg viewBox="0 0 24 24" aria-hidden="true">
+    {% if not key %}<path d="M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z"/>
+    {% elif key == 'unfiled' %}<path d="M4 3h11l5 5v13H4zM14 3v6h6M8 13h8M8 17h6"/>
+    {% else %}<path d="M2 6a2 2 0 0 1 2-2h5l3 3h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2Z"/>{% endif %}
+  </svg>
+  <span>{{ text }}</span><small>{{ section_counts.get(key, 0) }}</small>
+</a>
+{% endmacro %}
+<aside class="tc-tree" data-sections="/api/v1/projects/{{ project_id }}">
+  <div class="catalog-line"><h2>섹션</h2><button type="button" class="icon" data-open="section-dialog" aria-label="섹션 추가" title="섹션 추가">＋</button></div>
+  <nav aria-label="TC 섹션">
+    {{ link('', '전체 TC') }}
+    {% for node in sections %}
+    <div class="tc-node" data-parents="{{ node.parents|join(' ') }}" style="--depth:{{ node.parents|length }}">
+      {% if node.branch %}<button type="button" class="icon" data-branch="{{ node.id }}" aria-label="{{ node.name }} 하위 섹션" aria-expanded="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>{% endif %}
+      {{ link(node.id, node.name) }}
+    </div>
+    {% endfor %}
+    {{ link('unfiled', '미분류') }}
+  </nav>
+  <dialog id="section-dialog" aria-label="섹션 추가">
+    <form id="new-section">
+      <label>상위 섹션<select name="destination">{{ destinations(section_id) }}</select></label>
+      <label>섹션 이름<input name="title" required maxlength="100" autocomplete="off" autofocus></label>
+      <button type="button" class="secondary" data-dismiss>취소</button>
+      <button type="submit">섹션 추가</button>
+      <p role="status"></p>
+    </form>
+  </dialog>
+  <dialog id="move-dialog" aria-label="섹션 이동">
+    <form id="move-section">
+      <label>선택한 TC 이동<select name="destination">{{ destinations('', '미분류') }}</select></label>
+      <button type="button" class="secondary" data-dismiss>취소</button>
+      <button type="submit" disabled>이동</button>
+      <p role="status"></p>
+    </form>
+  </dialog>
+</aside>

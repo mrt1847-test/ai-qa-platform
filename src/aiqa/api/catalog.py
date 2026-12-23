@@ -95,7 +95,7 @@ async def overview_page(project_id: str, request: Request) -> HTMLResponse:
 async def recording_step_page(project_id: str, request: Request) -> HTMLResponse:
     from fastapi.responses import RedirectResponse
     from urllib.parse import urlencode
-    query = {key: request.query_params[key] for key in ("resource_id", "case", "base_version") if key in request.query_params}
+    query = {key: request.query_params[key] for key in ("resource_id", "case", "base_version", "section") if key in request.query_params}
     suffix = "?" + urlencode(query) if query else ""
     return RedirectResponse(f"/ui/projects/{project_id}/recordings/wizard{suffix}", status_code=303)
 

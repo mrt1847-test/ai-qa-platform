@@ -2,7 +2,7 @@
   "elapsed_seconds": 137.953,
   "engine": "actual_mobile_agent_v3.5",
   "human_review": "pending",
-  "main_file": "C:\\Users\\cease\\OneDrive\\문서\\ChatGPT\\AI test\\third_party\\mobile_agent\\upstream\\run_gui_owl_1_5_for_mobile.py",
+  "main_file": "run_gui_owl_1_5_for_mobile.py",
   "main_invocations": 1,
   "model_calls": [
     {
@@ -68,7 +68,7 @@
     {
       "after_image": "step-001-after.png",
       "argv": [
-        "C:\\Users\\cease\\AppData\\Local\\Android\\Sdk\\platform-tools\\adb.exe",
+        "adb.exe",
         "-s",
         "emulator-5580",
         "shell",
@@ -156,7 +156,7 @@
     {
       "after_image": "step-002-after.png",
       "argv": [
-        "C:\\Users\\cease\\AppData\\Local\\Android\\Sdk\\platform-tools\\adb.exe",
+        "adb.exe",
         "-s",
         "emulator-5580",
         "shell",
@@ -244,7 +244,7 @@
     {
       "after_image": "step-003-after.png",
       "argv": [
-        "C:\\Users\\cease\\AppData\\Local\\Android\\Sdk\\platform-tools\\adb.exe",
+        "adb.exe",
         "-s",
         "emulator-5580",
         "shell",
@@ -320,7 +320,7 @@
     {
       "after_image": "step-004-after.png",
       "argv": [
-        "C:\\Users\\cease\\AppData\\Local\\Android\\Sdk\\platform-tools\\adb.exe",
+        "adb.exe",
         "-s",
         "emulator-5580",
         "shell",

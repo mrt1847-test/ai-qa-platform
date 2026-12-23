@@ -8,7 +8,7 @@
   "provider_request_id": "resp_0e2179daaa95539b016af900d92c5487d2bf523f4326d9ce3f",
   "recording_actions": 1,
   "recording_argv": [
-    "C:\\Users\\cease\\AppData\\Local\\Android\\Sdk\\platform-tools\\adb.exe",
+    "adb.exe",
     "-s",
     "emulator-5580",
     "shell",
@@ -19,7 +19,7 @@
   "recording_model_calls": 1,
   "replay_actions": 1,
   "replay_argv": [
-    "C:\\Users\\cease\\AppData\\Local\\Android\\Sdk\\platform-tools\\adb.exe",
+    "adb.exe",
     "-s",
     "emulator-5580",
     "shell",

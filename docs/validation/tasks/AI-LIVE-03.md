@@ -84,6 +84,6 @@ TDD: 원본 경로 RED8, conversation RED2, ACK/permission/replay RED4, 리뷰 �
 
 Ruling: 정상 관리 서버 model binding/secretref/admission/worker IPC·evidence ACK·웹 승인 연결은 미완료다. 이번 경로는 실제 원본을 실행하는 재사용 engine과 로컬 CLI이며 웹에서 원본 에이전트가 호출된 근거로 확대하지 않는다. 비용: 서버 경로의 추가 구현/수용이 필요하다. Ruling: 기존 pending binding-editor 및 사용자 dirty2개는 이 배치에 포함하지 않는다. 비용: 화면 편집 기능은 별도 검증/커밋이 필요하다. Ruling: 원본 prompt/main은 유지하고 이미지/응답/기기 I/O만 변환한다. 비용: 무수정 GUI-Owl 서비스와 Luna의 직접 상대 비교는 아니다. Ruling: resource/pixel guard가 맞지 않으면 중단하며 자동 healing하지 않는다. 비용: 동적인 다른 UI는 차단될 수 있다.
 
-전체 hash/길이: [evidence manifest](../evidence/AI-LIVE-03/evidence-manifest.json). 원본 main이 생성한 중복 스크린샷/주석 폴더는 증거 복사에서 생략했으며 전후 원본 PNG·실제 모델 입력 PNG·upstream.log는 보존했다. API 키/Authorization header/hidden reasoning 원문은 보존하지 않는다.
+공개 파일의 해시와 크기는 [evidence manifest](../evidence/AI-LIVE-03/evidence-manifest.json)에서 확인할 수 있다. 중단된 시도의 원본, 모델 요청·응답과 실행 로그는 로컬에만 보관한다. 녹화·재생 보고서는 로컬 실행 경로를 생략했다. API 키/Authorization header/hidden reasoning 원문은 보존하지 않는다.
 
 원본 bytes 보존: source/vendor·녹화 증거에만 Git text/whitespace 정규화를 끈다. CRLF 및 upstream의 표/모델 출력 공백을 임의 수정하면 SHA를 깨기 때문이다. 제품 코드의 whitespace 검사는 유지한다. 시도 summary는 실제9개 디렉터리만 집계하고 로그 파일명을 별도 시도로 세지 않는다.

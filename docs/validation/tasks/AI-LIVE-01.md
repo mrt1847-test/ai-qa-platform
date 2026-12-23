@@ -13,7 +13,7 @@
 
 ## 산출물과 재현
 
-[report](../evidence/AI-LIVE-01/report.json), [모델 응답](../evidence/AI-LIVE-01/model-response.json), [재로딩한 native trace](../evidence/AI-LIVE-01/native-trace.json). [녹화 전](../evidence/AI-LIVE-01/record-before.png) / [녹화 후](../evidence/AI-LIVE-01/record-after.png), [재생 전](../evidence/AI-LIVE-01/replay-before.png) / [재생 후](../evidence/AI-LIVE-01/replay-after.png).
+[report](../evidence/AI-LIVE-01/report.json)에서 로컬 실행 경로를 생략했다. 모델 응답 원본은 로컬에만 보관한다. [재로딩한 native trace](../evidence/AI-LIVE-01/native-trace.json). [녹화 전](../evidence/AI-LIVE-01/record-before.png) / [녹화 후](../evidence/AI-LIVE-01/record-after.png), [재생 전](../evidence/AI-LIVE-01/replay-before.png) / [재생 후](../evidence/AI-LIVE-01/replay-after.png).
 
 실행 도구 tools/android_openai_smoke.py의 --adb/--serial/--avd/--package/--key-file/--output 인자는 명시 값이다. --output은 새 디렉터리만 허용하여 불명 전송의 자동 resume을 하지 않는다. 키는 --key-file 경로로 전달하고 argv에 원문을 넣지 않는다. OpenAIProviderHttp는 생성 최대3(이번 실행1), output16..2048(실제요청1024), TLS 고정 origin/redirect0/retry0, 401/429/timeout/불명 응답 후 인스턴스를 중단한다. 이 작은 포트를 정상 관리 서버 factory에 연결한 것은 아니다.
 

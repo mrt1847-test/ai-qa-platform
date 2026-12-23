@@ -92,7 +92,7 @@
     {
       "after_image": "step-001-after.png",
       "argv": [
-        "C:\\Users\\cease\\AppData\\Local\\Android\\Sdk\\platform-tools\\adb.exe",
+        "adb.exe",
         "-s",
         "emulator-5580",
         "shell",
@@ -126,7 +126,7 @@
     {
       "after_image": "step-002-after.png",
       "argv": [
-        "C:\\Users\\cease\\AppData\\Local\\Android\\Sdk\\platform-tools\\adb.exe",
+        "adb.exe",
         "-s",
         "emulator-5580",
         "shell",
@@ -159,7 +159,7 @@
     {
       "after_image": "step-003-after.png",
       "argv": [
-        "C:\\Users\\cease\\AppData\\Local\\Android\\Sdk\\platform-tools\\adb.exe",
+        "adb.exe",
         "-s",
         "emulator-5580",
         "shell",
@@ -193,7 +193,7 @@
     {
       "after_image": "step-004-after.png",
       "argv": [
-        "C:\\Users\\cease\\AppData\\Local\\Android\\Sdk\\platform-tools\\adb.exe",
+        "adb.exe",
         "-s",
         "emulator-5580",
         "shell",
@@ -226,7 +226,7 @@
     {
       "after_image": "step-005-after.png",
       "argv": [
-        "C:\\Users\\cease\\AppData\\Local\\Android\\Sdk\\platform-tools\\adb.exe",
+        "adb.exe",
         "-s",
         "emulator-5580",
         "shell",

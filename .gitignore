@@ -6,3 +6,34 @@ __pycache__/
 dist/
 build/
 .review-work/
+
+# Local runtime, temporary databases, backups and SQLite sidecars
+/runtime/
+/tmp_*/runtime/
+*.sqlite
+*.sqlite3
+*.db
+*.db3
+*.sqlite-*
+*.sqlite3-*
+*.db-*
+*.db3-*
+*.sqlite.bak
+*.sqlite3.bak
+*.db.bak
+
+# Runtime logs and worker dispatch journals
+logs/
+*.log
+*.log.*
+actions.jsonl
+dispatch.jsonl
+events.jsonl
+
+# Raw AI run diagnostics. Keep reviewed evidence and summary reports.
+stopped-attempts/
+step-[0-9]*-dispatch.json
+step-[0-9]*-response.json
+provider-response-[0-9]*.json
+model-[0-9]*-messages.json
+model-response.json

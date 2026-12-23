@@ -24,7 +24,7 @@ adb -s emulator-5580 emu kill
 
 - SDK/ADB와 WHPX 가속 사용 가능, 별도 AVD 부팅·ADB 연결·실제 PNG 캡처 확인.
 - 초기 software/1080×2400/RAM2048MB 프로필은 ANR가 있었다. [초기 관찰](2026-11-01/settings/observation.png), 초기 [동작 기록](2026-11-01/actions/manifest.json)은 정상 동작으로 판정하지 않는다.
-- 최종 GPU host/720×1600/density280/RAM1536MB/2core에서 [4개 동작의 실제 화면 확인](2026-11-01/verified-actions/manifest.json)과 [스텝 로그](2026-11-01/verified-actions/actions.jsonl)를 저장했다. 각 동작의 PNG와 XML도 같은 폴더에 있다.
+- 최종 GPU host/720×1600/density280/RAM1536MB/2core에서 [4개 동작의 실제 화면 확인](2026-11-01/verified-actions/manifest.json)을 저장했다. 스텝 로그는 로컬에만 보관한다. 각 동작의 PNG와 XML도 같은 폴더에 있다.
 - tap→네트워크 상세, back→설정 첫 화면, swipe→아래 설정 항목, back→런처를 UI 계층으로 확인했다. 명령 반환만으로 성공을 판단하지 않았다.
 - AI/model 호출0. 이는 기기 제어 개발 시험이며 제품 QA 판정과 사람 승인은 수행하지 않았다.
 

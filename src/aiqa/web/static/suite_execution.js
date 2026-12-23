@@ -55,6 +55,7 @@
         install_policy: 'none'};
     })};
     return {
+      ...window.aiqaPrep?.waitSetting?.(),
       name: value('name'), purpose: 'regression', source: source,
       failure_policy: value('failure_policy'), release_label: value('release_label'),
       self_healing_enabled: healingRequested(), exclusions: readExclusions().items,
@@ -89,6 +90,7 @@
     if (!validCount) { status.textContent = '저장된 구성이 1~100개인 묶음을 선택하세요.'; return; }
     var exclusion = readExclusions();
     if (exclusion.missing) { status.textContent = '제외할 항목의 사유를 입력하세요. 사유 없는 제외는 접수하지 않습니다.'; return; }
+    if (window.aiqaPrep?.validWait && !window.aiqaPrep.validWait(status)) return;
     if (!form.reportValidity()) return;
     var payload = read(), serialized = JSON.stringify(payload), stamp = generation;
     if (!payload.name) { status.textContent = '실행 이름을 입력하세요.'; return; }

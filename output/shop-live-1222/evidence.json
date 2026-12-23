@@ -1,0 +1,81 @@
+{
+  "recording": "fda8e624-b35a-4a4e-a0c3-965a1976bc3e",
+  "execution": "5f2b2614-90cf-4f07-8c62-0eca0d52b258",
+  "attempt": "ab26b27b-84d7-4e8e-9ac9-0797e535f407",
+  "checks": [
+    {
+      "index": 1,
+      "check_id": "price",
+      "status": "satisfied",
+      "reason": "XML 텍스트가 기대값과 정확히 일치합니다.",
+      "method": "XML 요소 검증",
+      "expected": "24,900원",
+      "target": "com.aiqa.testshop:id/product_price",
+      "stamp": "2026-12-22T11:51:23.997754+00:00",
+      "artifact": "4e57b19a-7e98-44e2-890a-c583dfcedc9b",
+      "findings": [],
+      "markers": [
+        {
+          "kind": "box",
+          "bounds": [
+            53,
+            1258,
+            1027,
+            1351
+          ],
+          "index": 1,
+          "size": [
+            1080,
+            2400
+          ]
+        }
+      ]
+    }
+  ],
+  "recording_marker": {
+    "kind": "tap",
+    "size": [
+      1080,
+      2400
+    ],
+    "x": 290,
+    "y": 1228,
+    "x2": null,
+    "y2": null,
+    "confirmed": true
+  },
+  "execution_marker": {
+    "kind": "tap",
+    "size": [
+      1080,
+      2400
+    ],
+    "x": 290,
+    "y": 1228,
+    "x2": null,
+    "y2": null,
+    "confirmed": true
+  },
+  "images": [
+    {
+      "role": "recording",
+      "id": "96c998d7-9fb8-4306-8f68-0c6b73f68e5e",
+      "hash": "sha256:71e09e825f8e305d15dee4a8de3b827c604dd653395318564363cba86fecf202",
+      "time": "2026-12-22T11:50:49.026316+00:00"
+    },
+    {
+      "role": "replay",
+      "id": "3cc0cd1c-9207-4987-8040-6ec04ac84401",
+      "hash": "sha256:4de308e70b5a16a9810b8e3b785adbe7658bc284805df9e19716133678e65619",
+      "time": "2026-12-22T11:51:26.401431+00:00"
+    },
+    {
+      "role": "assertion",
+      "id": "4e57b19a-7e98-44e2-890a-c583dfcedc9b",
+      "hash": "sha256:2291e4b19ad2409d6b884cab63f3739582906b65aee532ce82c933e9871231e4",
+      "time": "2026-12-22T11:51:26.401431+00:00"
+    }
+  ],
+  "mode": "scripted authoring, actual ADB recording and replay, deterministic XML check",
+  "result": "PASS"
+}

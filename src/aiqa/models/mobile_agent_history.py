@@ -1,7 +1,7 @@
 """Build original conversation from authorized DB receipts and durable native ACK evidence.
 
 A model proposal is not an executed action. Every prior turn needs a same-action
-before/after/log commit from this worker; no worker conversation or path is accepted.
+verified image and committed log. V2 binds the next request's image in the log.
 """
 from __future__ import annotations
 from dataclasses import asdict,dataclass
@@ -91,7 +91,7 @@ def _snapshot(store,worker,request,project,item):
                 owner_kind,owner_id,attempt_id,job_id,generation,status,acked,role,action_id
                 FROM artifact_objects WHERE project_id=? AND attempt_id=? AND action_id=? AND role IN ('after','log') ORDER BY role LIMIT 3""",
                 (str(project),item,'ma-'+row[1])).fetchall()
-            if len(objects)!=2 or {obj[12] for obj in objects}!={'after','log'}:
+            if [obj[12] for obj in objects] not in (['after','log'],['log']):
                 raise ModelRequestDenied('mobile_history_ack_required')
             artifacts={obj[12]:tuple(obj) for obj in objects}
             for role,obj in artifacts.items():
@@ -99,7 +99,7 @@ def _snapshot(store,worker,request,project,item):
                     or obj[4]!=('image/png' if role=='after' else 'text/plain')
                     or not 0<obj[3]<=(2000000 if role=='after' else 16384)):
                     raise ModelRequestDenied('mobile_history_ack_invalid')
-            after=image_metadata(connection,project,item,artifacts['after'][0])
+            after=image_metadata(connection,project,item,artifacts['after'][0]) if 'after' in artifacts else None
             receipts.append((tuple(row),body,before,artifacts,after))
         if len(receipts)>79:raise ModelRequestDenied('mobile_history_limit')
         commits=connection.execute("""SELECT response_body,created_at FROM evidence_commit_requests
@@ -115,7 +115,7 @@ def _snapshot(store,worker,request,project,item):
                     acks.append((ids,body['server_committed_at'],created))
         previous_ack=None
         for row,body,before,artifacts,after in receipts:
-            required={artifacts['after'][0],artifacts['log'][0]}
+            required={a[0] for a in artifacts.values()}
             observed=[(_time(committed),_time(started)) for ids,committed,started in acks if required<=set(ids)]
             if not observed:raise ModelRequestDenied('mobile_history_ack_required')
             ack,started=min(observed);captured=_time(before[0][5]);completed=_time(row[8])
@@ -147,15 +147,23 @@ def load_mobile_agent_history(store,worker,request,project_id,item_id):
             observation,metadata=before;geometry=parse_geometry(_json(observation[3]))
             png=read_validated_image(store.config.artifacts_dir,metadata,observation[1],geometry,observation[4])
             frame=ProviderObservation(png,observation[1],asdict(geometry),observation[4])
-            read_validated_image(store.config.artifacts_dir,after,after[1],geometry,observation[4])
+            if after is None:
+                # The next request is independently scoped, ACKed and image-validated.
+                successor = rows[index+1][2] if index+1 < len(rows) else identity
+                if successor[0][2] != observation[2]:
+                    raise ModelRequestDenied('mobile_history_observation')
+                after=successor[1]
+            else:
+                read_validated_image(store.config.artifacts_dir,after,after[1],geometry,observation[4])
             log=_log(store.config.artifacts_dir,artifacts['log'])
             history.append(MobileAgentHistoryTurn(body['content'],frame if index>=len(rows)-4 else None))
-            proof.append((row[1],geometry,metadata[1],after[1],log))
+            proof.append((row[1],geometry,metadata[1],after[1],log,'after' in artifacts))
         context=build_mobile_agent_context(intent=intent,current=current,history=tuple(history))
         protocol=load_protocol()
-        for turn,(call,geometry,before_hash,after_hash,log) in zip(history,proof):
+        for turn,(call,geometry,before_hash,after_hash,log,legacy) in zip(history,proof):
             action=upstream_action(protocol,protocol.parse_action(render_reply(turn.output)),geometry)
-            expected={'schema':'mobile-agent-step-v1','call_id':call,'action_id':'ma-'+call,'state':'observed',
+            expected={'schema':'mobile-agent-step-v1' if legacy else 'mobile-agent-step-v2',
+                'call_id':call,'action_id':'ma-'+call,'state':'observed',
                 'native_calls':0 if action is None else 1,'native':None if action is None else asdict(action),
                 'before_image_hash':before_hash,'after_image_hash':after_hash}
             if json.dumps(log,sort_keys=True)!=json.dumps(expected,sort_keys=True):

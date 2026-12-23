@@ -172,7 +172,7 @@ class AndroidObservationProvider:
                     raise _ReadFailure('unauthorized', 'device_unauthorized')
                 if b'offline' in diagnostic or b'not found' in diagnostic or b'no devices' in diagnostic:
                     raise _ReadFailure('offline', 'device_offline')
-                reason = 'capture_failed' if command == ('exec-out', 'screencap', '-p') else 'adb_read_failed'
+                reason = 'capture_failed' if command[:3] == ('exec-out', 'screencap', '-p') else 'adb_read_failed'
                 raise _ReadFailure('capture_unavailable' if reason == 'capture_failed' else 'unavailable', reason)
             return response.stdout
 
@@ -189,7 +189,7 @@ class AndroidObservationProvider:
                     raise _ReadFailure('unavailable', 'avd_mismatch')
                 metadata['avd_name'] = name[0]
 
-        def display() -> tuple[CaptureGeometry, int]:
+        def display() -> tuple[CaptureGeometry, int, str | None]:
             sizes = re.findall(r'(?:Physical|Override) size:\s*([0-9]{1,5})x([0-9]{1,5})(?![0-9])', text('shell', 'wm', 'size'))
             densities = re.findall(r'(?:Physical|Override) density:\s*([0-9]{1,5})(?![0-9])', text('shell', 'wm', 'density'))
             viewports = set()
@@ -199,16 +199,19 @@ class AndroidObservationProvider:
                 match = re.search(r'orientation\s*=\s*([0-3])\s*,.*logicalFrame=\[\s*([0-9]{1,5}),\s*([0-9]{1,5}),\s*([0-9]{1,5}),\s*([0-9]{1,5})\]', line)
                 if match is None:
                     raise _ReadFailure('unavailable', 'geometry_unavailable')
-                viewports.add(tuple(map(int, match.groups())))
+                # Resizable emulators can expose two physical panels. screencap
+                # needs the local physical ID, not the logical Android display ID.
+                local = re.search(r'\buniqueId=local:([0-9]{1,20})(?=,|\s|$)', line)
+                viewports.add((*map(int, match.groups()), local[1] if local else None))
             if not sizes or not densities or len(viewports) != 1:
                 raise _ReadFailure('unavailable', 'geometry_unavailable')
-            rotation, left, top, width, height = viewports.pop()
+            rotation, left, top, width, height, panel = viewports.pop()
             natural = tuple(map(int, sizes[-1]))
             expected = natural[::-1] if rotation % 2 else natural
             density = int(densities[-1])
             if left or top or (width, height) != expected or min(width, height, density) < 1 or width * height > 16_000_000:
                 raise _ReadFailure('unavailable', 'geometry_unavailable')
-            return CaptureGeometry(width, height, width, height, 'identity', rotation * 90, (0, 0, width, height)), density
+            return CaptureGeometry(width, height, width, height, 'identity', rotation * 90, (0, 0, width, height)), density, panel
 
         def result(state: str, reason: str, geometry=None, density=None, observation=None):
             if state=='ready' and not permitted():
@@ -229,17 +232,17 @@ class AndroidObservationProvider:
             if not 1 <= len(api) <= 3 or not api.isascii() or not api.isdigit() or not 1 <= int(api) <= 999 or not release or not model or max(len(release), len(model)) > 256:
                 raise _ReadFailure('unavailable', 'metadata_unavailable')
             metadata.update(android_release=release, api_level=int(api), model=model)
-            geometry, density = display()
+            geometry, density, panel = display()
             if not capture:
                 return result('ready', 'metadata_only', geometry, density)
             captured_at = datetime.now(timezone.utc).isoformat()
-            pixels = run('exec-out', 'screencap', '-p')
+            pixels = run('exec-out', 'screencap', '-p', *(('-d', panel) if panel else ()))
             try:
                 _validate_screenshot(pixels, geometry.physical_width, geometry.physical_height)
             except RedactionError:
                 raise _ReadFailure('capture_unavailable', 'capture_invalid') from None
             target()
-            if display() != (geometry, density):
+            if display() != (geometry, density, panel):
                 raise _ReadFailure('unavailable', 'geometry_changed')
             observation = Observation(str(uuid4()), captured_at, geometry, pixels, '', '', (), '', True, 'android')
             return result('ready', 'observed', geometry, density, observation)

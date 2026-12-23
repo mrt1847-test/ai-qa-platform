@@ -3,10 +3,17 @@
 {% block content %}
   <header class="page-heading"><div><p class="eyebrow">EXECUTION / ITEM</p><h1>{{ case_name|default("항목") }} · 실행 결과</h1></div><a href="/ui/projects/{{ project_id }}/executions/{{ execution_id }}">실행 기록으로</a></header>
   <section class="panel" aria-label="저장된 QA 결과"><h2>저장된 QA 결과</h2>
+    <a class="secondary-link" data-panel="steps" href="{{ request.url.path }}?attempt={{ selected_attempt_id }}">단계별 상세</a>
     {% set result_label = {"PASS":"만족", "FAIL":"실패", "BLOCKED":"차단", "INCONCLUSIVE":"판정 불명", "SKIPPED":"건너뜀", "CANCELLED":"취소", "NOT_RUN":"미실행"}.get(core_result, "판정 불명") %}
     {% if core_result %}<strong class="metric-value" data-qa-result="{{ result_label }}">{{ result_label }}</strong>{% else %}<p>확정된 QA 결과가 없습니다.</p>{% endif %}
     <p>작업 종료와 검증 결과는 구분합니다. 아래 값은 현재 저장된 기록입니다.</p>
   </section>
+  {% if selection %}
+  <section class="panel">
+    <p class="hint">Android 요소 대기 · 최대 {{ element_wait_seconds }}초</p>
+    {% include 'components/evidence_panel.html' %}
+  </section>
+  {% endif %}
   <p>작업 상태 {{ job_status }}</p>
   <p>단계 {{ phase }}</p>
   <p>episode {{ episode_count }} · 호출 {{ call_count }} / {{ max_calls }} · {{ max_seconds }}초</p>

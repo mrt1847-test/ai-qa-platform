@@ -9,7 +9,8 @@
     <ul>
       {% for row in rows %}
       <li>
-        <p>REC {{ row.recording_id }}</p>
+        <a class="secondary-link" data-panel="steps" href="/ui/projects/{{ project_id }}/cases/{{ case_id }}/recordings?recording={{ row.recording_id }}">단계별 상세</a>
+        <a href="/ui/projects/{{ project_id }}/recordings/{{ row.recording_id }}">REC {{ row.recording_id }}</a>
         <p>input {{ row.input_case_version_id }}</p>
         <p>output {{ row.output_version_id or "없음" }}</p>
         <p>base {{ row.base_case_version_id or "없음" }}</p>

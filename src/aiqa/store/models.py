@@ -239,6 +239,9 @@ class CaseListQuery:
     sort: str = "name"
     limit: int = 25
     cursor: str | None = None
+    suite_id: UUID | None = None
+    include_descendants: bool = False
+    unfiled: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -257,6 +260,9 @@ class CaseListRow:
     approved_revision: int | None = None
     latest_result: str | None = None
     latest_run_at: str | None = None
+    has_source: bool = False
+    pending_review: bool = False
+    incomplete: bool = False
 
 
 @dataclass(frozen=True, slots=True)

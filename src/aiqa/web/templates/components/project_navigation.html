@@ -3,15 +3,15 @@
 <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"><path d="{{ paths.get(key, paths.cases) }}"/></svg>
 {%- endmacro %}
 <aside class="sidebar" aria-label="워크스페이스">
-  <a class="studio-brand" href="/ui/projects"><span class="brandmark"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><path d="m5 12 4 4L19 6"/></svg></span>QA Studio<span class="brand-period">.</span></a>
-  <a class="studio-project-switch" href="/ui/projects" aria-label="{{ project_nav.name }} · 프로젝트 전환"><span class="project-initial">{{ project_nav.name[0] }}</span><span><strong>{{ project_nav.name }}</strong><small>프로젝트 전환</small></span><span class="chevron" aria-hidden="true">⌄</span></a>
-  <p class="navlabel">WORKSPACE</p>
+  <a class="studio-brand" href="/ui/projects" aria-label="QA Studio"><span class="brandmark"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.5"><path d="m5 12 4 4L19 6"/></svg></span><span>QA Studio</span></a>
+  <a class="studio-project-switch" href="/ui/projects" aria-label="{{ project_nav.name }} · 프로젝트 전환" title="{{ project_nav.name }} · 프로젝트 전환">
+    <strong>{{ project_nav.name }}</strong><span aria-hidden="true">⌄</span><b aria-hidden="true">{{ project_nav.name[:1] }}</b>
+  </a>
   <nav class="studio-nav" aria-label="프로젝트 메뉴">
+    <p class="navlabel">테스트</p>
     {% for item in project_nav.links %}
-    {% if item.href %}<a href="{{ item.href }}"{% if item.key == project_nav.section %} aria-current="page"{% endif %}>{{ nav_icon(item.key) }}<span>{{ item.label }}</span></a>
-    {% else %}<span class="nav-unavailable" aria-disabled="true">{{ nav_icon(item.key) }}<span>{{ item.label }}</span><small>준비 중</small></span>{% endif %}
+      {% if item.key == 'environment' %}<p class="navlabel">관리</p>{% endif %}
+      <a href="{{ item.href }}" title="{{ item.label }}" aria-label="{{ item.label }}"{% if item.key == project_nav.section %} aria-current="page"{% endif %}>{{ nav_icon(item.key) }}<span>{{ item.label }}</span></a>
     {% endfor %}
-    <a href="{{ project_nav.base }}/tcs">{{ nav_icon('tcs') }}<span>TC 관리 <small>선택</small></span></a>
   </nav>
-  <div class="sidebar-bottom"><a class="local-card" href="{{ project_nav.base }}/environments"><span class="dot neutral"></span><span><strong>실행 환경</strong><small>기기 연결 상태</small></span></a></div>
 </aside>

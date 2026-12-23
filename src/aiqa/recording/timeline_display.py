@@ -16,7 +16,7 @@ class TimelineDisplay:
 
 _STATES={'planned':'동작 준비','lookup_failed':'전달 전 중단','dispatch_started':'기기 전달 중',
          'acknowledged':'기기 전달 확인','observed':'관찰 기록','unknown':'전달 결과 확인 불가'}
-_SHOTS={'stored':'저장됨','missing':'미수신','corrupt':'손상됨','expired':'보관 만료','delayed':'늦게 수신'}
+_SHOTS={'stored':'저장됨','missing':'미수신','corrupt':'손상됨','expired':'보관 만료','delayed':'늦게 수신','not_required':'별도 저장 안 함'}
 _CHECKS={'satisfied':'조건 충족','violated':'조건 불일치','unknown':'확인 필요','unavailable':'확인 불가','error':'검증 오류'}
 
 
@@ -40,6 +40,7 @@ def _known(action_id,dispatch,raw):
     common={'schema','call_id','action_id','state','native_calls','native','before_image_hash'}
     schema=doc.get('schema')
     fields={'mobile-agent-step-v1':common|{'after_image_hash'},'mobile-agent-failure-v1':common|{'reason'},
+            'mobile-agent-step-v2':common|{'after_image_hash'},
             'mobile-agent-authoring-failure-v1':common|{'stage','outcome','reason'}}
     if type(schema) is not str or schema not in fields or set(doc)!=fields[schema]:return None
     if doc['call_id']!=action_id[3:] or doc['action_id']!=action_id:return None
@@ -51,12 +52,12 @@ def _known(action_id,dispatch,raw):
             return ('AI 동작 준비','동작 생성 중단')
         return None
     native=doc['native']
-    if schema=='mobile-agent-step-v1' and state!='observed':return None
+    if schema in ('mobile-agent-step-v1','mobile-agent-step-v2') and state!='observed':return None
     if schema=='mobile-agent-failure-v1' and state not in {'unknown','acknowledged','not_sent'}:return None
     calls=int(native is not None) if state=='observed' else int(state=='acknowledged')
     if type(doc['native_calls']) is not int or doc['native_calls']!=calls:return None
     if native is None:
-        if schema=='mobile-agent-step-v1':return ('제어 단계',None)
+        if schema in ('mobile-agent-step-v1','mobile-agent-step-v2'):return ('제어 단계',None)
         if state=='not_sent' and doc.get('reason')=='control_unobserved':return ('제어 단계','화면 확인 중단')
         return None
     if type(native) is not dict or type(native.get('kind')) is not str:return None
@@ -64,6 +65,8 @@ def _known(action_id,dispatch,raw):
     if label is None:return None
     if native['kind']=='key' and type(native.get('keycode')) is int and native['keycode']==4:label='뒤로가기'
     suffix={'observed':' 기록','unknown':' 요청','acknowledged':' 전달','not_sent':' 준비'}.get(state,'')
+    if doc.get('reason')=='loading_timeout':
+        return (label+suffix,'입력 후 로딩 시간 초과' if state=='acknowledged' else '입력 전 로딩 시간 초과')
     return (label+suffix,None)
 
 
@@ -88,7 +91,10 @@ def describe_recorded_action(*,action_id,action_seq,dispatch_state,log_text,log_
     if log_state=='stored' and type(log_text) is str and len(log_text)<=16384 and len(log_text.encode('utf-8'))<=16384:
         try:
             known=_known(action_id,dispatch_state,log_text)
-            if known is not None:label=known[0];state=known[1] or state
+            if known is not None:
+                if dispatch_state=='observed' and before_state==log_state=='stored' and after_state=='not_required':
+                    state='화면·로그 수신'
+                label=known[0];state=known[1] or state
         except (ValueError,TypeError,KeyError,AttributeError,RecursionError):pass
     log_label=_SHOTS.get(log_state,'확인 필요')
     if log_text=='파일 내용이 보관 hash와 다릅니다.':log_label='손상됨'

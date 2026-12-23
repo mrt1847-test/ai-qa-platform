@@ -43,8 +43,20 @@ class AndroidAppLauncher:
             raise AppLaunchRejected('selected package invalid')
         if not callable(before_native_send):
             raise AppLaunchRejected('native fence required')
-        argv=(str(self.adb_path),'-s',self.serial,'shell','am','start','-W',
-              '-a','android.intent.action.MAIN','-c','android.intent.category.LAUNCHER',package)
+        shell=(str(self.adb_path),'-s',self.serial,'shell')
+        intent=('-a','android.intent.action.MAIN','-c','android.intent.category.LAUNCHER')
+        # Package-only am start can require CATEGORY_DEFAULT, which a standard
+        # launcher need not declare. Resolve only the pinned package before dispatch.
+        try:
+            resolved=self.run((*shell,'cmd','package','resolve-activity','--brief','--components',
+                               *intent,'-p',package),min(self.timeout,10.0))
+        except (OSError,subprocess.TimeoutExpired) as exc:
+            raise AppLaunchRejected('launcher unavailable') from exc
+        component=resolved.stdout.decode('utf-8',errors='replace') if isinstance(resolved.stdout,bytes) else str(resolved.stdout)
+        component=component.strip()
+        if resolved.returncode!=0 or not re.fullmatch(re.escape(package)+r'/\.?[A-Za-z_][A-Za-z0-9_.]*',component):
+            raise AppLaunchRejected('selected launcher unavailable')
+        argv=(*shell,'am','start','-W',*intent,'-n',component)
         before_native_send()
         self.native_calls+=1
         try:

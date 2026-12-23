@@ -517,6 +517,39 @@ def _place_active_artifacts(
         case_id = None if job[5] is None else str(job[5])
         case_version_id = None if job[6] is None else str(job[6])
     dispositions = _preparation_dispositions(artifacts)
+    if purpose in {"trial", "regression"}:
+        # Ordinary native steps keep the input PNG and both observation events.
+        # A before-only diagnostic without the paired events cannot prove a gesture.
+        replay_roles = {}
+        for part in artifacts:
+            if part.action_id and part.action_id.startswith("replay-"):
+                replay_roles.setdefault(part.action_id, {})[part.role] = part
+        observed = {}
+        for event in events:
+            if event.event_type != "action.observed" or str(event.attempt_id) != attempt_id:
+                continue
+            try:
+                fact = json.loads(event.detail_payload)
+                if isinstance(fact, dict) and fact.get("action_id") in replay_roles:
+                    observed.setdefault(fact["action_id"], []).append((event.local_seq, fact))
+            except (ValueError, TypeError, RecursionError):
+                continue
+        for identity, roles in replay_roles.items():
+            if set(roles) == {"before", "log"}:
+                pair = observed.get(identity, [])
+                if len(pair) == 2:
+                    (start, before), (end, after) = pair
+                    if (end == start+1 and before.get("phase") == "before" and after.get("phase") == "after"
+                        and before.get("png_sha256") == roles["before"].declared_hash
+                        and before.get("action_seq") == after.get("action_seq")):
+                        dispositions[identity] = "observed"
+                        continue
+                lines = roles["log"].body.splitlines()
+                dispositions[identity] = "unknown"
+                if b"failure=loading_timeout" in lines or b"failure=replay_rejected" in lines:
+                    dispositions[identity] = "lookup_failed"
+                elif b"failure=after_loading_timeout" in lines:
+                    dispositions[identity] = "acknowledged"
     from aiqa.recording.mobile_agent_evidence import mobile_dispositions
     for part in artifacts:
         if part.action_id and part.action_id.startswith('ma-'):
@@ -642,6 +675,8 @@ def _ensure_recording_action(
         (project_id, attempt_id, action_id),
     ).fetchone()
     if row is not None:
+        if action_id.startswith('replay-') and row[0]!=disposition:
+            raise EventConflict('replay action disposition is immutable')
         if action_id.startswith('prepare-') and row[0]!=disposition:
             raise EventConflict('preparation disposition is immutable')
         if action_id.startswith('ma-') and row[0]!=disposition:

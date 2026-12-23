@@ -33,6 +33,10 @@ from aiqa.contracts.cases import (
 )
 from aiqa.web.routes import UiQueryState, render_template
 from aiqa.domain.catalog import (
+    case_suite_choices,
+    case_sections,
+    case_section_counts,
+    move_cases,
     ActiveRecording,
     CatalogNotFound,
     StaleRevision,
@@ -134,7 +138,10 @@ async def post_case(project_id: str, request: Request) -> JSONResponse:
     with _bound(request):
         try:
             actor = authorize_browser(request, project, "case")
-            created = create_case(actor, name, tc_reference)
+            folder = payload.get("folder_id")
+            created = create_case(actor, name, tc_reference, folder_id=UUID(str(folder)) if folder else None)
+        except ValueError:
+            return _error(422, "validation", "invalid section", {})
         except CsrfRejected:
             return _error(403, "permission", "csrf token was rejected", {})
         except OriginRejected:
@@ -152,6 +159,37 @@ async def post_case(project_id: str, request: Request) -> JSONResponse:
             "latest_draft_version_id": None,
         },
     )
+
+
+@router.post("/projects/{project_id}/case-sections/move")
+async def move_section_cases(project_id: str, request: Request) -> JSONResponse:
+    project = _uuid(project_id)
+    if isinstance(project, JSONResponse):
+        return project
+    rejected = _idempotency(request)
+    if rejected is not None:
+        return rejected
+    body = await _body(request)
+    if isinstance(body, JSONResponse):
+        return body
+    try:
+        destination = body["folder_id"]
+        folder = UUID(str(destination)) if destination is not None else None
+        items = [(UUID(str(i["case_id"])), i["expected_revision"]) for i in body["items"]]
+        if any(type(v) is not int or not 0 <= v < 2**63-1 for _, v in items):
+            raise ValueError
+    except (KeyError, TypeError, ValueError):
+        return _error(422, "validation", "invalid selection", {})
+    with _bound(request):
+        try:
+            actor = authorize_browser(request, project, "case")
+            with bind_catalog_actor(actor):
+                move_cases(items, folder)
+        except StaleRevision:
+            return _error(409, "conflict", "selection changed", {})
+        except _CATALOG_ERRORS as exc:
+            return _catalog_response(exc)
+    return JSONResponse(content={"moved": len(items)})
 
 
 @router.post("/projects/{project_id}/cases/{case_id}/versions")
@@ -722,6 +760,9 @@ async def case_list_page(project_id: str, request: Request) -> HTMLResponse:
             actor = authorize_page(request, project)
             with bind_catalog_actor(actor):
                 page = list_cases(query)
+                suite_choices = case_suite_choices(project)
+                sections = case_sections(project)
+                counts = case_section_counts(query, sections)
         except AuthRequired:
             return _case_screen(request, project, query, (), "forbidden")
         except _CATALOG_ERRORS:
@@ -729,6 +770,12 @@ async def case_list_page(project_id: str, request: Request) -> HTMLResponse:
     context = _case_context(request, project, query, page.items, "empty" if page.items == () else "ready", page.next_cursor)
     context.update(total=page.total, range_start=page.start, range_end=page.end, previous_cursor=page.previous_cursor)
     scope = {"q": query.text, "sort": query.sort, "view": query.view, "limit":query.limit,"archived":str(query.archived).lower()}
+    context.update(suite_choices=suite_choices, section_counts=counts, catalog_page=True)
+    context.update(sections=sections, section_names={i["id"]: i["name"] for i in sections})
+    if context["section_id"]:
+        scope["section"] = context["section_id"]
+    if query.suite_id:
+        scope["suite"] = str(query.suite_id)
     context["first_href"] = f"/ui/projects/{project}/cases?" + urlencode(scope)
     context["next_href"] = context["first_href"] + "&cursor=" + (page.next_cursor or "")
     context["previous_href"] = context["first_href"] + ("&cursor=" + page.previous_cursor if page.previous_cursor else "")
@@ -2443,13 +2490,18 @@ def _catalog_response(exc: Exception) -> JSONResponse:
 
 def _case_query(project: UUID, request: Request) -> CaseListQuery | JSONResponse:
     try:
+        section = request.query_params.get("section", "")
         limit = int(request.query_params.get("limit", "25"))
         return CaseListQuery(
             project_id=project,
+            suite_id=UUID(request.query_params["suite"]) if request.query_params.get("suite") else None,
+            folder_id=UUID(section) if section and section != "unfiled" else None,
+            include_descendants=True,
+            unfiled=section == "unfiled",
             text=request.query_params.get("q", ""),
             archived=request.query_params.get("archived", "false") == "true",
             view=request.query_params.get("view", ""),
-            sort=request.query_params.get("sort", "name"),
+            sort=request.query_params.get("sort", "recent"),
             limit=limit,
             cursor=request.query_params.get("cursor") or None,
         )
@@ -2478,6 +2530,11 @@ def _case_context(
 ) -> dict[str, object]:
     selected = request.query_params.get("selected", "")
     pairs = [("q", query.text), ("sort", query.sort), ("view", query.view), ("selected", selected),('limit',str(query.limit)),('archived',str(query.archived).lower())]
+    if query.suite_id:
+        pairs.append(("suite", str(query.suite_id)))
+    section = "unfiled" if query.unfiled else str(query.folder_id or "")
+    if section:
+        pairs.append(("section", section))
     if query.cursor:
         pairs.append(("cursor", query.cursor))
     suffix = urlencode(pairs)
@@ -2495,6 +2552,12 @@ def _case_context(
         "list_href": f"{base}?{suffix}",
         "detail_href": base,
         "items": items,
+        "suite_id": str(query.suite_id or ""),
+        "section_id": section,
+        "section_names": {},
+        "section_counts": {},
+        "sections": (),
+        "suite_choices": (),
         "q": query.text,
         "sort": query.sort,
         "view": query.view,

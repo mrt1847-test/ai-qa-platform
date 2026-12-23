@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
+from datetime import datetime, timezone
 from uuid import UUID
 
 from fastapi import FastAPI, Request
@@ -194,6 +195,9 @@ def install_healing(application: FastAPI) -> None:
             store.close()
         if view is None:
             return HTMLResponse(status_code=404, content="수행을 찾지 못했습니다.")
+        if request.query_params.get("panel") == "items":
+            from aiqa.web.routes import _jinja
+            return _jinja().TemplateResponse(request, "components/run_items.html", view)
         return render_template(request, "execution.html", {"shell": False, **view})
 
     async def case_run_page(project_id: str, case_run_id: str, request: Request) -> HTMLResponse:
@@ -216,12 +220,27 @@ def install_healing(application: FastAPI) -> None:
                         from aiqa.api.executions import lineage_fields
 
                         view.update(read_case_run_facts(connection, project, parsed, request.query_params.get("attempt", "")))
+                        if view.get("selected_attempt_id") and view.get("action_id"):
+                            from aiqa.api.artifacts import EvidenceViewerSelection, _viewer
+                            selection = EvidenceViewerSelection("ITEM", str(parsed), view["selected_attempt_id"], view["action_id"])
+                            page = _viewer(connection, store.config.artifacts_dir, project, selection, datetime.now(timezone.utc))
+                            requested = request.query_params.get("action_id") or page.first_failure
+                            if any(action.action_id == requested for action in page.actions):
+                                selection = EvidenceViewerSelection("ITEM", str(parsed), selection.attempt_id, requested)
+                            view.update(selection=selection, actions=page.actions, first_failure=page.first_failure)
                         view.update(lineage_fields(connection, project, UUID(str(view["execution_id"]))))
                         result = connection.execute(
                             "SELECT core_result FROM item_finalizations WHERE project_id=? AND case_run_id=?",
                             (str(project), str(parsed)),
                         ).fetchone()
                         view["core_result"] = "" if result is None else str(result[0] or "")
+                        if request.query_params.get("panel") == "steps" and view.get("case_id"):
+                            from aiqa.web.step_detail import step_detail
+                            from aiqa.web.routes import _jinja
+                            view.update(project_id=str(project), case_run_id=str(parsed))
+                            view.update(step_detail(connection, project, view["case_id"],
+                                                    view["case_version_id"], view.get("actions", ())))
+                            return _jinja().TemplateResponse(request, "components/step_detail.html", view)
         finally:
             store.close()
         if view is None:

@@ -129,6 +129,26 @@ def test_geometry_change_during_capture_discards_pixels_without_retry(boundary):
     assert boundary.calls.count(('exec-out', 'screencap', '-p')) == 1
 
 
+@pytest.mark.parametrize('switch_panel', [False, True])
+def test_capture_uses_active_physical_display_and_rejects_panel_switch(boundary, monkeypatch, switch_panel):
+    panel = '4619827259835644672'
+
+    def routed(argv, **kwargs):
+        if argv[3:6] == ['exec-out', 'screencap', '-p']:
+            assert argv[6:] == ['-d', panel]
+            return boundary(argv[:6], **kwargs)
+        response = boundary(argv, **kwargs)
+        if argv[3:] == ['shell', 'dumpsys', 'input']:
+            active = '4619827259835644673' if switch_panel and boundary.capture_seen else panel
+            response.stdout = response.stdout.replace(b'displayId=0,', f'displayId=0, uniqueId=local:{active},'.encode())
+        return response
+
+    monkeypatch.setattr(provider_module(), '_run_bounded', routed)
+    result = observe(boundary)
+    assert result.reason == ('geometry_changed' if switch_panel else 'observed')
+    assert (result.observation is None) == switch_panel
+
+
 def test_unknown_rotation_does_not_guess_or_capture(boundary, monkeypatch):
     original = boundary.__class__.__call__
     def unknown(self, argv, **kwargs):

@@ -149,7 +149,11 @@ def _wait(capture, checkpoint, evaluate, *, timeout, clock, pause):
         allowed()
         if clock() >= deadline:
             raise ReadinessTimeout(last)
-        last = capture()
+        try:
+            last = capture()
+        except ReadinessTimeout as exc:
+            allowed()
+            raise ReadinessTimeout(exc.last_observation or last) from exc
         allowed()
         if clock() >= deadline:
             raise ReadinessTimeout(last)

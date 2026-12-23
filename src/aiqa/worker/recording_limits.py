@@ -13,6 +13,7 @@ class RecordingLimits:
     max_actions: int
     max_model_calls: int
     timeout_seconds: float
+    element_wait_seconds: int = 30
 
 
 def resolve_recording_limits(snapshot, *, worker_actions, worker_seconds, supported_engine=None):
@@ -34,4 +35,5 @@ def resolve_recording_limits(snapshot, *, worker_actions, worker_seconds, suppor
         min(worker_actions, pin['max_actions'], ACTION_LIMIT),
         min(pin['max_model_calls'], MODEL_LIMIT),
         float(min(seconds, pin['timeout_seconds'], ATTEMPT_LIMIT_SECONDS)),
+        pin.get('element_wait_seconds', 30),
     )

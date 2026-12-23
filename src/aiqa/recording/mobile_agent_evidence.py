@@ -51,6 +51,13 @@ def parse_mobile_packets(artifacts, events=(), *, validate_images=True):
             if (set(doc)!=common|{'after_image_hash'} or set(roles)!={'after','log'} or doc['state']!='observed'
                 or roles['after'].media_type!='image/png' or doc['after_image_hash']!=roles['after'].declared_hash):
                 raise ValueError('mobile observed proof invalid')
+        elif doc.get('schema')=='mobile-agent-step-v2':
+            import re
+            digest = doc.get('after_image_hash')
+            if (set(doc)!=common|{'after_image_hash'} or set(roles)!={'log'} or doc['state']!='observed'
+                or digest is None and doc['native'] is not None
+                or digest is not None and (type(digest) is not str or not re.fullmatch(r'sha256:[0-9a-f]{64}',digest))):
+                raise ValueError('mobile shared frame proof invalid')
         elif doc.get('schema')=='mobile-agent-authoring-failure-v1':
             if (set(doc)!=common|{'stage','outcome','reason'} or set(roles)!={'log'} or events
                 or doc['state']!='planned' or doc['stage']!='authoring' or doc['outcome']!='no_accepted_action'
@@ -58,11 +65,11 @@ def parse_mobile_packets(artifacts, events=(), *, validate_images=True):
                 raise ValueError('mobile authoring diagnostic invalid')
         elif doc.get('schema')=='mobile-agent-failure-v1':
             if set(doc)!=common|{'reason'} or set(roles)!={'log'} or events:raise ValueError('mobile failure packet invalid')
-            reasons={'unknown':{'dispatch_unknown'},'acknowledged':{'after_capture_failed','execution_stopped','native_persistence_failed'},
-                     'not_sent':{'native_not_sent','control_unobserved'}}
+            reasons={'unknown':{'dispatch_unknown'},'acknowledged':{'loading_timeout','after_capture_failed','execution_stopped','native_persistence_failed'},
+                     'not_sent':{'loading_timeout','native_not_sent','control_unobserved'}}
             if type(doc['state']) is not str or doc['state'] not in reasons or type(doc['reason']) is not str or doc['reason'] not in reasons[doc['state']]:
                 raise ValueError('mobile failure disposition invalid')
-            if doc['state'] in {'unknown','acknowledged'} and doc['native'] is None:raise ValueError('mobile physical proof missing')
+            if (doc['state'] in {'unknown','acknowledged'} or doc['reason']=='loading_timeout') and doc['native'] is None:raise ValueError('mobile physical proof missing')
         else:raise ValueError('mobile proof schema invalid')
         expected_calls=int(doc['native'] is not None) if doc['state']=='observed' else int(doc['state']=='acknowledged')
         if type(doc['native_calls']) is not int or doc['native_calls']!=expected_calls:raise ValueError('mobile call count invalid')
@@ -155,6 +162,8 @@ def mobile_dispositions(connection, *, project, job, attempt, worker, generation
                 raise ValueError('mobile event prefix incomplete')
         protocol=load_protocol()
         native=upstream_action(protocol,protocol.parse_action(render_reply(response['content'])),geometry)
+        if doc['schema']=='mobile-agent-step-v2' and (doc['after_image_hash'] is None)!=(native is not None and native.kind=='finish'):
+            raise ValueError('mobile terminal frame proof mismatch')
         expected=None if native is None or native.kind=='finish' else asdict(native)
         if json.dumps(doc['native'],sort_keys=True,separators=(',',':'))!=json.dumps(expected,sort_keys=True,separators=(',',':')):raise ValueError('mobile native proof mismatch')
         result[action]={'not_sent':'lookup_failed'}.get(doc['state'],doc['state'])

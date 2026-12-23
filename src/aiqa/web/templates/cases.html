@@ -1,23 +1,127 @@
 {% extends "base.html" %}
-{% block title %}자동화 케이스{% endblock %}
+{% block title %}TC 목록 · 자동화 케이스{% endblock %}
 {% block content %}
-<header class="page-heading"><h1>자동화 케이스</h1><a class="primary-link" href="/ui/projects/{{ project_id }}/recordings/new">새 녹화</a></header>
+{% set base = '/ui/projects/' ~ project_id %}
+{% set new_url = base ~ '/recordings/new' ~ ('?section=' ~ section_id if section_id and section_id != 'unfiled' else '') %}
+{% set archived_view = archived or view == 'archived' %}
+<header class="catalog-heading">
+  <h1>TC 목록</h1>
+  <a class="primary-link" href="{{ new_url }}"><span aria-hidden="true">＋</span> 새 녹화</a>
+</header>
 {% if step == 'run' or step == 'review' %}
 <section class="panel"><h2>{{ entry_title }}</h2><p>{{ entry_message }}</p><a href="{{ list_href_full }}">목록으로</a></section>
-{% else %}
-<nav class="case-tabs" aria-label="케이스 범위">{% for key,label in [('all','전체'),('ready','승인본 있음'),('draft','초안'),('review','검토 대기'),('incomplete','녹화 미완료'),('archived','보관')] %}<a href="/ui/projects/{{ project_id }}/cases?view={{ key }}&amp;sort={{ sort }}"{% if view == key or (not view and key == 'all') %} aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}</nav>
-<section class="panel">
-<div class="section-heading"><form method="get" action="/ui/projects/{{ project_id }}/cases" id="case-filter"><label class="sr-only" for="case-search">케이스 검색</label><input id="case-search" type="search" name="q" data-query="filter" value="{{ q }}" placeholder="케이스 이름 검색"><input type="hidden" name="view" value="{{ view }}"><input type="hidden" name="limit" value="{{ page_size }}"><input type="hidden" name="archived" value="{{ 'true' if archived|default(false) else 'false' }}"><label class="sr-only" for="case-sort">정렬</label><select id="case-sort" name="sort" data-query="sort">{% for key,label in [('name','이름순'),('priority','우선순위'),('case_id','ID순')] %}<option value="{{ key }}"{% if sort == key %} selected{% endif %}>{{ label }}</option>{% endfor %}</select><input type="submit" value="조회" class="secondary"></form><a href="/ui/projects/{{ project_id }}/cases">조건 지우기</a></div>
-<p data-page-size="{{ page_size }}">전체 {{ total|default(0) }}개 중 {{ range_start|default(0) }}–{{ range_end|default(0) }}{% if q %} · ‘{{ q }}’ 검색{% endif %}</p>
-<div class="selection-bar"><label><input type="checkbox" id="select-page" aria-label="현재 페이지 {{ items|length }}개 선택"> 현재 페이지 선택</label><strong id="selection-count" role="status">0개 선택</strong><input type="button" id="clear-selection" class="secondary" value="선택 해제" disabled><a id="selected-trial" aria-disabled="true">선택 시범 준비</a><a id="selected-regression" aria-disabled="true">선택 정식 실행 준비</a><form id="bulk-clone" method="post" action="/ui/projects/{{ project_id }}/cases/bulk"><input type="submit" value="복제" disabled></form><form id="bulk-archive" method="post" action="/ui/projects/{{ project_id }}/cases/bulk"><input type="submit" value="보관" class="secondary" disabled></form></div>
-<p class="hint" id="selection-scope">페이지를 이동하면 선택이 해제됩니다.</p>
-{% include 'components/bulk_confirm.html' %}
-<div class="table-scroll"><table><caption class="sr-only">현재 조건에 해당하는 자동화 케이스</caption><thead><tr><th scope="col">선택</th><th scope="col">케이스</th><th scope="col">대상</th><th scope="col">초안 / 승인본</th><th scope="col">최근 실행</th><th scope="col">저장·검토</th></tr></thead><tbody>
-{% for item in items %}<tr data-name="{{ item.name }}" data-lock="{{ item.lock_version }}"><td><input type="checkbox" name="selected" value="{{ item.case_id }}" aria-label="{{ (item.case_id|string)[:8] }} {{ item.name }} 선택"></td><td><a class="case-name" href="/ui/projects/{{ project_id }}/cases/{{ item.case_id }}?{{ list_href_full.split('?',1)[1] }}">{{ item.name }}</a><small class="muted"><span>{{ (item.case_id|string)[:8] }}…</span> <input type="button" class="copy-id secondary" value="ID 복사" data-copy="{{ item.case_id }}" aria-label="{{ item.name }} 전체 ID 복사"></small></td><td>{{ 'Web' if item.target_kind == 'web' else 'Android' if item.target_kind == 'android' else '대상 미설정' }}</td><td>{{ 'v' ~ item.draft_revision if item.draft_revision else '초안 없음' }} / {{ 'v' ~ item.approved_revision if item.approved_revision else '승인 전' }}</td><td>{{ item.latest_result or ('진행·판정 대기' if item.latest_run_at else '실행 이력 없음') }}{% if item.latest_run_at %}<small class="muted">{{ item.latest_run_at }}</small>{% endif %}</td><td><a href="/ui/projects/{{ project_id }}/cases/{{ item.case_id }}/recordings">녹화 기록</a> · <a href="/ui/projects/{{ project_id }}/cases/{{ item.case_id }}/review">검토</a> · <a href="/ui/projects/{{ project_id }}/cases/{{ item.case_id }}/execution-setup">시범 준비</a></td></tr>
-{% else %}<tr><td colspan="6"><div class="empty"><h2>조건에 맞는 케이스가 없습니다.</h2><p>검색어나 범위를 바꾸거나 새 녹화를 준비해 보세요.</p><a href="/ui/projects/{{ project_id }}/recordings/new">새 케이스 녹화 준비</a></div></td></tr>{% endfor %}
-</tbody></table></div>
-<nav class="pagination" aria-label="케이스 페이지">{% if query.cursor %}<a href="{{ first_href }}">처음</a><a href="{{ previous_href }}">이전</a>{% endif %}{% if next_cursor %}<a href="{{ next_href }}">다음</a>{% endif %}</nav>
-<details><summary>녹화 없이 빈 케이스 만들기</summary><form id="create-case" method="post" action="/api/v1/projects/{{ project_id }}/cases"><label>새 케이스 이름 <input name="name" required></label><input type="submit" data-save-button value="케이스 만들기">{% include "components/form_feedback.html" %}</form><p id="case-create-status" role="status"></p></details>
-</section><script src="/static/case_create.js?v={{ ui_asset_version }}"></script><script src="/static/case_list.js?v={{ ui_asset_version }}"></script><script src="/static/case_bulk.js?v={{ ui_asset_version }}"></script>
+{% elif catalog_page %}
+<div class="tc-catalog">
+{% include 'components/section_tree.html' %}
+<section class="tc-table" aria-label="테스트 케이스">
+  <form method="get" action="{{ base }}/cases" id="case-filter">
+    <div class="catalog-line">
+      <h2>{{ section_names.get(section_id, '미분류' if section_id == 'unfiled' else '섹션 없음' if section_id else '전체 TC') }}
+        <small data-page-size="{{ page_size }}">{{ total }}개{% if section_id and section_id != 'unfiled' %} · 하위 포함{% endif %}</small>
+      </h2>
+      <select id="suite-filter" name="suite" aria-label="스위트">
+        <option value="">모든 스위트</option>
+        {% for id, name in suite_choices %}<option value="{{ id }}"{% if id == suite_id %} selected{% endif %}>{{ name }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="catalog-line tools">
+      <input type="hidden" name="section" value="{{ section_id }}">
+      <input type="hidden" name="limit" value="{{ page_size }}">
+      <div class="catalog-search">
+        <button type="submit" aria-label="TC 검색" class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg></button>
+        <input id="case-search" aria-label="TC 이름 검색" type="search" name="q" data-query="filter" value="{{ q }}" placeholder="TC 이름 검색">
+      </div>
+      <div class="catalog-options">
+        {% if q or suite_id or view not in ('', 'all') or archived_view %}<a href="{{ base }}/cases?section={{ section_id }}&amp;sort={{ sort }}">필터 초기화</a>{% endif %}
+        <select name="view" aria-label="상태">
+          {% for key,label in [('all','모든 상태'),('ready','승인본 있음'),('draft','초안'),('review','검토 대기'),('incomplete','녹화 미완료'),('archived','보관')] %}
+          <option value="{{ key }}"{% if key == ('archived' if archived_view else view or 'all') %} selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+        <select id="case-sort" name="sort" data-query="sort" aria-label="정렬">
+          {% for key,label in [('recent','최근 실행순'),('name','이름순'),('priority','우선순위'),('case_id','ID순')] %}
+          <option value="{{ key }}"{% if sort == key %} selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+    </div>
+  </form>
+  <div class="catalog-bulk" id="selection-bar" hidden>
+    <strong id="selection-count" role="status"></strong>
+    <button type="button" popovertarget="run-options">실행 준비 ▾</button>
+    <div id="run-options" class="catalog-menu" popover>
+      {% if not archived_view %}<a id="selected-record" aria-disabled="true">녹화 준비</a>{% endif %}
+      <a id="selected-trial" aria-disabled="true">시범 실행 준비</a>
+      <a id="selected-regression" aria-disabled="true">정식 실행 준비</a>
+    </div>
+    <button type="button" data-open="move-dialog">섹션 이동</button>
+    {% for action, label in [('clone','복제'),('archive','보관')] %}
+    {% if action != 'archive' or not archived_view %}<form id="bulk-{{ action }}" method="post" action="{{ base }}/cases/bulk"><input type="submit" value="{{ label }}" disabled></form>{% endif %}
+    {% endfor %}
+    <button type="button" id="clear-selection">선택 해제</button>
+  </div>
+  <ul id="bulk-result" aria-live="polite"></ul>
+  <p id="copy-notice" role="status"></p>
+  <div class="table-scroll">
+    <table>
+      <thead><tr>
+        <th scope="col"><input type="checkbox" id="select-page" aria-label="현재 페이지 {{ items|length }}개 선택"{% if not items %} disabled{% endif %}></th>
+        <th scope="col">테스트 케이스</th><th scope="col">대상</th><th scope="col">버전</th><th scope="col">최근 실행</th><th scope="col"><span class="sr-only">작업</span></th>
+      </tr></thead>
+      <tbody>
+      {% for item in items %}
+        {% set url = base ~ '/cases/' ~ item.case_id %}
+        <tr data-name="{{ item.name }}" data-lock="{{ item.lock_version }}">
+          <td><input type="checkbox" name="selected" value="{{ item.case_id }}" aria-label="{{ (item.case_id|string)[:8] }} {{ item.name }} 선택"></td>
+          <td><a class="case-name" data-panel="steps" href="{{ url }}/recordings">{{ item.name }}</a>
+            <small>{{ section_names.get(item.folder_id|string, '미분류') }}</small>
+          </td>
+          <td>{{ 'Web' if item.target_kind == 'web' else 'Android' if item.target_kind == 'android' else '미설정' }}</td>
+          <td>{{ 'v' ~ item.draft_revision if item.draft_revision else '작성 전' }}
+            <small>{{ '보관' if archived_view else '녹화 미완료' if item.incomplete else '검토 대기' if item.pending_review else '초안' if not item.approved_revision and item.draft_revision else '' }}{% if item.approved_revision %} 승인본 v{{ item.approved_revision }}{% endif %}</small>
+          </td>
+          <td>{% if item.latest_result %}<span class="tc-state" data-state="{{ item.latest_result }}">{{ item.latest_result }}</span>{% else %}{{ '판정 대기' if item.latest_run_at else '실행 전' }}{% endif %}
+            {% if item.latest_run_at %}<small><time datetime="{{ item.latest_run_at }}" title="{{ item.latest_run_at }}">{{ item.latest_run_at[:16]|replace('T',' ') }}</time></small>{% endif %}
+          </td>
+          <td><div class="tc-actions">
+            <a class="tc-detail" data-panel="steps" aria-label="{{ item.name }} 녹화 상세" href="{{ url }}/recordings">상세</a>
+            <button class="icon dots" type="button" popovertarget="actions-{{ item.case_id }}" aria-label="{{ item.name }} 더보기">⋯</button>
+            <div class="catalog-menu" id="actions-{{ item.case_id }}" popover>
+              {% if not archived_view %}
+              <a href="{{ base }}/recordings/wizard?case={{ item.case_id }}">{{ '다시 녹화' if item.has_source else '녹화 준비' }}</a>
+              {% if item.draft_revision %}<a href="{{ url }}/execution-setup">시범 실행 준비</a>{% endif %}
+              {% endif %}
+              {% if item.has_source or item.pending_review or item.approved_revision %}<a href="{{ url }}/review">검토</a>{% endif %}
+              <a href="{{ url }}?{{ list_href_full.split('?',1)[1] }}">TC 정보</a>
+              <button type="button" data-copy="{{ item.case_id }}">ID 복사</button>
+            </div>
+          </div></td>
+        </tr>
+      {% else %}
+        <tr><td colspan="6" class="catalog-empty">조건에 맞는 TC가 없습니다. <a href="{{ base }}/cases">전체 TC 보기</a></td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <nav class="catalog-line catalog-footer" aria-label="케이스 페이지">
+    <button type="button" class="icon" data-open="create-dialog">＋ 빈 TC 만들기</button>
+    <span>{% if query.cursor %}<a href="{{ first_href }}">처음</a> <a href="{{ previous_href }}">이전</a>{% endif %}
+    {{ range_start }}–{{ range_end }} / {{ total }}
+    {% if next_cursor %}<a href="{{ next_href }}">다음</a>{% endif %}</span>
+  </nav>
+  <dialog id="create-dialog" aria-label="빈 TC 만들기">
+    <form id="create-case" data-folder="{{ section_id if section_id != 'unfiled' else '' }}" method="post" action="/api/v1/projects/{{ project_id }}/cases">
+      <label>새 TC 이름<input name="name" required></label>
+      <button type="button" class="secondary" data-dismiss>취소</button>
+      <input type="submit" data-save-button value="케이스 만들기">
+      {% include "components/form_feedback.html" %}
+    </form>
+    <p id="case-create-status" role="status"></p>
+  </dialog>
+</section>
+</div>
+{% for script in ['case_sections','case_create','case_list','case_bulk','catalog'] %}
+<script src="/static/{{ script }}.js?v={{ ui_asset_version }}"></script>
+{% endfor %}
 {% endif %}
 {% endblock %}

@@ -1,11 +1,41 @@
+{% macro capture(role,shot,label,marks=[]) %}
+<figure data-role="{{ role }}" data-state="{{ shot.state }}" data-artifact="{{ shot.artifact_id }}">
+  <figcaption><strong>{{ label }}</strong>
+    {% if shot.state == 'stored' %}
+      <a href="/api/v1/artifacts/{{ shot.artifact_id }}" target="_blank" rel="noopener" title="원본 {{ shot.artifact_id }}">원본</a>
+      {% if marks %}<button type="button" class="save-marked" data-save-marked hidden>표시본 저장</button>{% endif %}
+    {% endif %}
+  </figcaption>
+  <div class="capture-viewport" tabindex="0" aria-label="{{ label }} 이미지 영역">
+    {% if shot.state == 'stored' %}
+      <div class="shot-stack">
+        <img alt="{{ label }}" src="/api/v1/artifacts/{{ shot.artifact_id }}" loading="lazy">
+        {% if marks %}<canvas aria-hidden="true" data-marks='{{ marks|tojson }}'></canvas>{% endif %}
+      </div>
+    {% else %}<p class="evidence-missing">{{ shot.reason }}</p>{% endif %}
+  </div>
+</figure>
+{% endmacro %}
+{% set states = {'satisfied':'충족','violated':'불일치','unknown':'판정 불명','not_run':'미실행','error':'검증 오류'} %}
 <section id="evidence-viewer" tabindex="0" data-keynav="true" data-max-px="1024" data-owner-kind="{{ selection.owner_kind }}" data-owner-id="{{ selection.owner_id }}" data-attempt-id="{{ selection.attempt_id }}" data-action-id="{{ selection.action_id }}" data-first-failure="{{ first_failure|default('') }}" data-view="fit">
 <header class="evidence-heading"><h2>단계 증거</h2>
 <details class="evidence-identity"><summary>녹화·시도 참조</summary><p>소유 기록 {{ selection.owner_id }}</p><p>시도 {{ selection.attempt_id }}</p></details>
 </header><div class="evidence-controls">
 {% if not embedded %}<nav aria-label="증거 단계"><a href="#previous" data-step="previous">이전</a><a href="#next" data-step="next">다음</a><a href="#first-failure" data-step="first-failure">첫 실패</a></nav>{% endif %}
-<nav class="viewer-toolbar" aria-label="이미지 보기"><a href="#fit" data-view-mode="fit" aria-current="true">맞추기</a><a href="#hundred" data-view-mode="hundred">100%</a><a href="#zoom" data-view-mode="zoom">확대</a><a href="#pan" data-view-mode="pan">이동</a><a href="#full" data-view-mode="full" aria-expanded="false">전체보기</a></nav><p data-view-note role="status"></p>
+<nav class="viewer-toolbar" aria-label="이미지 보기"><a href="#fit" data-view-mode="fit" aria-current="true">맞추기</a><a href="#hundred" data-view-mode="hundred">100%</a><a href="#zoom" data-view-mode="zoom">확대</a><a href="#pan" data-view-mode="pan">이동</a><a href="#full" data-view-mode="full" aria-expanded="false">전체보기</a></nav><label class="mark-toggle"><input type="checkbox" data-annotations checked> 동작·검증 표시</label><p data-view-note role="status"></p>
 </div>
+{% if selection.owner_kind == 'ITEM' and not embedded %}
+<nav class="step-strip" aria-label="실행 단계">
+  {% for item in actions %}<button type="button" data-jump="{{ item.action_id }}" data-result="{{ item.check_status }}"{% if item.action_id == selection.action_id %} aria-current="step"{% endif %}>{{ item.detail.label if item.detail else loop.index }}{% if item.check_status %} · {{ states.get(item.check_status,item.check_status) }}{% endif %}</button>{% endfor %}
+</nav>
+{% endif %}
 {% for action in actions %}<article data-action="{{ action.action_id }}" data-step-id="{{ action.step_id }}"{% if action.action_id != selection.action_id %} hidden{% endif %}>
+{% set operation = action.detail.action_name|default('동작') if action.detail else '동작' %}
+{% set before_title = operation ~ ' 직전' if operation != '동작' else '단계 화면' %}
+{% set terminal = action.detail and action.detail.recording_turn == 'finish' %}
+{% if terminal %}{% set before_title = '녹화 종료 판단 화면' %}{% endif %}
+{% set android = action.source_action_id or action.action_id.startswith(('ma-', 'prepare-', 'replay-')) %}
+{% set assertion = action.checks|selectattr('artifact')|list if action.checks else [] %}
 <h3>{{ action.detail.label if action.detail else '동작 기록' }}</h3>
 <section class="action-command" data-command-summary aria-label="선택 동작의 명령">
 {% if action.detail %}<p><strong>{{ action.detail.state_label }}</strong></p><p>{{ action.detail.command_label }} · {{ action.detail.command_summary }}</p>
@@ -13,10 +43,55 @@
 {% if action.detail.swipe_path %}<p data-swipe>{{ action.detail.swipe_path }} · {{ action.detail.duration }}</p>{% endif %}
 {% if action.detail.geometry %}<p data-geometry>화면 {{ action.detail.geometry }}</p>{% endif %}
 {% if action.detail.notice %}<p class="hint">{{ action.detail.notice }}</p>{% endif %}{% else %}<p>명령 정보를 확인할 수 없습니다.</p>{% endif %}
-{% if action.check_status %}<p data-check>검증 {{ action.check_status }}</p>{% endif %}{% if action.error_text %}<p data-error>{{ action.error_text }}</p>{% endif %}
+{% if action.check_status and not action.checks %}<p data-check>검증 {{ states.get(action.check_status,action.check_status) }}</p>{% endif %}
 </section>
 <details class="evidence-reference"><summary>원본 참조·시각</summary><p>단계 {{ action.step_id }} · 행동 {{ action.action_id }}</p><p>서버 보관 시각 {{ action.before.captured_at or action.after.captured_at or '기록 없음' }}</p>{% if action.detail and action.detail.captured_at %}<p>동작 전 캡처 시각 {{ action.detail.captured_at }}</p>{% endif %}</details>
-<div class="capture-pair">{% for role,shot,label in [('before',action.before,'이전 화면'),('after',action.after,'이후 화면')] %}<figure data-role="{{ role }}" data-state="{{ shot.state }}" data-artifact="{{ shot.artifact_id }}"><figcaption>{{ label }}</figcaption><div class="capture-viewport" tabindex="0" aria-label="{{ label }} 이미지 영역">{% if shot.state == 'stored' %}<img alt="{{ label }}" src="/api/v1/artifacts/{{ shot.artifact_id }}">{% else %}<p class="evidence-missing">{{ shot.reason }}</p>{% endif %}</div></figure>{% endfor %}</div>
+{% if terminal and check_binding_context and check_binding_context.final_checks and not action.checks %}
+<section class="check-evidence" aria-label="녹화 최종 어설션">
+  <div><strong>최종 어설션 · 녹화 기준 화면</strong>
+  {% for check in check_binding_context.final_checks %}<p>기대 조건 · {{ check.expected_preview }}</p>{% endfor %}
+  <p>아래 화면을 보고 녹화를 종료했습니다. 개별 어설션 판정은 기록되지 않았습니다.</p></div>
+</section>
+{% endif %}
+{% if action.checks %}
+<section class="check-evidence" aria-label="어설션 판정 근거">
+{% for check in action.checks %}
+  <div data-check-id="{{ check.check_id }}" data-result="{{ check.status }}">
+    <p><strong>{{ check.index }} · {{ states.get(check.status,check.status) }}</strong> {{ check.method }} · {{ check.check_id }}</p>
+    <p>기대 조건 · {{ check.expected }}</p>
+    {% if check.target %}<p>요소 · <code>{{ check.target }}</code></p>{% endif %}
+    <p>판정 근거 · {{ check.reason }}</p>
+    {% for fact in check.findings %}<p>{{ fact }}</p>{% endfor %}
+    {% if check.method == 'AI 화면 검증' and not check.findings %}<p class="hint">모델이 세부 관찰 근거를 제공하지 않았습니다.</p>{% endif %}
+    <p class="hint">{% if check.artifact %}어설션 판정 화면{% if check.markers %} · 표시 영역 {{ check.index }}{% else %} · 특정된 영역 없음{% endif %}{% else %}연결된 판정 화면 없음{% endif %}</p>
+    <details><summary>판정 시각과 파일</summary>{{ check.stamp }}{% if check.artifact %} · {{ check.artifact }}{% endif %}</details>
+  </div>
+{% endfor %}
+</section>
+{% endif %}
+{% set before_marks = [action.detail.marker] if action.detail and action.detail.marker else [] %}
+{% if action.source_action_id or before_marks %}
+<div class="comparison-heading">
+  {% if before_marks %}<span class="mark-key">{{ '동작 위치' if action.detail.marker.confirmed else '예정 위치 · 실행 미확인' }} · {{ '원에서 화살표 방향으로 스와이프' if action.detail.marker.kind == 'swipe' else '원 중심에 탭' }}</span>{% endif %}
+  {% if action.source_action_id %}
+  <a href="/ui/projects/{{ project_id }}/recordings/{{ action.recording_id }}?action_id={{ action.source_action_id|urlencode }}">녹화 원본 보기</a>
+  {% if not action.reference %}<span class="hint">이 동작에 연결된 녹화 화면이 없습니다.</span>{% endif %}
+  {% endif %}
+</div>
+{% endif %}
+<div class="capture-pair{% if android %} compact-shots{% if action.reference %} comparison{% endif %}{% if assertion %} has-assertion{% endif %}{% endif %}">
+{% if android %}
+  {% if action.reference %}
+  {% set source = action.reference %}
+  {{ capture('recorded-before',source.before,'녹화 · ' ~ before_title,[source.detail.marker] if source.detail.marker else []) }}
+  {% endif %}
+  {{ capture('before',action.before,('실행 · ' if selection.owner_kind == 'ITEM' else '') ~ before_title,before_marks) }}
+  {% if assertion %}{{ capture('assertion',action.after,'어설션 판정 화면',action.markers) }}{% endif %}
+{% else %}
+  {{ capture('before',action.before,'이전 화면',before_marks) }}
+  {{ capture('after',action.after,'이후 화면',action.markers) }}
+{% endif %}
+</div>
 <details class="evidence-log"><summary>이 행동의 원문 로그</summary><pre data-log{% if action.log_text|length > 1024 %} data-long="true"{% endif %}>{{ action.log_text }}</pre></details>
 </article>{% else %}<p class="empty">이 시도에 저장된 동작·증거가 없습니다. 다른 실행의 이미지로 대체하지 않습니다.</p>{% endfor %}
 </section><script src="/static/evidence_viewer.js?v={{ ui_asset_version }}"></script>

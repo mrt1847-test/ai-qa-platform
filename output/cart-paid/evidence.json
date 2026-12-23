@@ -1,0 +1,401 @@
+{
+  "recording_id": "7dc7b51e-a9d1-4662-811f-e585c29f1aae",
+  "case_id": "3f633c6c-7ada-4d05-97fc-2beb0065b753",
+  "recording_attempt": "76a03436-137e-47d5-a43b-b429c18016f7",
+  "media": {
+    "befea0a6-21a3-485d-9d3a-80f8bcbecdcf": {
+      "filename": "rec-1.png",
+      "digest": "sha256:209613272265737a393808e6b75a0426b104cc694b4553692689baa12e39670a",
+      "stored_utc": "2026-12-23T11:16:40.685169+00:00"
+    },
+    "8aec6798-5ee6-4594-a586-272bf905fee0": {
+      "filename": "rec-2.png",
+      "digest": "sha256:9c3679c844053a53b6dd1fa43f37ae68d704544dd6ee6ab8357ee06fa126bcd3",
+      "stored_utc": "2026-12-23T11:17:04.987773+00:00"
+    },
+    "29fdb5a0-27e8-4ae3-adf7-cf49fca47e93": {
+      "filename": "rec-3.png",
+      "digest": "sha256:312cafbf9f8f2a5890d25ec48d390af957c659f998455640c1945214f0df75ac",
+      "stored_utc": "2026-12-23T11:17:25.658371+00:00"
+    },
+    "2ad17d68-5354-440c-85c7-ca10f93f459f": {
+      "filename": "rec-4.png",
+      "digest": "sha256:b2fc800ec8e90c8f5b358aa099831ac89eb46fb9d2725f409a17a8107d161ae1",
+      "stored_utc": "2026-12-23T11:17:44.272438+00:00"
+    },
+    "7928d067-d7fd-475b-b075-6a21dbf72b07": {
+      "filename": "rec-final.png",
+      "digest": "sha256:9a639c1e25c081e4a588d1939c1eaa20b277cf82dc766417dd539b3c1a5cd465",
+      "stored_utc": "2026-12-23T11:18:01.849431+00:00"
+    },
+    "171977e1-da5a-4739-b86b-3c9054ca9f0b": {
+      "filename": "run-1.png",
+      "digest": "sha256:1a4c16aa5cf76d37753a287382d41fc15ee2324c6ab6e08199ecf74bbcb1f78a",
+      "stored_utc": "2026-12-23T11:20:15.477324+00:00"
+    },
+    "6d3b4ee3-aaf8-423e-8ff0-6cdc64df222e": {
+      "filename": "run-2.png",
+      "digest": "sha256:097ef42138cac559c90d536c5e98124dae060c11b80118ae48afee5d179e4690",
+      "stored_utc": "2026-12-23T11:20:32.558149+00:00"
+    },
+    "5ae020b7-b6ce-4032-828e-36ed738e3ae3": {
+      "filename": "check-2.png",
+      "digest": "sha256:0aa636906c0e9641a8292562618bad6782e29b3ad360610cdac8a44a91ba97d4",
+      "stored_utc": "2026-12-23T11:20:32.558149+00:00"
+    },
+    "8363d5d1-cc8d-4938-952e-4943324c271a": {
+      "filename": "run-3.png",
+      "digest": "sha256:0aa636906c0e9641a8292562618bad6782e29b3ad360610cdac8a44a91ba97d4",
+      "stored_utc": "2026-12-23T11:20:49.746191+00:00"
+    },
+    "77a4badb-0312-49c3-b1c3-f3d9137a7b64": {
+      "filename": "check-3.png",
+      "digest": "sha256:a118e297c57fce20f7b2ef443882f5730469a660194132fc2ae28ffc7bc70e54",
+      "stored_utc": "2026-12-23T11:20:49.746191+00:00"
+    },
+    "1b02c0d2-9cbf-4a06-97e3-3580e1c17c32": {
+      "filename": "run-4.png",
+      "digest": "sha256:a118e297c57fce20f7b2ef443882f5730469a660194132fc2ae28ffc7bc70e54",
+      "stored_utc": "2026-12-23T11:21:05.219990+00:00"
+    },
+    "85e8fe64-5b67-40d6-b2ab-08ec937879ed": {
+      "filename": "check-4.png",
+      "digest": "sha256:dd1033d9671f5c60af9b574cb50d217b67d3726cb51ba607b4a3a22cfa2a5fde",
+      "stored_utc": "2026-12-23T11:21:05.219990+00:00"
+    }
+  },
+  "steps": [
+    {
+      "index": 1,
+      "instruction": "상품 목록 상단의 입력장치 카테고리를 탭한다.",
+      "action_id": "ma-b95be696-2953-4cdb-9fd0-3214fe1e7ac4",
+      "recorded": "befea0a6-21a3-485d-9d3a-80f8bcbecdcf",
+      "recorded_marker": {
+        "kind": "tap",
+        "size": [
+          1080,
+          2400
+        ],
+        "x": 412,
+        "y": 628,
+        "x2": null,
+        "y2": null,
+        "confirmed": true
+      },
+      "replay": "171977e1-da5a-4739-b86b-3c9054ca9f0b",
+      "replay_marker": {
+        "kind": "tap",
+        "size": [
+          1080,
+          2400
+        ],
+        "x": 412,
+        "y": 628,
+        "x2": null,
+        "y2": null,
+        "confirmed": true
+      },
+      "checks": []
+    },
+    {
+      "index": 2,
+      "instruction": "무선 마우스 상품명을 탭해 상세 페이지를 연다.",
+      "action_id": "ma-3dd8680a-38d6-4778-a8f5-cea4d1a5f12d",
+      "recorded": "8aec6798-5ee6-4594-a586-272bf905fee0",
+      "recorded_marker": {
+        "kind": "tap",
+        "size": [
+          1080,
+          2400
+        ],
+        "x": 264,
+        "y": 1226,
+        "x2": null,
+        "y2": null,
+        "confirmed": true
+      },
+      "replay": "6d3b4ee3-aaf8-423e-8ff0-6cdc64df222e",
+      "replay_marker": {
+        "kind": "tap",
+        "size": [
+          1080,
+          2400
+        ],
+        "x": 264,
+        "y": 1226,
+        "x2": null,
+        "y2": null,
+        "confirmed": true
+      },
+      "checks": [
+        {
+          "index": 1,
+          "check_id": "unit",
+          "status": "satisfied",
+          "reason": "XML 텍스트가 기대값과 정확히 일치합니다.",
+          "method": "XML 요소 검증",
+          "expected": "24,900원",
+          "target": "com.aiqa.testshop:id/product_price",
+          "stamp": "2026-12-23T11:20:28.935031+00:00",
+          "artifact": "5ae020b7-b6ce-4032-828e-36ed738e3ae3",
+          "findings": [],
+          "markers": [
+            {
+              "kind": "box",
+              "bounds": [
+                53,
+                1258,
+                1027,
+                1351
+              ],
+              "index": 1,
+              "size": [
+                1080,
+                2400
+              ]
+            }
+          ]
+        }
+      ],
+      "recorded_assertion": "29fdb5a0-27e8-4ae3-adf7-cf49fca47e93",
+      "assertion": "5ae020b7-b6ce-4032-828e-36ed738e3ae3"
+    },
+    {
+      "index": 3,
+      "instruction": "장바구니 담기 버튼을 눌러 무선 마우스 1개를 담는다.",
+      "action_id": "ma-f106d41d-3808-445d-816f-dafae4c5290f",
+      "recorded": "29fdb5a0-27e8-4ae3-adf7-cf49fca47e93",
+      "recorded_marker": {
+        "kind": "tap",
+        "size": [
+          1080,
+          2400
+        ],
+        "x": 540,
+        "y": 1555,
+        "x2": null,
+        "y2": null,
+        "confirmed": true
+      },
+      "replay": "8363d5d1-cc8d-4938-952e-4943324c271a",
+      "replay_marker": {
+        "kind": "tap",
+        "size": [
+          1080,
+          2400
+        ],
+        "x": 540,
+        "y": 1555,
+        "x2": null,
+        "y2": null,
+        "confirmed": true
+      },
+      "checks": [
+        {
+          "index": 1,
+          "check_id": "subtotal",
+          "status": "satisfied",
+          "reason": "XML 텍스트가 기대값과 정확히 일치합니다.",
+          "method": "XML 요소 검증",
+          "expected": "24,900원",
+          "target": "com.aiqa.testshop:id/total_price",
+          "stamp": "2026-12-23T11:20:46.254437+00:00",
+          "artifact": "77a4badb-0312-49c3-b1c3-f3d9137a7b64",
+          "findings": [],
+          "markers": [
+            {
+              "kind": "box",
+              "bounds": [
+                802,
+                813,
+                1027,
+                893
+              ],
+              "index": 1,
+              "size": [
+                1080,
+                2400
+              ]
+            }
+          ]
+        }
+      ],
+      "recorded_assertion": "2ad17d68-5354-440c-85c7-ca10f93f459f",
+      "assertion": "77a4badb-0312-49c3-b1c3-f3d9137a7b64"
+    },
+    {
+      "index": 4,
+      "instruction": "장바구니에서 무선 마우스의 + 버튼을 한 번 눌러 2개로 늘린다.",
+      "action_id": "ma-61b7556a-39f7-4671-9ec8-3f4157d8da2c",
+      "recorded": "2ad17d68-5354-440c-85c7-ca10f93f459f",
+      "recorded_marker": {
+        "kind": "tap",
+        "size": [
+          1080,
+          2400
+        ],
+        "x": 573,
+        "y": 679,
+        "x2": null,
+        "y2": null,
+        "confirmed": true
+      },
+      "replay": "1b02c0d2-9cbf-4a06-97e3-3580e1c17c32",
+      "replay_marker": {
+        "kind": "tap",
+        "size": [
+          1080,
+          2400
+        ],
+        "x": 573,
+        "y": 679,
+        "x2": null,
+        "y2": null,
+        "confirmed": true
+      },
+      "checks": [
+        {
+          "index": 1,
+          "check_id": "item",
+          "status": "satisfied",
+          "reason": "화면에서 기대 조건이 충족된 것으로 판정했습니다.",
+          "method": "AI 화면 검증",
+          "expected": "장바구니의 무선 마우스 상품 줄에 수량 2개가 표시되고 상품 합계 49,800원이 보인다.",
+          "target": "",
+          "stamp": "2026-12-23T11:21:07.921630+00:00",
+          "artifact": "85e8fe64-5b67-40d6-b2ab-08ec937879ed",
+          "findings": [
+            "장바구니의 무선 마우스 상품 줄 · 대상이 보임",
+            "수량 2개가 표시되고 · 내용이 기대와 일치함",
+            "상품 합계 49,800원이 보인다. · 내용이 기대와 일치함"
+          ],
+          "markers": [
+            {
+              "kind": "box",
+              "bounds": [
+                49,
+                170,
+                950,
+                325
+              ],
+              "index": 1,
+              "size": [
+                1000,
+                1000
+              ],
+              "normalized": true
+            },
+            {
+              "kind": "box",
+              "bounds": [
+                329,
+                275,
+                392,
+                294
+              ],
+              "index": 1,
+              "size": [
+                1000,
+                1000
+              ],
+              "normalized": true
+            },
+            {
+              "kind": "box",
+              "bounds": [
+                741,
+                342,
+                950,
+                369
+              ],
+              "index": 1,
+              "size": [
+                1000,
+                1000
+              ],
+              "normalized": true
+            }
+          ]
+        },
+        {
+          "index": 2,
+          "check_id": "total",
+          "status": "satisfied",
+          "reason": "XML 텍스트가 기대값과 정확히 일치합니다.",
+          "method": "XML 요소 검증",
+          "expected": "49,800원",
+          "target": "com.aiqa.testshop:id/total_price",
+          "stamp": "2026-12-23T11:21:02.109626+00:00",
+          "artifact": "85e8fe64-5b67-40d6-b2ab-08ec937879ed",
+          "findings": [],
+          "markers": [
+            {
+              "kind": "box",
+              "bounds": [
+                802,
+                813,
+                1027,
+                893
+              ],
+              "index": 2,
+              "size": [
+                1080,
+                2400
+              ]
+            }
+          ]
+        }
+      ],
+      "assertion": "85e8fe64-5b67-40d6-b2ab-08ec937879ed"
+    }
+  ],
+  "recording_final": "7928d067-d7fd-475b-b075-6a21dbf72b07",
+  "execution_id": "191ebc91-1d48-4df9-a121-eea6393e7745",
+  "case_run_id": "93667181-b422-4339-a69d-3317e992c60c",
+  "attempt_id": "044b0c0d-c693-42bd-acf2-07c304101c3a",
+  "result": "PASS",
+  "calls": [
+    {
+      "status": 200,
+      "model": "gpt-6-luna",
+      "role": "authoring",
+      "input_tokens": 2835,
+      "output_tokens": 73
+    },
+    {
+      "status": 200,
+      "model": "gpt-6-luna",
+      "role": "authoring",
+      "input_tokens": 4111,
+      "output_tokens": 52
+    },
+    {
+      "status": 200,
+      "model": "gpt-6-luna",
+      "role": "authoring",
+      "input_tokens": 5387,
+      "output_tokens": 39
+    },
+    {
+      "status": 200,
+      "model": "gpt-6-luna",
+      "role": "authoring",
+      "input_tokens": 6664,
+      "output_tokens": 39
+    },
+    {
+      "status": 200,
+      "model": "gpt-6-luna",
+      "role": "authoring",
+      "input_tokens": 7941,
+      "output_tokens": 56
+    },
+    {
+      "status": 200,
+      "model": "gpt-6-luna",
+      "role": "verification",
+      "input_tokens": 3201,
+      "output_tokens": 98
+    }
+  ]
+}

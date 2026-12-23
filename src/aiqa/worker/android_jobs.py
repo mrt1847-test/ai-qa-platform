@@ -13,7 +13,7 @@ import time
 from collections.abc import Callable
 from dataclasses import dataclass, field, asdict, replace
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 from uuid import UUID, uuid4
 
 from aiqa.adapters.mobile_agent_android import (
@@ -46,6 +46,9 @@ from aiqa.worker.replay_check_coverage import (RequiredCheckCoverage, required_c
 from aiqa.worker.runner import ACTION_LIMIT
 from aiqa.worker.runtime import HandlerResult, InertHandler, JobHandler
 from aiqa.worker.spool import EvidenceSpool
+
+if TYPE_CHECKING:
+    from aiqa.environments.android_observation import AndroidObservationProvider
 
 _REPLAY_PURPOSES = frozenset({"trial", "regression"})
 
@@ -377,20 +380,26 @@ def android_evidence_artifacts(
     attempt_id: str,
     action_id: str,
     before: Observation,
-    after: Observation,
+    after: Observation | None,
     action_seq: int | None = None,
     owner_kind: str = "REC",
     check_coverage: tuple[RequiredCheckCoverage, ...] = (),
     include_observation_text: bool = True,
+    failure: str = "",
+    save_after: bool = True,
 ) -> tuple[dict[str, Any], ...]:
     """Build sanitized before/after PNG and action log bodies for evidence commit.
 
     Recording evidence is owned by the recording (``REC``); replay evidence by the case run (``ITEM``).
     """
 
+    if after is None and (owner_kind != "ITEM" or not failure):
+        raise ValueError("after capture missing")
     parts: list[dict[str, Any]] = []
     prefix = "" if action_seq is None else f"a{action_seq}-"
     for phase, obs in (("before", before), ("after", after)):
+        if obs is None or (phase == "after" and not save_after):
+            continue
         digest = "sha256:" + hashlib.sha256(obs.png).hexdigest()
         parts.append(
             {
@@ -411,9 +420,10 @@ def android_evidence_artifacts(
             f"action_id={action_id}",
             None if action_seq is None else f"action_seq={action_seq}",
             f"before={before.captured_at}",
-            f"after={after.captured_at}",
+            f"after={after.captured_at}" if after is not None else None,
+            f"failure={failure}" if failure else None,
             before.stdout if include_observation_text and not check_coverage else "",
-            after.stdout if include_observation_text and not check_coverage else "",
+            after.stdout if after and include_observation_text and not check_coverage else "",
         )
         if item
     )
@@ -1122,6 +1132,7 @@ class AndroidReplayContext:
     step_observations: tuple[tuple[Observation, Observation], ...] = ()
     live_capture: Callable[[], Observation] | None = None
     hierarchy_observer: Callable[..., object] | None = None
+    hierarchy_capture: Callable[..., object] | None = None
     max_seconds: float | None = None
     max_actions: int = 50
     remote_checkpoint: Callable[[str], object] | None = None
@@ -1342,8 +1353,12 @@ class AndroidReplayHandler:
             except _ReplayCaptureFailed as exc:
                 self.original_failure = exc.reason
                 self.stopped_reason = "ambiguous_dispatch" if exc.ambiguous else exc.reason
+                frame = getattr(exc, "frame", None)
+                if exc.reason == "loading_timeout" and frame is not None:
+                    self._partial_step(frame, step_index+1, "loading_timeout", all_artifacts)
                 if self.dispatch_count == 0:
-                    return _fail_closed(exc.reason, evidence_complete=False,ambiguous=exc.ambiguous)
+                    return replace(_fail_closed(exc.reason, evidence_complete=False, ambiguous=exc.ambiguous),
+                                   evidence_artifacts=tuple(all_artifacts))
                 break
 
             try:
@@ -1398,9 +1413,11 @@ class AndroidReplayHandler:
             except MobileAgentRejected as exc:
                 uncertain = self.journal.mark_started_only_unknown(attempt_id, action_id) == "unknown"
                 self.original_failure = str(exc.reason)
-                if self.dispatch_count == 0:
-                    return _fail_closed("replay_rejected", evidence_complete=False, ambiguous=uncertain)
                 self.stopped_reason = "ambiguous_dispatch" if uncertain else "replay_rejected"
+                self._partial_step(before, step_index+1, self.stopped_reason, all_artifacts)
+                if self.dispatch_count == 0:
+                    return replace(_fail_closed("replay_rejected", evidence_complete=False, ambiguous=uncertain),
+                                   evidence_artifacts=tuple(all_artifacts))
                 break
 
             if after is None:
@@ -1419,6 +1436,7 @@ class AndroidReplayHandler:
                     if after is None:
                         self.dispatch_count+=1
                         self.journal.append(attempt_id,action_id,'acknowledged')
+                        self._partial_step(before, step_index+1, "after_loading_timeout", all_artifacts)
                         break
                 except Exception as exc:
                     if isinstance(exc,_ReplayCaptureFailed) and exc.reason!='after_evidence_missing':
@@ -1431,8 +1449,10 @@ class AndroidReplayHandler:
                     self.journal.mark_started_only_unknown(attempt_id, action_id)
                     self.original_failure = "after_evidence_missing"
                     self.stopped_reason = "ambiguous_dispatch"
+                    self._partial_step(before, step_index+1, "after_evidence_missing", all_artifacts)
                     if self.dispatch_count == 0:
-                        return _fail_closed("after_evidence_missing", evidence_complete=False, ambiguous=True)
+                        return replace(_fail_closed("after_evidence_missing", evidence_complete=False, ambiguous=True),
+                                       evidence_artifacts=tuple(all_artifacts))
                     break
 
             self.dispatch_count += 1
@@ -1451,28 +1471,45 @@ class AndroidReplayHandler:
                 self.dispatch_count -= 1
                 break
 
+            self._prepared_observation = None
+            save_after = self._native_source is None
+            if self.context.require_case_context and not self.stopped_reason:
+                from aiqa.worker.bound_check_evaluation import prepare_bound_observation, scheduled_checks
+                try:
+                    save_after = bool(scheduled_checks(self._case_context, self._check_binding_pin, self._native_source,
+                        action_index=step_index+1, total_actions=len(plan_lines)))
+                    prepared = prepare_bound_observation(self._case_context, self._check_binding_pin, self._native_source,
+                        action_index=step_index+1, total_actions=len(plan_lines), observed_at=after.captured_at,
+                        hierarchy_observer=self.context.hierarchy_capture or self.context.hierarchy_observer,
+                        checkpoint=self._read_checkpoint,
+                        timeout=self._remaining_read_time(), clock=self.context.readiness_clock,
+                        pause=self.context.readiness_pause)
+                    frame = prepared[3]
+                    if frame is not None:
+                        if frame.geometry != after.geometry:
+                            raise ValueError("check geometry changed")
+                        validate_observed_at(frame.captured_at)
+                        self.adapter.sanitize(frame)
+                        after = frame
+                    self._prepared_observation = prepared
+                except _ReplayCaptureFailed as exc:
+                    self.stopped_reason=exc.reason
+                    self._capture_incomplete=True
+                    break
+                except (ValueError, MobileAgentRejected):
+                    self._prepared_observation = ({}, "hierarchy_unavailable", after.captured_at, None)
             coverage_start = len(self.check_coverage)
-            if self.context.step_evidence_commit is not None:
+            if self.context.step_evidence_commit is not None or self.stopped_reason == 'loading_timeout':
                 # Upload current evidence before a server verifier may use its image.
                 packet_events=android_evidence_events(attempt_id=attempt_id,before=before,after=after,
                     action_id=action_id,seq_base=len(all_events),action_seq=step_index+1)
                 packet_artifacts=android_evidence_artifacts(attempt_id=attempt_id,before=before,after=after,
-                    action_id=action_id,action_seq=step_index+1,owner_kind='ITEM',include_observation_text=False)
-                try:
-                    ack=self.context.step_evidence_commit(action_seq=step_index+1,action_id=action_id,
-                        events=list(packet_events),artifacts=list(packet_artifacts))
-                    self._step_ack=ack;self._step_artifact_ids.extend(ack['artifact_ids'])
-                    self._current_after_artifact=ack['artifact_ids'][1]
-                except Exception:
-                    self.stopped_reason='evidence_commit_failed'
-                    committer=self.context.step_evidence_commit
-                    confirm=getattr(committer,'confirm_turn',None)
-                    if callable(confirm):
-                        self._pending_step_recovery=lambda seq=step_index+1,confirm=confirm:confirm(seq)
-                    else:
-                        # The same sequence and immutable body confirm metadata only.
-                        self._pending_step_recovery=lambda seq=step_index+1,identity=action_id,events=list(packet_events),artifacts=list(packet_artifacts),commit=committer:commit(
-                            action_seq=seq,action_id=identity,events=events,artifacts=artifacts)
+                    action_id=action_id,action_seq=step_index+1,owner_kind='ITEM',include_observation_text=False,
+                    failure=self.stopped_reason, save_after=save_after)
+                if self.context.step_evidence_commit is None:
+                    all_events.extend(packet_events)
+                    all_artifacts.extend(packet_artifacts)
+                elif not self._commit_replay_step(step_index+1, action_id, packet_events, packet_artifacts):
                     break
             if self.stopped_reason=='loading_timeout':break
             try:
@@ -1508,6 +1545,7 @@ class AndroidReplayHandler:
                     action_seq=step_index + 1,
                     owner_kind="ITEM",
                     check_coverage=self.check_coverage[coverage_start:],
+                    save_after=save_after,
                     include_observation_text=not self.context.require_case_context,
                 )
             )
@@ -1667,11 +1705,59 @@ class AndroidReplayHandler:
         if claim is not None:self._replay_gate(claim,phase='before_lookup',read_only=True)
         return True
 
+    def _partial_step(self, frame, seq, failure, artifacts):
+        """Keep an honest before-only diagnostic. No observed event or synthetic after."""
+        self._capture_incomplete = True
+        try:
+            self.adapter.sanitize(frame)
+        except (ValueError, MobileAgentRejected):
+            return
+        parts = android_evidence_artifacts(attempt_id=self._active_claim["attempt_id"], before=frame,
+            after=None, action_id=self._current_action_id, action_seq=seq, owner_kind="ITEM",
+            include_observation_text=False, failure=failure)
+        if self.context.step_evidence_commit:
+            self._commit_replay_step(seq, self._current_action_id, (), parts)
+        else:
+            artifacts.extend(parts)
+
+    def _commit_replay_step(self, seq, identity, events, artifacts):
+        commit = self.context.step_evidence_commit
+        def send():
+            return commit(action_seq=seq, action_id=identity, events=list(events), artifacts=list(artifacts))
+        try:
+            ack = send()
+            self._step_ack = ack
+            self._step_artifact_ids.extend(ack["artifact_ids"])
+            for part, artifact_id in zip(artifacts, ack["artifact_ids"], strict=True):
+                if part["role"] == "after":
+                    self._current_after_artifact = artifact_id
+            return True
+        except Exception:
+            self.stopped_reason = "evidence_commit_failed"
+            confirm = getattr(commit, "confirm_turn", None)
+            self._pending_step_recovery = (lambda: confirm(seq)) if callable(confirm) else send
+            return False
+
     def _remaining_read_time(self):
         limit=self._limits.timeout_seconds if self._limits else self.context.max_seconds
         remaining=30.0 if limit is None else limit-self._mono_now().seconds
         if remaining<=0:raise _ReplayCaptureFailed('time_budget')
-        return min(float(self.context.readiness_timeout),remaining,30.0)
+        wait = self._limits.element_wait_seconds if self._limits else 30
+        return min(float(self.context.readiness_timeout), remaining, float(wait))
+
+    def _bounded_capture(self, live, timeout):
+        if not isinstance(live, AndroidLiveCapture):
+            return live
+        deadline = time.monotonic() + timeout
+        def capture():
+            result = live.observer.observe(capture=True, deadline=deadline)
+            if result.observation is None or not result.observation.capture_ok:
+                if time.monotonic() >= deadline or result.reason == 'observation_timeout':
+                    from aiqa.replay.readiness import ReadinessTimeout
+                    raise ReadinessTimeout()
+                raise _ReplayCaptureFailed(result.reason or "capture_failed")
+            return result.observation
+        return capture
 
     def _capture_after_step(self,index):
         live=self.context.live_capture
@@ -1682,7 +1768,8 @@ class AndroidReplayHandler:
         while self.context.readiness_clock()<deadline:
             self._read_checkpoint()
             self.context.readiness_pause(min(.25,max(0,deadline-self.context.readiness_clock())))
-        return wait_for_settled(live,self._read_checkpoint,timeout=self._remaining_read_time(),
+        timeout = self._remaining_read_time()
+        return wait_for_settled(self._bounded_capture(live, timeout),self._read_checkpoint,timeout=timeout,
             clock=self.context.readiness_clock,pause=self.context.readiness_pause)
 
     def _observations_for_step(
@@ -1718,14 +1805,18 @@ class AndroidReplayHandler:
                 and (condition is not None or previous_after is None)):
                 from aiqa.replay.readiness import wait_for_ready,wait_for_settled,ReadinessTimeout,ReadinessCancelled
                 try:
+                    timeout = self._remaining_read_time()
+                    bounded = self._bounded_capture(live, timeout)
                     if condition is not None:
-                        before=wait_for_ready(live,condition,self._read_checkpoint,timeout=self._remaining_read_time(),
+                        before=wait_for_ready(bounded,condition,self._read_checkpoint,timeout=timeout,
                             clock=self.context.readiness_clock,pause=self.context.readiness_pause)
                     else:
-                        before=wait_for_settled(live,self._read_checkpoint,timeout=self._remaining_read_time(),
+                        before=wait_for_settled(bounded,self._read_checkpoint,timeout=timeout,
                             clock=self.context.readiness_clock,pause=self.context.readiness_pause)
                 except (ReadinessTimeout,ReadinessCancelled) as exc:
-                    raise _ReplayCaptureFailed(exc.reason) from exc
+                    failure = _ReplayCaptureFailed(exc.reason)
+                    failure.frame = getattr(exc, 'last_observation', None)
+                    raise failure from exc
                 return checked(before,None)
             if previous_after is not None:
                 before = previous_after
@@ -1766,6 +1857,7 @@ class AndroidReplayHandler:
             coverage = evaluate_bound_checks(self._case_context,self._check_binding_pin,self._native_source,
                 action_index=action_index,total_actions=total_actions,observed_at=observation.captured_at,
                 hierarchy_observer=self.context.hierarchy_observer,checkpoint=self._read_checkpoint,
+                prepared=getattr(self, '_prepared_observation', None),
                 timeout=self._remaining_read_time(),visual=lambda check,phase,step:self._visual_check(check,observation))
             self.check_coverage += coverage
             digest = self.context.approved_digest if approved_digest is None else approved_digest
@@ -2006,6 +2098,58 @@ def http_app_build_fetcher(client: object) -> Callable[[UUID, UUID, str], object
     return fetch
 
 
+@dataclass(frozen=True)
+class AndroidLiveCapture:
+    """Keep preparation and replay PNG-only. Bind recording to the claimed app after launch."""
+
+    observer: AndroidObservationProvider
+
+    def __call__(self) -> Observation:
+        result = self.observer.observe(capture=True)
+        if result.observation is None or not result.observation.capture_ok:
+            raise RuntimeError(result.reason or "capture_failed")
+        return result.observation
+
+    def for_recording(
+        self, *, package: str, allowed: Callable[[], bool], remaining: Callable[[], float],
+        element_wait_seconds: int = 30
+    ) -> Callable[[], Observation]:
+        from aiqa.environments.android_hierarchy_reader import AndroidHierarchyReader, AndroidHierarchyReadError
+        from aiqa.environments.android_hierarchy_xml import read_hierarchy_xml
+
+        def read_once(deadline) -> Observation:
+            timeout = min(deadline - time.monotonic(), remaining())
+            if timeout <= 0 or not allowed():
+                raise AndroidHierarchyReadError("observation_not_allowed")
+            reader = AndroidHierarchyReader(
+                self.observer, package=package, checkpoint=allowed,
+                command_timeout=min(15.0, timeout), total_timeout=timeout,
+            )
+            observation, _ = reader.capture_once()
+            # A loading-only screen is not a useful input to the action planner.
+            nodes = list(read_hierarchy_xml(observation.dom.encode("utf-8")).iter("node"))
+            visible = [n for n in nodes if n.get("visible-to-user") != "false"]
+            if (any(n.get("class") == "android.widget.ProgressBar" for n in visible)
+                    and not any(n.get("clickable") == "true" and n.get("enabled") == "true" for n in visible)):
+                raise AndroidHierarchyReadError("hierarchy_transition")
+            return observation
+
+        def capture() -> Observation:
+            deadline = time.monotonic() + element_wait_seconds
+            while time.monotonic() < deadline:
+                try:
+                    return read_once(deadline)
+                except AndroidHierarchyReadError as exc:
+                    if not exc.transient:
+                        raise
+                if not allowed() or remaining() <= 0:
+                    raise AndroidHierarchyReadError("observation_not_allowed")
+                time.sleep(max(0, min(.25, deadline - time.monotonic(), remaining())))
+            raise AndroidHierarchyReadError("loading_timeout")
+
+        return capture
+
+
 def _live_android_capture_pair(
     *,
     adb_path: Path,
@@ -2013,20 +2157,12 @@ def _live_android_capture_pair(
     expected_avd: str | None,
 ) -> tuple[Callable[[], Observation], Callable[..., object]]:
     from aiqa.environments.android_observation import AndroidObservationProvider
-    import subprocess
-
     observer = AndroidObservationProvider(adb_path, serial, expected_avd=expected_avd)
-
-    def capture() -> Observation:
-        result = observer.observe(capture=True)
-        if result.observation is None or not result.observation.capture_ok:
-            raise RuntimeError(result.reason or "capture_failed")
-        return result.observation
 
     from aiqa.environments.android_app_launch import AndroidAppLauncher
     prepare = AndroidAppLauncher(adb_path,serial).launch
 
-    return capture, prepare
+    return AndroidLiveCapture(observer), prepare
 
 
 def observation_authoring_inputs(
@@ -2235,10 +2371,10 @@ def build_approved_android_replay_handler(
     from aiqa.environments.android_observation import AndroidObservationProvider
     from aiqa.environments.android_hierarchy_reader import AndroidHierarchyReader
     source=AndroidObservationProvider(adb_path,serial,expected_avd=expected_avd)
-    def observe_hierarchy(*,package,resource_ids,checkpoint,timeout):
+    def observe_hierarchy(*,package,resource_ids,checkpoint,timeout,with_image=False):
         cap=min(15,timeout)
         reader=AndroidHierarchyReader(source,package=package,checkpoint=checkpoint,command_timeout=cap,total_timeout=timeout)
-        return reader.observe_targets(resource_ids)
+        return reader.capture_targets(resource_ids) if with_image else reader.observe_targets(resource_ids)
     return AndroidReplayHandler(
         adapter=MobileAgentAndroidAdapter(),
         driver=driver,
@@ -2258,6 +2394,7 @@ def build_approved_android_replay_handler(
             checks=checks,
             live_capture=capture,
             hierarchy_observer=observe_hierarchy,
+            hierarchy_capture=lambda **kwargs: observe_hierarchy(**kwargs,with_image=True),
             verification_client=client,
             readiness_enabled=True,
             target_preparer=AndroidTargetPreparer(capture=capture,launch=prepare,client=client,journal=journal),

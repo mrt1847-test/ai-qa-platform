@@ -6,7 +6,7 @@ from uuid import UUID
 
 from aiqa.adapters.mobile_agent_upstream import load_protocol
 from aiqa.contracts.mobile_agent_engine import mobile_agent_engine_ref
-from aiqa.worker.android_jobs import AndroidRecordingHandler
+from aiqa.worker.android_jobs import AndroidLiveCapture, AndroidRecordingHandler
 from aiqa.worker.android_prepare import AndroidTargetPreparer,AppPreparationFailed
 from aiqa.worker.case_context import resolve_claim_case_context,CaseContextRejected
 from aiqa.worker.mobile_agent_models import MobileAgentModelPort
@@ -75,10 +75,19 @@ class OriginalAndroidRecordingHandler(AndroidRecordingHandler):
                 mapped='before_model' if phase=='before_model' else 'before_dispatch' if phase=='before_native' else 'before_lookup'
                 self._recording_gate(claim,phase=mapped)
                 return True
-            session=MobileAgentRecordingSession(self.client,claim,driver=self.driver,capture=self.context.live_capture,
+            def allowed():
+                return self._local_allowed(claim)
+            capture=self.context.live_capture
+            shared_frames = isinstance(capture, AndroidLiveCapture)
+            if shared_frames:
+                capture=capture.for_recording(
+                    package=self._case_context.target.android_package, allowed=allowed,
+                    element_wait_seconds=self._limits.element_wait_seconds,
+                    remaining=lambda:self._limits.timeout_seconds-self._mono_now().seconds)
+            session=MobileAgentRecordingSession(self.client,claim,driver=self.driver,capture=capture,
                 output=directory/'session',expected_serial=self.context.expected_serial,checkpoint=checkpoint,
-                allowed=lambda:self._local_allowed(claim),worker_actions=self._limits.max_actions-prepared_actions,
-                worker_seconds=remaining)
+                allowed=allowed,worker_actions=self._limits.max_actions-prepared_actions,
+                worker_seconds=remaining, shared_frames=shared_frames)
             self.session_result=result=session.run()
         except AppPreparationFailed as exc:
             # Keep already committed preparation even if the next authority check was refused.

@@ -2,7 +2,7 @@
 {% block title %}{{ name }} · 묶음 실행 준비{% endblock %}
 {% block content %}
   <nav aria-label="경로">
-    <a href="/ui/projects/{{ project_id }}/suites">테스트 묶음</a> /
+    <a href="/ui/projects/{{ project_id }}/suites">스위트</a> /
     <a href="/ui/projects/{{ project_id }}/suites/{{ suite_id }}">{{ name }}</a> / 실행 준비
   </nav>
   <h1>{{ name }} · 회귀 실행</h1>
@@ -22,6 +22,7 @@
     </section>
     <section class="panel" data-prep-panel="2" aria-label="환경과 데이터">
       <h2>2 환경·데이터</h2>
+{% include 'components/element_wait.html' %}
       <label>배포 라벨 <input name="release_label" placeholder="예: 2026.11" autocomplete="off"></label>
       <label>항목 실패 시
         <select name="failure_policy">

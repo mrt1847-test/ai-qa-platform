@@ -321,6 +321,7 @@ def test_w18_02(tmp_path: Path) -> None:
 
 
 def _viewer_graph(root: Path, project_id: str, actor_id: str) -> dict[str, str]:
+    from datetime import datetime, timezone
     from aiqa.store.artifacts import content_hash, place_ready
 
     ids = {
@@ -347,7 +348,8 @@ def _viewer_graph(root: Path, project_id: str, actor_id: str) -> dict[str, str]:
     ids["after_key"] = place_ready(artifacts, UUID(project_id), UUID(ids["after"]), ".png", after)
     ids["log_key"] = place_ready(artifacts, UUID(project_id), UUID(ids["log"]), ".log", log)
     ids["other_key"] = place_ready(artifacts, UUID(project_id), UUID(ids["other_artifact"]), ".png", other)
-    stamp = "2026-11-01T00:00:00+00:00"
+    # The long log must stay live while the explicitly expired capture stays expired.
+    stamp = datetime.now(timezone.utc).isoformat()
     limits = json.dumps({"self_healing_enabled": False, "actor": 0})
     with sqlite3.connect(root / "db" / "aiqa.sqlite") as connection:
         connection.execute("PRAGMA foreign_keys=ON")

@@ -1,0 +1,97 @@
+/* Project navigation owns the outer rail. The tree filters only this catalog. */
+.studio-app {background:white;--ink:#19243a;--muted:#637188;--line:#e4e8ef;--brand:#6146d9;letter-spacing:-.025em}
+.studio-app>.shell {padding:0;max-width:none}
+.studio-app>.states:not(:has(.state:not([hidden]))),.studio-app>.states:has(.state[data-state=empty]:not([hidden])) {display:none}
+.catalog-heading,.catalog-line,.catalog-options,.catalog-search,.catalog-bulk,.tc-tree a {display:flex;align-items:center;gap:8px}
+.catalog-heading,.catalog-line {justify-content:space-between;flex-wrap:wrap}
+.catalog-heading {min-height:87px;border-bottom:1px solid var(--line);padding:16px 28px}
+.studio-app .catalog-heading h1 {font-size:23px;margin:0}
+.studio-app .catalog-heading .primary-link {align-items:center;gap:6px;padding:8px 15px;font-size:14px}
+.tc-catalog {display:grid;grid-template-columns:225px minmax(0,1fr);min-height:calc(100dvh - 87px);font-size:13px}
+.tc-catalog h2 {margin:0;font-size:18px;overflow-wrap:anywhere}
+.tc-catalog small {font-size:12px}
+.tc-catalog svg {width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linejoin:round;stroke-linecap:round;flex:none}
+.tc-catalog .icon,.tc-catalog .catalog-menu button,.tc-catalog .catalog-bulk :is(input,button) {display:inline-flex;align-items:center;justify-content:center;min-height:28px;background:transparent!important;border:0!important;color:#4d5a71!important;padding:5px 7px;font-weight:500;font-size:13px}
+.tc-catalog .icon:hover,.tc-catalog .catalog-menu :is(a,button):hover {background:#eef1f7!important}
+.tc-tree {border-right:1px solid var(--line);min-width:0;padding:24px 13px}
+.tc-tree .catalog-line {padding:0 5px 0 12px;height:32px;margin-bottom:15px}
+.tc-tree h2 {font-size:14px}
+.tc-tree .catalog-line button {font-size:18px;line-height:1}
+.tc-tree nav {position:sticky;top:12px;max-height:calc(100dvh - 24px);overflow:auto;padding:3px}
+.tc-tree nav a {padding:10px;color:#44526a;text-decoration:none;border-radius:7px;margin:2px 0;overflow-wrap:anywhere}
+.tc-tree a:hover {background:#f5f7fb}
+.tc-tree a[aria-current] {color:#18253a;background:#edf1f7;font-weight:650;box-shadow:inset 3px 0 #65758e}
+.tc-tree svg {color:#75869d}
+.tc-tree small {margin-left:auto;font-variant-numeric:tabular-nums}
+.tc-node {position:relative;padding-left:calc(min(var(--depth), 6)*18px)}
+.tc-node:not([data-parents=""])::before {content:"";position:absolute;inset:-1px auto -1px calc(min(var(--depth),6)*18px + 14px);width:1px;background:#dce2ea;pointer-events:none}
+.tc-tree .tc-node a {padding-left:26px}
+.tc-node .icon {position:absolute;top:50%;transform:translateY(-50%);width:24px;padding:0}
+.tc-node button[aria-expanded=false] svg {transform:rotate(-90deg)}
+.tc-table {min-width:0;padding:24px 26px}
+.tc-table h2 small {margin-left:6px;font-size:13px}
+.tc-table select {max-width:min(250px,100%);border-color:#dce1ea;color:#45526a;height:36px;padding:0 9px}
+.tc-table .tools {margin:18px 0 16px}
+.catalog-options {flex-wrap:wrap}
+.catalog-search {height:36px;border:1px solid #dce1ea;border-radius:7px;padding-left:3px;gap:0;width:min(100%,clamp(180px,21vw,320px))}
+.catalog-search:focus-within {border-color:var(--brand)}
+.catalog-search input[type=search] {border:none;outline:none;padding:0 8px 0 2px;width:100%;height:32px;min-width:0}
+.catalog-search .icon {color:#8692a8!important}
+.catalog-bulk {flex-wrap:wrap;padding:7px 12px;background:#f1efff;color:#5233bc;margin-bottom:12px;border-radius:8px}
+.catalog-bulk strong {margin-right:auto}
+.catalog-bulk form {margin:0}
+.tc-catalog .catalog-bulk :is(input,button):hover {background:#e4dfff!important}
+.tc-catalog :is(#bulk-result,#copy-notice):empty {display:none}
+.tc-table table {min-width:668px;table-layout:auto;white-space:nowrap;text-align:left;font-size:13px}
+.tc-table :is(th,td) {vertical-align:middle;padding:12px 10px;border-bottom:1px solid var(--line);line-height:1.5}
+.tc-table th {color:var(--muted);font-weight:550;background:#f6f8fb;font-size:12px}
+.tc-table :is(th,td):first-child {width:38px;padding-left:14px}
+.tc-table td {height:72px;color:#47556b}
+.tc-table td:nth-child(2) {min-width:168px;width:43%;white-space:normal}
+.tc-table td:last-child {width:100px}
+.tc-table input[type=checkbox] {width:15px;min-width:0;height:15px;margin:0;vertical-align:middle}
+.tc-table tr:hover td,.tc-table tr:has(:checked) td {background:#fafaff}
+.tc-table td small {display:block;margin-top:3px}
+.tc-table .case-name {color:#212d42;font-size:14px;font-weight:600;text-decoration:none;overflow-wrap:anywhere;margin-bottom:0}
+.tc-table .case-name:hover {color:var(--brand);text-decoration:underline}
+.tc-table .tc-state {font:bold 11px/1.45 Arial;letter-spacing:0;padding:3px 8px}
+.tc-table .tc-actions {flex-wrap:nowrap;gap:5px}
+.tc-table .tc-detail {background:white;border:1px solid #dce1ea;font-size:13px;min-width:48px;color:#34435c;padding:5px 10px;font-weight:550}
+.tc-table .dots {font-size:19px;line-height:1;padding:6px}
+.tc-table .catalog-empty {text-align:center;white-space:normal;height:140px}
+.catalog-footer {margin-top:15px;color:var(--muted);font-size:12px}
+.catalog-footer a {margin-inline:6px}
+.catalog-menu {position:fixed;inset:auto;margin:0;min-width:165px;padding:6px;border:1px solid #dce1ea;box-shadow:0 8px 35px #21304d20;border-radius:10px;background:white;max-height:calc(100dvh - 16px);overflow:auto}
+.tc-catalog .catalog-menu :is(a,button) {display:block;width:100%;border-radius:6px;padding:9px;text-align:left;color:#34435c;font:inherit;text-decoration:none}
+.catalog-menu a[aria-disabled=true] {display:none}
+.tc-catalog dialog {padding:24px;width:min(390px,92vw);border:none;border-radius:14px;color:var(--ink)}
+.tc-catalog dialog::backdrop {background:#141f3644}
+.tc-catalog dialog label {font-size:14px}
+.tc-catalog dialog p:empty {display:none}
+@media(max-width:1200px) {
+  .tc-catalog {grid-template-columns:184px minmax(0,1fr)}
+  .tc-table {padding:22px 15px}
+  .tc-tree {padding-inline:8px}
+}
+@media(max-width:960px) {
+  .tc-catalog {display:block}
+  .tc-tree {padding:10px 15px;border-bottom:1px solid var(--line);border-right:none}
+  .tc-tree nav {position:static;max-height:200px}
+  .tc-tree .catalog-line {margin-bottom:4px}
+  .catalog-heading {padding:12px 16px;min-height:60px}
+}
+@media(max-width:700px) {
+  .tc-table table {min-width:0;white-space:normal}
+  .tc-table :is(th,td):is(:nth-child(3),:nth-child(4)) {display:none}
+  .tc-table td:nth-child(2) {min-width:0;width:auto}
+  .tc-table :is(th,td) {padding:10px 4px}
+  .tc-table .table-scroll :is(th,td):first-child {padding-left:2px;width:24px}
+  .tc-table :is(th,td):nth-child(5) {min-width:68px;word-break:keep-all}
+  .tc-table .tc-state {white-space:nowrap}
+  .tc-table time {font-size:11px;overflow-wrap:normal}
+  .tc-table .case-name {word-break:keep-all}
+  .tc-table td:last-child {width:82px}
+  .tc-table .tc-actions {gap:0}
+  .tc-table .dots {padding:4px}
+  .catalog-search {width:100%}
+}

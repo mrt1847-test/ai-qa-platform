@@ -1,4 +1,6 @@
 """Evaluate source-owned checks at their explicit native boundary, never by ordinal guess."""
+import hashlib
+import json
 import re
 import time
 from aiqa.contracts.checks import CheckResult
@@ -37,12 +39,12 @@ def _compare(check,target):
     return 'unknown','unsupported_check_kind'
 
 
-def evaluate_bound_checks(pin,binding,native_source,*,action_index,total_actions,observed_at,
-                          hierarchy_observer=None,checkpoint,timeout=30,visual=None,
-                          clock=time.monotonic,pause=time.sleep):
+def prepare_bound_observation(pin,binding,native_source,*,action_index,total_actions,observed_at,
+                              hierarchy_observer,checkpoint,timeout,clock=time.monotonic,pause=time.sleep):
+    """Finish read-only polling before committing the exact after PNG for this step."""
     validate_observed_at(observed_at)
     scheduled=scheduled_checks(pin,binding,native_source,action_index=action_index,total_actions=total_actions)
-    if not scheduled:return ()
+    if not scheduled:return {},'',observed_at,None
     policies=pin.to_document()['verification']
     policy=policies[0] if len(policies)==1 else {}
     method=policy.get('method','deterministic')
@@ -52,7 +54,7 @@ def evaluate_bound_checks(pin,binding,native_source,*,action_index,total_actions
     targets=dict(binding.targets) if binding else {}
     resources=tuple(sorted({targets[c.id] for c,_,_,reason in scheduled
         if approved and not reason and c.id in targets}))
-    snapshot={};read_reason='';stamp=observed_at
+    snapshot={};read_reason='';stamp=observed_at;frame=None
     def gate():
         if checkpoint() is False:raise RuntimeError('verification_cancelled')
         return True
@@ -68,15 +70,50 @@ def evaluate_bound_checks(pin,binding,native_source,*,action_index,total_actions
                 gate()
                 if clock()>=deadline:read_reason='loading_timeout';break
                 validate_observed_at(result.captured_at);stamp=result.captured_at
+                frame=getattr(result,'observation',None)
                 snapshot={t.resource_id:t for t in result.snapshot.targets}
                 if all(snapshot.get(r) is not None and snapshot[r].status!='missing' for r in resources):break
-            except (ValueError,OSError,TimeoutError):read_reason='hierarchy_unavailable';break
+            except (ValueError,OSError,TimeoutError) as exc:
+                if clock()>=deadline:read_reason='loading_timeout';break
+                if not getattr(exc, 'transient', False):read_reason='hierarchy_unavailable';break
             pause(min(.25,max(0,deadline-clock())))
         else:read_reason='loading_timeout'
     elif resources:read_reason='hierarchy_unavailable'
+    return snapshot, read_reason, stamp, frame
+
+
+def _xml_basis(target, frame):
+    if frame is None or target is None or target.status != 'available' or not target.bounds:
+        return ''
+    x1,y1,x2,y2 = target.bounds
+    width,height = frame.geometry.physical_width,frame.geometry.physical_height
+    if not (0 <= x1 < x2 <= width and 0 <= y1 < y2 <= height):
+        return ''
+    return json.dumps({'source':'xml','bounds':[x1,y1,x2,y2],'size':[width,height],
+        'image_hash':'sha256:'+hashlib.sha256(frame.png).hexdigest()},separators=(',',':'))
+
+
+def evaluate_bound_checks(pin,binding,native_source,*,action_index,total_actions,observed_at,
+                          hierarchy_observer=None,checkpoint,timeout=30,visual=None,
+                          clock=time.monotonic,pause=time.sleep,prepared=None):
+    validate_observed_at(observed_at)
+    scheduled=scheduled_checks(pin,binding,native_source,action_index=action_index,total_actions=total_actions)
+    if not scheduled:return ()
+    policies=pin.to_document()['verification']
+    policy=policies[0] if len(policies)==1 else {}
+    method=policy.get('method','deterministic')
+    if method not in {'deterministic','ai_visual','deterministic_then_ai_unknown'}:method='deterministic'
+    targets=dict(binding.targets) if binding else {}
+    if prepared is None:
+        prepared=prepare_bound_observation(pin,binding,native_source,action_index=action_index,
+            total_actions=total_actions,observed_at=observed_at,hierarchy_observer=hierarchy_observer,
+            checkpoint=checkpoint,timeout=timeout,clock=clock,pause=pause)
+    snapshot,read_reason,xml_stamp,frame=prepared
+    def gate():
+        if checkpoint() is False:raise RuntimeError('verification_cancelled')
     rows=[]
     for check,phase,step_id,unmapped in scheduled:
-        gate();status='unknown';reason=unmapped
+        gate();status='unknown';reason=unmapped;stamp=xml_stamp;basis=''
         if not reason:
             if len(policies)!=1:reason='verifier_policy_missing' if not policies else 'verifier_policy_ambiguous'
             elif method!='ai_visual':
@@ -85,7 +122,10 @@ def evaluate_bound_checks(pin,binding,native_source,*,action_index,total_actions
                     resource=targets.get(check.id)
                     if not resource:reason='deterministic_subject_missing'
                     elif read_reason:reason=read_reason
-                    else:status,reason=_compare(check,snapshot.get(resource))
+                    else:
+                        target=snapshot.get(resource)
+                        status,reason=_compare(check,target)
+                        if status in {'satisfied','violated'}:basis=_xml_basis(target,frame)
             if (method=='ai_visual' or method=='deterministic_then_ai_unknown' and status=='unknown'
                 and policy.get('allow_unknown_supplement') is True):
                 if visual is None:reason='verifier_not_connected'
@@ -96,7 +136,7 @@ def evaluate_bound_checks(pin,binding,native_source,*,action_index,total_actions
                     else:
                         status=reply['status'];reason=str(reply.get('reason') or 'verifier_response_invalid')[:256]
                         stamp=reply.get('observed_at',observed_at);validate_observed_at(stamp)
-        result=CheckResult(check.id,status,method,check.expected,'',reason,stamp,
+        result=CheckResult(check.id,status,method,check.expected,basis,reason,stamp,
             'FAIL' if status=='violated' else '')
         rows.append(RequiredCheckCoverage(result,phase,step_id,pin.context_hash,pin.case_version_id,pin.content_hash,check.kind))
     return tuple(rows)

@@ -335,7 +335,7 @@ def install_recordings(application: FastAPI) -> None:
                 "storage_status": str(row[5]),
                 "evidence_status": str(row[6]),
                 "evidence_ready": str(row[6]) == "complete" and bool(timeline.entries) and all(
-                    entry.before_state == "stored" and entry.after_state == "stored" and entry.log_state == "stored"
+                    entry.before_state == "stored" and entry.after_state in {"stored", "not_required"} and entry.log_state == "stored"
                     for entry in timeline.entries
                 ),
                 "rerecord_base_version_id": str(row[4] or row[7]) if row[4] or row[7] else None,
@@ -512,6 +512,14 @@ def install_recordings(application: FastAPI) -> None:
                 except (CsrfRejected, OriginRejected, ProjectHidden, AuthRequired):
                     return HTMLResponse(status_code=401, content="이 화면을 볼 권한이 없습니다.")
                 with store.transaction() as connection:
+                    if request.query_params.get("panel") == "steps":
+                        from aiqa.web.step_detail import recording_detail
+                        view = recording_detail(connection, store.config.artifacts_dir, project, case,
+                                                request.query_params.get("recording", ""))
+                        if view is None:
+                            return HTMLResponse("녹화 기록을 찾지 못했습니다.", status_code=404)
+                        from aiqa.web.routes import _jinja
+                        return _jinja().TemplateResponse(request, "components/step_detail.html", view)
                     page = _history_page(connection, project, case)
         finally:
             store.close()
@@ -1068,7 +1076,8 @@ def _recording_timeline(
                 _log_state(view.log_text),
                 view.check_status,
                 view.error_text,
-                display.label,display.state_label,display.before_label,display.after_label,display.log_label,display.check_label,
+                view.detail.label if view.detail.recording_turn == "finish" else display.label,
+                display.state_label,display.before_label,display.after_label,display.log_label,display.check_label,
             )
         )
     return _RecordingTimeline(attempt_id, selected, page.first_failure, tuple(ordered), tuple(entries))

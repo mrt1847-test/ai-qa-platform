@@ -12,6 +12,7 @@ _FIELDS = ("authoring_schema", "authoring_binding", "input_case_version_id", "in
 
 def authoring_policy_ref(limits: dict[str, object]) -> str:
     fields={name:limits.get(name) for name in _FIELDS}
+    if "element_wait_seconds" in limits:fields["element_wait_seconds"]=limits["element_wait_seconds"]
     if "authoring_engine" in limits:fields["authoring_engine"]=limits["authoring_engine"]
     return AUTHORING_SCHEMA + ":" + canonical_hash(fields, "canon-json-v1")
 
@@ -49,6 +50,10 @@ def validate_authoring_pin(snapshot: dict[str, object]) -> dict[str, object] | N
     for name, maximum in (("timeout_seconds", 600), ("max_actions", 50), ("max_model_calls", 80)):
         value = limits.get(name)
         if type(value) is not int or not (0 if name == "max_actions" else 1) <= value <= maximum:
+            reject()
+    if "element_wait_seconds" in limits:
+        wait = limits["element_wait_seconds"]
+        if type(wait) is not int or not 1 <= wait <= 30:
             reject()
     if type(limits.get("budget")) is not str or limits.get("currency") != "USD":
         reject()

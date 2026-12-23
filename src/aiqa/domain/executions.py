@@ -414,6 +414,7 @@ def preview_rerun(
         raise ExecutionMissing("execution was not found")
     body_hash = canonical_hash(
         {
+            **_wait_override(payload),
             "case_run_ids": payload.get("case_run_ids", []),
             "environment_change_confirmed": payload.get("environment_change_confirmed") is True,
             "environment_revision_id": payload.get("environment_revision_id", ""),
@@ -448,6 +449,9 @@ def preview_rerun(
         parent_job = None if parent is None else JobSpec(project_id, UUID(str(row[4])), str(parent[0]), None,
                           UUID(str(parent[1])), str(parent[2]), str(parent[3]), str(parent[4]), str(parent[5]))
         parent_limits = {} if parent is None else json.loads(str(parent[4]))
+        wait = _wait_override(payload) or _wait_override(parent_limits)
+        if wait and wait != _wait_override(parent_limits):
+            changed = True
         intact = parent_job is not None and _healing_claim_matches(tx.connection, parent_job, parent_limits)
         if intact and parent_limits.get("self_healing_enabled") is True:
             intact = validate_claim_snapshot(parent_job, tx.connection).status == "ALLOWED"
@@ -470,7 +474,7 @@ def preview_rerun(
             blockers.extend(healing_blockers)
             if any(prior.get(name) != value for name, value in _healing_pins(item).items()):
                 blockers.append(ExecutionBlocker("HEALING_SNAPSHOT_CHANGED", "original healing pin changed", str(row[0])))
-            resolved.append(item)
+            resolved.append(replace(item, limits={**item.limits, **wait}))
             continue
         resolved.append(
             ResolvedTrialItem(
@@ -486,6 +490,7 @@ def preview_rerun(
                 UUID(resource),
                 None,
                 _optional_uuid(approval),
+                limits={**{key: parent_limits[key] for key in ("timeout_seconds", "max_actions", "max_model_calls", "budget", "currency") if key in parent_limits}, **wait},
             )
         )
     label = normalized_release_label(_limit_text(chosen[0][5], "release_label")) if any(item.healing_resolution for item in resolved) else ""
@@ -651,6 +656,7 @@ def _insert_rerun(
                                  _limit_text(row[5], "failure_policy") or "continue", _limit_text(row[5], "release_label"))) if item.healing_resolution else {}
         limits = {
             **base_limits,
+            **item.limits,
             "approval_id": "" if item.approval_id is None else str(item.approval_id),
             "configuration_changed": changed,
             "environment_revision_id": str(item.environment_revision_id),
@@ -726,7 +732,7 @@ def _stored_rerun_preview(tx: Transaction, project_id: UUID, execution_id: str) 
             UUID(_limit_text(row[4], "resource_id")),
             _optional_uuid(_limit_text(row[4], "dataset_version_id")) if _limit_flag(row[4], "self_healing_enabled") else None,
             _optional_uuid(_limit_text(row[4], "approval_id")),
-            {},
+            _wait_override(json.loads(str(row[4]))),
             json.loads(str(row[4])).get("healing_resolution", {}),
             json.loads(str(row[4])).get("healing_binding"),
         )
@@ -773,6 +779,7 @@ def _rerun_hash(execution_id: UUID, reason: str, preview: ExecutionPreview, chan
                     "environment_revision_id": str(item.environment_revision_id),
                     "resource_id": str(item.resource_id),
                     **_healing_pins(item),
+                    **_wait_override(item.limits),
                 }
                 for item in preview.resolved_items
             ],
@@ -1046,6 +1053,15 @@ def _preserved_result(
     return "" if results == [] else results[0]
 
 
+def _wait_override(payload):
+    if "element_wait_seconds" not in payload:
+        return {}
+    seconds = payload["element_wait_seconds"]
+    if type(seconds) is not int or not 1 <= seconds <= 30:
+        raise ExecutionRejected("element_wait_seconds must be an integer from 1 to 30")
+    return {"element_wait_seconds": seconds}
+
+
 def _resolve(
     tx: Transaction, project_id: UUID, payload: dict[str, object]
 ) -> tuple[tuple[ResolvedTrialItem, ...], tuple[ExecutionBlocker, ...], tuple[ExecutionExclusion, ...], int]:
@@ -1060,6 +1076,7 @@ def _resolve(
     if payload.get("failure_policy") not in {"continue", "stop_on_non_pass"}:
         raise ExecutionRejected("failure policy is required")
     healing_enabled = _healing_enabled(payload)
+    wait = _wait_override(payload)
     raw_items = expand_execution_selection(tx, project_id, payload).items
     confirmed = _confirmed_exclusions(payload)
     resolved: list[ResolvedTrialItem] = []
@@ -1070,6 +1087,8 @@ def _resolve(
         if type(raw) is not dict:
             raise ExecutionRejected("item is invalid")
         item, item_blockers = _one_item(tx, project_id, raw, str(purpose), healing_enabled)
+        if wait:
+            item = replace(item, limits={**item.limits, **wait})
         requested.append(item.entry_id)
         reason = confirmed.get(item.entry_id)
         if reason is not None:
@@ -1442,7 +1461,7 @@ def _stored_verifier(settings: dict[str, object]) -> str:
 
 def _case_execution_limits(settings: dict[str, object]) -> dict[str, object]:
     raw = settings.get("limits", {})
-    return {"timeout_seconds": _timeout(settings), "budget": str(raw.get("budget", "2.00")),
+    return {**_wait_override(raw), "timeout_seconds": _timeout(settings), "budget": str(raw.get("budget", "2.00")),
             "currency": str(raw.get("currency", "USD")), "max_actions": _bounded(raw.get("max_actions"), 50),
             "max_model_calls": _bounded(raw.get("max_model_calls"), 80)}
 
@@ -1506,6 +1525,7 @@ def _preview_payload(payload: dict[str, object]) -> dict[str, object]:
             "name": payload.get("name"),
             "purpose": payload.get("purpose"),
             "source": "suite",
+            **_wait_override(payload),
             "selection": {"suite_version_id": suite_version_id},
             "self_healing_enabled": _healing_enabled(payload),
             "failure_policy": payload.get("failure_policy"),
@@ -1521,6 +1541,7 @@ def _preview_payload(payload: dict[str, object]) -> dict[str, object]:
         "name": payload.get("name"),
         "purpose": payload.get("purpose"),
         "source": payload.get("source"),
+        **_wait_override(payload),
         "selection": {"items": chosen},
         "self_healing_enabled": _healing_enabled(payload),
         "release_label": payload.get("release_label"),
@@ -1643,6 +1664,9 @@ def _healing_claim_matches(connection, job, limits: dict[str, object]) -> bool:
         if type(settings) is not dict:
             return False
         expected_limits = _case_execution_limits(settings)
+        # A per-run observation timeout is independent of the approved healing caps.
+        expected_limits.pop("element_wait_seconds", None)
+        _wait_override(limits)
         if any(type(limits.get(name)) is not type(value) or limits.get(name) != value for name, value in expected_limits.items()):
             return False
         approval, blockers = _formal_approval(Transaction(connection), job.project_id, UUID(str(row[0])),
@@ -1659,7 +1683,7 @@ def _healing_claim_matches(connection, job, limits: dict[str, object]) -> bool:
                 and limits.get("healing_snapshot") == healing.policy.resolution_hash
                 and limits.get("healing_policy_hash") == healing.policy.resolution_hash
                 and limits.get("policy_ref") == _healing_policy_ref(asdict(healing.policy), healing.binding_pin, healing.policy.resolution_hash))
-    except (ValueError, TypeError):
+    except (ValueError, TypeError, ExecutionRejected):
         return False
 
 
@@ -1832,6 +1856,7 @@ def _preview_hash(
                     "environment_revision_id": str(item.environment_revision_id),
                     "healing_policy_hash": item.healing_policy_hash,
                     **_healing_pins(item),
+                    **_wait_override(item.limits),
                     "manifest_hash": item.manifest_hash,
                     "replay_package_hash": item.replay_package_hash,
                     "replay_package_id": None if item.replay_package_id is None else str(item.replay_package_id),
@@ -1869,6 +1894,7 @@ def _legacy_receipt_matches(
 
 def _request_hash(payload: dict[str, object], *, legacy: bool = False) -> str:
     document = {
+        **_wait_override(payload),
         "failure_policy": payload.get("failure_policy"),
         "name": _name(payload),
         "preview_hash": payload.get("preview_hash"),

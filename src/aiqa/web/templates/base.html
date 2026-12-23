@@ -6,6 +6,11 @@
   <title>{% block title %}AI QA{% endblock %}</title>
   <link rel="stylesheet" href="/static/app.css?v={{ ui_asset_version }}">
   <link rel="stylesheet" href="/static/studio.css?v={{ ui_asset_version }}">
+  {% if project_nav %}
+  <link rel="stylesheet" href="/static/step_detail.css?v={{ ui_asset_version }}">
+  {% if catalog_page %}<link rel="stylesheet" href="/static/catalog.css?v={{ ui_asset_version }}">{% endif %}
+  <script defer src="/static/step_detail.js?v={{ ui_asset_version }}"></script>
+  {% endif %}
   <script src="/static/api.js?v={{ ui_asset_version }}"></script>
   <script src="/static/pc_availability.js?v={{ ui_asset_version }}"></script>
   <script src="/static/form_state.js?v={{ ui_asset_version }}"></script>
@@ -18,6 +23,7 @@
   <a class="skip" href="#content">본문으로</a>
   {% if project_nav %}
   {% include "components/project_navigation.html" %}
+  {% if not catalog_page %}
   <header class="studio-topbar">
     <nav class="studio-crumb" aria-label="경로"><a href="/ui/projects">워크스페이스</a><span>/</span><a href="{{ project_nav.base }}/overview">{{ project_nav.name }}</a>{% for label, href in crumbs|default([]) %}<span>/</span>{% if href %}<a href="{{ href }}">{{ label }}</a>{% else %}<span>{{ label }}</span>{% endif %}{% endfor %}</nav>
     <form class="global-search" method="get" action="{{ project_nav.base }}/cases">
@@ -27,6 +33,7 @@
     </form>
     <a class="top-status" href="{{ project_nav.base }}/environments"><span class="dot"></span>로컬 API 접속 중</a>
   </header>
+  {% endif %}
   {% elif request.url.path == "/ui/projects" %}
   <header class="top"><a class="brand" href="/ui/projects">AI<span>QA</span></a><strong>프로젝트</strong><p class="muted">검증할 제품의 프로젝트를 선택하세요.</p></header>
   {% else %}

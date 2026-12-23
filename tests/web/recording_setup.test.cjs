@@ -31,6 +31,19 @@ test('optional preconditions and independently edited assertions both survive sa
  assert.equal(saved.definition.final_expected[0].expected,'노트북 관련 상품이 표시된다.');
 });
 
+test('Android wait is an integer stored with the recording and omitted for web',async()=>{
+ const h=host({});
+ h.nodes.element_wait_seconds={value:'6'};
+ assert.equal('element_wait_seconds' in h.opts.read().settings.limits,false);
+ h.nodes.target_kind.value='android';
+ assert.equal(h.opts.read().settings.limits.element_wait_seconds,6);
+ h.nodes.element_wait_seconds.value='1.5';
+ const response=await h.opts.persist(h.opts.read(),'bad');
+ assert.equal(response.status,422);
+ assert.ok((await response.json()).error.fields.element_wait_seconds);
+ assert.equal(h.sent,undefined);
+});
+
 test('Android screen assertion saves visual intent with an explicitly selected verification connection',()=>{
  const h=host({final_expected:[]});h.nodes.target_kind.value='android';
  h.nodes.verifier_method.value='ai_visual';h.nodes.verifier_binding_id.value='verification-connection';

@@ -34,6 +34,8 @@ def recording_caps(raw: object) -> dict[str, object]:
     parsed = parse_case_settings({"target_kind":"web","limits":raw},None).document["limits"]
     caps = {"timeout_seconds":parsed["timeout_seconds"],"max_actions":parsed.get("max_actions",50),
             "max_model_calls":parsed.get("max_model_calls",80),"budget":parsed.get("budget","2.00"),"currency":"USD"}
+    if "element_wait_seconds" in parsed:
+        caps["element_wait_seconds"] = parsed["element_wait_seconds"]
     if caps["max_model_calls"] <= 0 or Decimal(caps["budget"]) <= 0:
         raise ValueError("authoring budget is unavailable")
     if Decimal(caps["budget"]) > Decimal("2.00"):

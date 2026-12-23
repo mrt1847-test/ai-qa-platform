@@ -12,6 +12,7 @@ class ReplayLimits:
     max_actions: int
     max_model_calls: int
     timeout_seconds: float
+    element_wait_seconds: int = 30
 
 
 def _integer(value: object, minimum: int, maximum: int) -> int:
@@ -26,6 +27,7 @@ def resolve_replay_limits(snapshot, *, worker_actions, worker_seconds):
     names = {'max_actions', 'max_model_calls', 'timeout_seconds'}
     if type(raw) is not dict:
         raise ValueError('replay limits invalid')
+    wait = _integer(raw.get('element_wait_seconds', 30), 1, 30)
     if not names.intersection(raw):
         return None
     actions = _integer(raw.get('max_actions'), 0, ACTION_LIMIT)
@@ -38,4 +40,4 @@ def resolve_replay_limits(snapshot, *, worker_actions, worker_seconds):
     ):
         raise ValueError('worker replay time limit invalid')
     worker_timeout = ATTEMPT_LIMIT_SECONDS if worker_seconds is None else worker_seconds
-    return ReplayLimits(min(actions, worker_actions), models, float(min(seconds, worker_timeout)))
+    return ReplayLimits(min(actions, worker_actions), models, float(min(seconds, worker_timeout)), wait)

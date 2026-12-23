@@ -223,6 +223,7 @@ def read_case_run_facts(connection: object, project_id: UUID, case_run_id: UUID,
         "data_name": limits.get("data_name", ""),
         "environment_revision_id": limits.get("environment_revision_id", ""),
         "build_id": limits.get("build_id", ""),
+        "element_wait_seconds": limits.get("element_wait_seconds", "30"),
         "device": limits.get("device", ""),
         "engine": limits.get("engine", ""),
         "model_name": limits.get("model", ""),
@@ -321,7 +322,11 @@ def _action(connection: object, project_id: UUID, attempt_id: str) -> tuple[obje
          AND check_results.attempt_id = actions.attempt_id
          AND check_results.action_id = actions.action_id
         WHERE actions.project_id = ? AND actions.attempt_id = ?
-        ORDER BY actions.action_seq
+        ORDER BY CASE WHEN check_results.status='violated' THEN 0
+                      WHEN actions.dispatch_state IN ('lookup_failed','unknown') THEN 1
+                      WHEN check_results.status IN ('unknown','not_run') THEN 2
+                      WHEN check_results.status='satisfied' THEN 3 ELSE 4 END,
+                 actions.action_seq,check_results.check_id
         LIMIT 1
         """,
         (str(project_id), attempt_id),
@@ -378,6 +383,8 @@ def _limits(raw: str) -> dict[str, str]:
         return {}
     if type(parsed) is not dict:
         return {}
+    if type(parsed.get("element_wait_seconds")) is int:
+        parsed["element_wait_seconds"] = str(parsed["element_wait_seconds"])
     return {str(key): value for key, value in parsed.items() if type(value) is str}
 
 

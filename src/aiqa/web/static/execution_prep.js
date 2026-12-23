@@ -55,6 +55,7 @@
       line(list, item.entry_id + ' 행동 상한', limits.max_actions);
       line(list, item.entry_id + ' 검증 호출 상한', limits.max_model_calls);
       line(list, item.entry_id + ' 시간 상한', limits.timeout_seconds);
+      line(list, item.entry_id + ' Android 요소 대기', (limits.element_wait_seconds || 30) + '초');
       line(list, item.entry_id + ' 예산 상한', limits.budget ? limits.budget + ' ' + (limits.currency || '') : '');
       var healing = item.healing_limits || {};
       function shown(value) { return value === undefined || value === null || value === '' ? '확인 필요' : String(value); }
@@ -74,6 +75,18 @@
   }
 
   window.aiqaPrep = {
+    waitSetting: function () {
+      var input = document.getElementById('element-wait');
+      return input && input.value !== '' ? {element_wait_seconds: Number(input.value)} : {};
+    },
+    validWait: function (status) {
+      var input = document.getElementById('element-wait');
+      if (!input || input.checkValidity()) return true;
+      show(2);
+      status.textContent = '요소 대기는 1~30초 사이의 정수로 입력하세요.';
+      input.reportValidity();
+      return false;
+    },
     allowFinal: function () {
       root.setAttribute('data-prep-ready', 'true');
       show(step);

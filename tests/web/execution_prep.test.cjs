@@ -1,5 +1,5 @@
 const {test}=require('node:test'),assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs');
-function host(){
+function host(wait){
   class N{
     constructor(){this.hidden=false;this.disabled=false;this.textContent='';this.children=[];this.attrs={};this.events={};}
     getAttribute(name){return this.attrs[name];}
@@ -21,10 +21,22 @@ function host(){
   const panels=[1,2,3,4].map(n=>{const p=new N();p.attrs={'data-prep-panel':String(n)};return p;});
   const steps=[1,2,3,4].map(n=>{const b=new N();b.attrs={'data-prep-step':String(n)};return b;});
   const confirmation=new N();
-  const context={document:{querySelector:()=>root,createElement:()=>new N()},window:{}};
+  const context={document:{getElementById:id=>id==='element-wait'?wait:null,querySelector:()=>root,createElement:()=>new N()},window:{}};
   vm.runInNewContext(fs.readFileSync('src/aiqa/web/static/execution_prep.js','utf8'),context);
   return {root,panels,steps,confirmation,prep:context.window.aiqaPrep};
 }
+test('wait input inherits blank settings and returns to environment setup on invalid input',()=>{
+  const status={},wait={value:'',checkValidity(){return false;},reportValidity(){this.reported=true;}};
+  const h=host(wait);
+  assert.equal('element_wait_seconds' in h.prep.waitSetting(),false);
+  wait.value='8';
+  assert.equal(h.prep.waitSetting().element_wait_seconds,8);
+  wait.value='0';
+  assert.equal(h.prep.validWait(status),false);
+  assert.equal(h.panels[1].hidden,false);
+  assert.equal(wait.reported,true);
+  assert.match(status.textContent,/1~30초/);
+});
 test('final confirmation stays closed until the server preview is ready',()=>{
   const h=host();
   assert.equal(h.panels[0].hidden,false);

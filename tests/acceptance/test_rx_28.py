@@ -53,7 +53,7 @@ async def _exercise(ux_app) -> None:
         assert 'accesskey="c"' in page.text
         assert 'accesskey="x"' in page.text
         assert 'accesskey="r"' in page.text
-        assert "pc_availability.js" in page.text
+        assert page.text.count('/static/pc_availability.js') == 1
 
         issued = await client.post(
             f"/api/v1/projects/{project}/worker-enrollment-codes",

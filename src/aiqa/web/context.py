@@ -5,12 +5,14 @@ from uuid import UUID
 from aiqa.api.auth import AuthRequired, OriginRejected, ProjectHidden, authorize_page, bound_auth_store
 
 
-def project_navigation(request, context):
+def project_navigation(request, context, *, store=None):
     raw = context.get("project_id") or request.path_params.get("project_id")
     if not raw:
         return None
     project = UUID(str(raw))
-    store = request.app.state.open_store()
+    owned = store is None
+    if owned:
+        store = request.app.state.open_store()
     try:
         with bound_auth_store(store):
             authorize_page(request, project)
@@ -45,7 +47,8 @@ def project_navigation(request, context):
     except (AuthRequired, OriginRejected, ProjectHidden):
         return None
     finally:
-        store.close()
+        if owned:
+            store.close()
 
 
 def _section_for_path(path: str) -> str:

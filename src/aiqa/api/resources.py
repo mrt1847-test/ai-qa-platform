@@ -12,6 +12,7 @@ from uuid import UUID, uuid4
 from fastapi import FastAPI, Request
 from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.routing import APIRouter
+from starlette.concurrency import run_in_threadpool
 
 from aiqa.api.mutations import BrowserMutationRoute
 from aiqa.api.auth import (
@@ -48,7 +49,7 @@ from aiqa.domain.model_bindings import (
     save_model_binding_revision,
 )
 from aiqa.contracts.resources import InventoryReport
-from aiqa.store.database import migrate_store
+from aiqa.store.database import Store, migrate_store
 from aiqa.store.models import JobRef
 from aiqa.web.routes import UiQueryState, render_template
 from aiqa.store.queue import JobConflict, ResourceOffline
@@ -119,6 +120,10 @@ async def post_inventory(request: Request) -> JSONResponse:
         )
     except (TypeError, ValueError):
         return _error(422, "validation", "invalid inventory", {})
+    return await run_in_threadpool(_save_inventory, request, token, project_id, report)
+
+
+def _save_inventory(request: Request, token: str, project_id: UUID, report: InventoryReport) -> JSONResponse:
     with _bound(request):
         try:
             # Inventory is shared by recording and probe workers for the enrolled project.
@@ -160,7 +165,7 @@ def install_resources(application: FastAPI) -> None:
 
 
 @router.get("/projects/{project_id}/resources")
-async def get_resources(project_id: str, request: Request) -> JSONResponse:
+def get_resources(project_id: str, request: Request) -> JSONResponse:
     project = _uuid(project_id)
     if isinstance(project, JSONResponse):
         return _error(404, "not_found", "resource was not found", {})
@@ -174,7 +179,7 @@ async def get_resources(project_id: str, request: Request) -> JSONResponse:
 
 
 @router.get("/resources/{resource_id}/preview")
-async def get_preview(resource_id: str, request: Request) -> JSONResponse:
+def get_preview(resource_id: str, request: Request) -> JSONResponse:
     parsed = _uuid(resource_id)
     if isinstance(parsed, JSONResponse):
         return _error(404, "not_found", "resource was not found", {})
@@ -357,7 +362,7 @@ def _wizard_draft(project_id: UUID, case_id: str, base_version: str = '') -> dic
 
 
 @pages.get("/ui/projects/{project_id}/environments", response_class=HTMLResponse)
-async def environments_page(project_id: str, request: Request) -> HTMLResponse:
+def environments_page(project_id: str, request: Request) -> HTMLResponse:
     from aiqa.api.audit import bind_audit_store, list_workers
     from aiqa.security.worker_enrollment import actor_can_manage_workers
 
@@ -366,46 +371,41 @@ async def environments_page(project_id: str, request: Request) -> HTMLResponse:
         return HTMLResponse(status_code=404, content="자원을 찾지 못했습니다.")
     can_manage = False
     workers: list[dict[str, object]] = []
-    with _bound(request):
+    with _bound(request) as store:
         try:
             actor = authorize_page(request, project)
             items = list_resources(project)
             diagnostics = list_diagnostic_jobs(project)
-            store = request.app.state.open_store()
-            try:
-                migrate_store(store)
-                with bind_audit_store(store):
-                    with store.transaction() as connection:
-                        can_manage = actor_can_manage_workers(connection, actor)
-                    if can_manage:
-                        workers = list_workers(project)
-            finally:
-                store.close()
+            with bind_audit_store(store):
+                can_manage = actor_can_manage_workers(store._connection, actor)
+                if can_manage:
+                    workers = list_workers(project)
         except (OriginRejected, ProjectHidden, AuthRequired):
             return HTMLResponse(status_code=401, content="이 화면을 볼 권한이 없습니다.")
-    return render_template(
-        request,
-        "environments.html",
-        {
-            "shell": True,
-            "title": "연결 자원",
-            "heading": "연결 자원",
-            "section": "list",
-            "connected": True,
-            "state": "empty" if items == () else "ready",
-            "dirty": False,
-            "query": UiQueryState("", "name", "", "", ""),
-            "crumbs": (("환경", f"/ui/projects/{project}/environments"),),
-            "list_href": "/ui/projects",
-            "detail_href": f"/ui/projects/{project}/environments",
-            "request": request,
-            "project_id": str(project),
-            "resources": items,
-            "diagnostics": diagnostics,
-            "can_manage_workers": can_manage,
-            "registered_workers": workers,
-        },
-    )
+        return render_template(
+            request,
+            "environments.html",
+            {
+                "shell": True,
+                "title": "연결 자원",
+                "heading": "연결 자원",
+                "section": "list",
+                "connected": True,
+                "state": "empty" if items == () else "ready",
+                "dirty": False,
+                "query": UiQueryState("", "name", "", "", ""),
+                "crumbs": (("환경", f"/ui/projects/{project}/environments"),),
+                "list_href": "/ui/projects",
+                "detail_href": f"/ui/projects/{project}/environments",
+                "request": request,
+                "project_id": str(project),
+                "resources": items,
+                "diagnostics": diagnostics,
+                "can_manage_workers": can_manage,
+                "registered_workers": workers,
+            },
+            navigation_store=store,
+        )
 
 
 @router.post("/resources/{resource_id}/probes")
@@ -876,7 +876,7 @@ def _binding_json(view: ModelBindingView) -> dict[str, object]:
 
 
 @contextmanager
-def _bound(request: Request) -> Iterator[None]:
+def _bound(request: Request) -> Iterator[Store]:
     store = request.app.state.open_store()
     try:
         migrate_store(store)
@@ -885,7 +885,7 @@ def _bound(request: Request) -> Iterator[None]:
                 with bind_model_store(store):
                     with bind_inventory_store(store):
                         with bound_auth_store(store):
-                            yield
+                            yield store
     finally:
         store.close()
 

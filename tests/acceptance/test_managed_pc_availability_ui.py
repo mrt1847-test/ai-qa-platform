@@ -68,7 +68,11 @@ def test_resource_response_and_environment_show_server_connection_state(ux_app):
             assert all(not ({"token_id", "boot_id", "session_id", "endpoint"} & r.keys()) for r in rows)
             page = await client.get(f"/ui/projects/{project}/environments")
             assert page.status_code == 200
-            assert "PC 마지막 응답" in page.text
+            assert "마지막 응답" in page.text
+            # The connection detail must show the worker heartbeat, even if a
+            # more recent device observation exists for this same resource.
+            card = page.text.split(f'data-pc-worker="{offline["worker_id"]}"', 1)[1].split("</article>", 1)[0]
+            assert f'data-pc-last-seen datetime="{offline["last_seen"]}">{offline["last_seen"]}</time>' in card
             assert "저장된 최근 관찰" in page.text
             assert "이전 작업의 기기 정리" in page.text
             assert offline["block_reason"] in page.text

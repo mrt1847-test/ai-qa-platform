@@ -13,7 +13,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from starlette.templating import Jinja2Templates
 
 _PACKAGE = "aiqa.web"
-_UI_ASSET_VERSION = "20261225-supabase-login"
+_UI_ASSET_VERSION = "20261225-worker-refresh"
 _templates: Jinja2Templates | None = None
 
 
@@ -175,12 +175,12 @@ class PageContext:
     items: tuple[tuple[str, str], ...]
 
 
-def render_template(request: Request, name: str, context: dict[str, object]) -> HTMLResponse:
+def render_template(request: Request, name: str, context: dict[str, object], *, navigation_store=None) -> HTMLResponse:
     """Render a product page with its authorized project navigation."""
 
     from aiqa.web.context import project_navigation
     context = dict(context)
-    navigation = project_navigation(request, context)
+    navigation = project_navigation(request, context, store=navigation_store)
     if navigation is not None:
         context["project_nav"] = navigation
         context["shell"] = True

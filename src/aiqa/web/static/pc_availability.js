@@ -1,7 +1,10 @@
 (function () {
-  function watch(project, update) {
+  if (window.aiqaPcAvailability) return;
+
+  function watch(project, update, {pauseWhenHidden = false} = {}) {
     let pending;
     function refresh() {
+      if (pauseWhenHidden && document.hidden) return;
       if (pending) return pending;
       pending = (async function () {
         let resources = new Map();
@@ -15,13 +18,19 @@
         } catch (_) {
           // Missing responses are treated as unverified until the next server check.
         }
-        update(resources);
+        if (!pauseWhenHidden || !document.hidden) update(resources);
       }()).finally(() => { pending = null; });
       return pending;
     }
     refresh();
     window.setInterval(refresh, 10000);
     window.addEventListener('focus', refresh);
+    if (pauseWhenHidden) {
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden) update(new Map());
+        else return refresh();
+      });
+    }
     return refresh;
   }
 
@@ -104,6 +113,9 @@
     const expiry = form.querySelector('[data-pc-code-expiry]');
     const copyBtn = form.querySelector('[data-pc-action="copy"]');
     const cancelBtn = form.querySelector('[data-pc-action="cancel"]');
+    const issueBtn = form.querySelector('[data-pc-action="issue"]');
+    const revokeBtn = form.querySelector('[data-pc-action="revoke"]');
+    let sending = false;
     const saved = { worker_id: form.elements.namedItem('worker_id').value, purpose: form.elements.namedItem('purpose').value };
 
     function preserve() {
@@ -120,7 +132,14 @@
     form.addEventListener('change', remember);
 
     async function post(path, body, key) {
+      if (sending) return null;
+      sending = true;
       remember();
+      const controls = [issueBtn, copyBtn, cancelBtn, revokeBtn,
+        form.elements.namedItem('worker_id'), form.elements.namedItem('purpose')];
+      const enabled = controls.filter(control => !control.disabled);
+      enabled.forEach(control => { control.disabled = true; });
+      status.textContent = '실행 PC 등록 요청을 처리하고 있습니다.';
       try {
         const response = await window.aiqaRequest(path, {
           method: 'POST',
@@ -139,10 +158,13 @@
         preserve();
         status.textContent = '실행 PC 또는 서버에 연결할 수 없습니다. 입력은 그대로 둡니다.';
         return null;
+      } finally {
+        enabled.forEach(control => { control.disabled = false; });
+        sending = false;
       }
     }
 
-    form.querySelector('[data-pc-action="issue"]').addEventListener('click', async () => {
+    issueBtn.addEventListener('click', async () => {
       const workerId = form.elements.namedItem('worker_id').value.trim();
       const purpose = form.elements.namedItem('purpose').value;
       const body = await post(
@@ -187,7 +209,7 @@
       status.textContent = '미교환 등록 코드를 취소했습니다.';
     });
 
-    form.querySelector('[data-pc-action="revoke"]').addEventListener('click', async () => {
+    revokeBtn.addEventListener('click', async () => {
       const workerId = form.elements.namedItem('worker_id').value.trim();
       if (!workerId) {
         status.textContent = '폐기할 worker ID를 입력하세요.';
@@ -226,7 +248,7 @@
             '기기 진단에는 실행 PC 연결이 필요합니다.';
           setExecuteEnabled(card, !!(item && item.can_execute));
         });
-      });
+      }, {pauseWhenHidden: true});
     });
     document.querySelectorAll('[data-pc-registration]').forEach(bindRegistration);
   });

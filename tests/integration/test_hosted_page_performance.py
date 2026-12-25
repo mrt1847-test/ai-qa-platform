@@ -1,8 +1,10 @@
 """Loopback PostgreSQL, real page routes and a synthetic external identity."""
 import asyncio
+import json
 import logging
 from dataclasses import replace
-from uuid import UUID
+from datetime import datetime, timezone
+from uuid import UUID, uuid4
 
 import httpx
 import pytest
@@ -114,6 +116,87 @@ def test_warm_overview_round_trips_and_immediate_revocation(hosted, pg_store, mo
         asyncio.run(run())
     assert 'route=/ui/projects/{project_id}/overview status=200' in caplog.text
     assert path not in caplog.text
+
+
+def test_slow_worker_video_bodies_leave_pool_available_for_heartbeat_and_devices(hosted, monkeypatch):
+    import threading
+    import psycopg
+
+    app, path = hosted
+    project = path.rsplit('/', 1)[-1]
+    worker_id = str(uuid4())
+    api = '/api/v1/projects/' + project
+    commands = []
+    execute = psycopg.Connection.execute
+
+    def trace(conn, query, *args, **kwargs):
+        commands.append((threading.get_ident(), str(query).strip().split(' ', 1)[0]))
+        return execute(conn, query, *args, **kwargs)
+
+    async def run():
+        async with app.router.lifespan_context(app), browser(app) as client:
+            assert (await client.post('/ui/login', data=FORM)).status_code == 303
+            monkeypatch.setattr(psycopg.Connection, 'execute', trace)
+            loop_thread = threading.get_ident()
+            csrf = await client.get('/api/v1/session/csrf')
+            issued = await client.post(api + '/worker-enrollment-codes',
+                headers={'X-CSRF-Token': csrf.json()['csrf_token'], 'Idempotency-Key': str(uuid4())},
+                json={'worker_id': worker_id, 'purpose': 'recording'})
+            assert issued.status_code == 201
+            exchanged = await client.post('/api/v1/worker/enrollments/exchange',
+                headers={'Idempotency-Key': str(uuid4())},
+                json={'worker_id': worker_id, 'code': issued.json()['code']})
+            assert exchanged.status_code == 201
+            auth = {'Authorization': 'Bearer ' + exchanged.json()['token']}
+            ready, resume = asyncio.Queue(), asyncio.Event()
+
+            async def chunks():
+                await ready.put(True)
+                await resume.wait()
+                yield json.dumps({'operation': 'poll', 'native_id': 'emulator-5580',
+                                  'producer_id': str(uuid4())}).encode()
+
+            polls = [asyncio.create_task(client.post('/api/v1/worker/video', headers=auth,
+                                                      content=chunks())) for _ in range(4)]
+            try:
+                for _ in polls:
+                    await asyncio.wait_for(ready.get(), 5)
+                beat = await client.post('/api/v1/worker/heartbeats', headers=auth, json={'boot_id': 'test'})
+                assert beat.status_code == 200
+                inventory = await client.post('/api/v1/worker/inventory',
+                    headers={**auth, 'Idempotency-Key': str(uuid4())},
+                    json={'project_id': project, 'native_id': 'emulator-5580', 'target_kind': 'android',
+                          'state': 'ready', 'geometry': '720x1600@0', 'display_name': 'Test AVD',
+                          'observed_at': datetime.now(timezone.utc).isoformat()})
+                assert inventory.status_code == 200
+                claim = await client.post('/api/v1/worker/claims', json={'boot_id': 'test'},
+                                          headers={**auth, 'Idempotency-Key': str(uuid4())})
+                assert claim.status_code == 204
+                before = len(commands)
+                devices = await client.get(api + '/resources')
+                list_commands = [verb for _, verb in commands[before:]]
+                device = devices.json()['resources'][0]
+                assert device['can_execute'] is True
+                before = len(commands)
+                preview = await client.get('/api/v1/resources/' + device['resource_id'] + '/preview',
+                                           params={'project_id': project})
+                preview_commands = [verb for _, verb in commands[before:]]
+                assert preview.status_code == 200 and preview.json()['reason'] == 'unobserved'
+                before = len(commands)
+                page = await client.get(path + '/environments')
+                page_commands = [verb for _, verb in commands[before:]]
+                assert page.status_code == 200 and 'Test AVD' in page.text
+            finally:
+                resume.set()
+                results = await asyncio.gather(*polls)
+            assert all(response.status_code == 200 for response in results)
+            assert commands and not any(thread == loop_thread for thread, _ in commands)
+            assert len(list_commands) <= 5, list_commands
+            assert not {'BEGIN', 'SAVEPOINT', 'UPDATE'}.intersection(list_commands)
+            assert len(page_commands) <= 8, page_commands
+            assert len(preview_commands) <= 5, preview_commands
+
+    asyncio.run(run())
 
 
 def test_hosted_pool_returns_clean_connections_and_closes(hosted):

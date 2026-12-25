@@ -268,18 +268,19 @@ def worker_scope_from_token(token: str) -> WorkerScope:
     if type(token) is not str or token.strip() == "":
         raise AuthRequired("worker token is missing")
     now = _now()
-    with _bound_store().transaction() as connection:
-        row = connection.execute(
-            """
-            SELECT worker_enrollments.worker_id, worker_enrollments.project_id, worker_tokens.purpose,
-                   worker_tokens.token_id, worker_tokens.expires_at
-            FROM worker_tokens
-            JOIN worker_enrollments
-              ON worker_enrollments.enrollment_id = worker_tokens.enrollment_id
-            WHERE worker_tokens.token_hash = ?
-            """,
-            (_hash(token),),
-        ).fetchone()
+    # One statement sees a consistent snapshot. Do not serialize every poll
+    # behind the global writer lock or cache a credential across requests.
+    row = _bound_store()._connection.execute(
+        """
+        SELECT worker_enrollments.worker_id, worker_enrollments.project_id, worker_tokens.purpose,
+               worker_tokens.token_id, worker_tokens.expires_at
+        FROM worker_tokens
+        JOIN worker_enrollments
+          ON worker_enrollments.enrollment_id = worker_tokens.enrollment_id
+        WHERE worker_tokens.token_hash = ?
+        """,
+        (_hash(token),),
+    ).fetchone()
     if row is None or str(row[2]) == "approval" or _token_expired(row[4], now):
         raise AuthRequired("worker token is missing")
     return WorkerScope(
@@ -319,7 +320,7 @@ def enroll_worker(actor: Actor, worker_id: str, purpose: str) -> str:
 
 
 @router.get("/session/csrf")
-async def get_session_csrf(request: Request) -> JSONResponse:
+def get_session_csrf(request: Request) -> JSONResponse:
     """Read the existing cookie-bound token without rotating other tabs' state."""
     settings = _settings(request)
     origin = request.headers.get("origin")
@@ -333,18 +334,17 @@ async def get_session_csrf(request: Request) -> JSONResponse:
         return _error(403, "permission", "origin was rejected", {})
     with _bound(request):
         session_id = request.cookies.get("aiqa_session", "")
-        with _bound_store().transaction() as connection:
-            row = connection.execute(
-                "SELECT origin,project_scope,expires_at,csrf_hash FROM browser_sessions WHERE session_id=?",
-                (session_id,),
-            ).fetchone()
-            if row is None or datetime.fromisoformat(str(row[2])) <= _now():
-                return _error(401, "unauthorized", "session is missing", {})
-            if row[0] != origin:
-                return _error(403, "permission", "origin was rejected", {})
-            token = request.cookies.get("aiqa_csrf", "")
-            if not token or not hmac.compare_digest(_hash(token), str(row[3])):
-                return _error(401, "unauthorized", "session must be bootstrapped again", {})
+        row = _bound_store()._connection.execute(
+            "SELECT origin,project_scope,expires_at,csrf_hash FROM browser_sessions WHERE session_id=?",
+            (session_id,),
+        ).fetchone()
+        if row is None or datetime.fromisoformat(str(row[2])) <= _now():
+            return _error(401, "unauthorized", "session is missing", {})
+        if row[0] != origin:
+            return _error(403, "permission", "origin was rejected", {})
+        token = request.cookies.get("aiqa_csrf", "")
+        if not token or not hmac.compare_digest(_hash(token), str(row[3])):
+            return _error(401, "unauthorized", "session must be bootstrapped again", {})
     return JSONResponse(
         content={"csrf_token": token, "project_id": str(row[1])},
         headers={"Cache-Control": "no-store"},

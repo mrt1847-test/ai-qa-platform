@@ -10,6 +10,7 @@ from uuid import UUID, uuid4
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from fastapi.routing import APIRouter
+from starlette.concurrency import run_in_threadpool
 
 from datetime import timedelta
 
@@ -162,6 +163,10 @@ async def post_enrollment_code(project_id: str, request: Request) -> JSONRespons
     ttl_seconds = payload.get("expires_in_seconds", 900)
     if type(ttl_seconds) is not int or ttl_seconds < 1:
         return _error(422, "validation", "invalid worker")
+    return await run_in_threadpool(_issue_code, request, project, worker_id, purpose, ttl_seconds)
+
+
+def _issue_code(request: Request, project: UUID, worker_id: str, purpose: str, ttl_seconds: int) -> JSONResponse:
     with _bound(request):
         try:
             actor = authorize_browser(request, project, "worker_enrollment")
@@ -235,6 +240,10 @@ async def post_enrollment_exchange(request: Request) -> JSONResponse:
     worker_id = payload.get("worker_id")
     if type(code) is not str or type(worker_id) is not str:
         return _error(422, "validation", "invalid enrollment")
+    return await run_in_threadpool(_exchange_code, request, code, worker_id)
+
+
+def _exchange_code(request: Request, code: str, worker_id: str) -> JSONResponse:
     with _bound(request):
         try:
             with _bound_store().transaction() as connection:
@@ -316,20 +325,19 @@ def list_audit(project_id: UUID, cursor: str, kind: str, limit: int) -> dict[str
 
 
 def list_workers(project_id: UUID) -> list[dict[str, object]]:
-    with _bound_store().transaction() as connection:
-        rows = connection.execute(
-            """
-            SELECT enrollments.worker_id,
-                   COALESCE(tokens.purpose, ''),
-                   CASE WHEN tokens.token_id IS NULL THEN 1 ELSE 0 END
-            FROM worker_enrollments AS enrollments
-            LEFT JOIN worker_tokens AS tokens
-              ON tokens.enrollment_id = enrollments.enrollment_id
-            WHERE enrollments.project_id = ?
-            ORDER BY enrollments.worker_id
-            """,
-            (str(project_id),),
-        ).fetchall()
+    rows = _bound_store()._connection.execute(
+        """
+        SELECT enrollments.worker_id,
+               COALESCE(tokens.purpose, ''),
+               CASE WHEN tokens.token_id IS NULL THEN 1 ELSE 0 END
+        FROM worker_enrollments AS enrollments
+        LEFT JOIN worker_tokens AS tokens
+          ON tokens.enrollment_id = enrollments.enrollment_id
+        WHERE enrollments.project_id = ?
+        ORDER BY enrollments.worker_id
+        """,
+        (str(project_id),),
+    ).fetchall()
     return [
         {"worker_id": str(row[0]), "purpose": str(row[1]), "revoked": bool(row[2])}
         for row in rows

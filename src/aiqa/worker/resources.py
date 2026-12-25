@@ -26,7 +26,7 @@ from aiqa.environments.usb_android import InstalledAppsObservation, list_install
 from aiqa.store.database import Store
 from aiqa.store.models import Actor, Transaction, WorkerScope
 from aiqa.store.queue import enqueue_job
-from aiqa.worker.presence import get_presence
+from aiqa.worker.presence import presence_from_report
 
 _store: ContextVar[Store] = ContextVar("aiqa_inventory_store")
 
@@ -307,164 +307,144 @@ def report_inventory(worker: WorkerScope, report: InventoryReport) -> InventoryR
 
 
 def list_resources(project_id: UUID) -> tuple[dict[str, object], ...]:
-    """List project aliases. This does not open a device."""
-
+    """Read one project snapshot without taking the writer lock for each poll."""
     store = _bound_store()
-    with store.transaction() as connection:
-        rows = connection.execute(
-            """
-            SELECT aliases.physical_key_id, aliases.display_name, aliases.target_kind,
-                   inventory.state, inventory.os_build, inventory.geometry, inventory.observed_at,
-                   quarantine.physical_key_id, physical.worker_id, inventory.permissions,
-                   aliases.alias_id, physical.native_id
-            FROM resource_aliases AS aliases
-            JOIN physical_resource_keys AS physical USING (physical_key_id)
-            LEFT JOIN resource_inventory AS inventory
-              ON inventory.physical_key_id = aliases.physical_key_id
-            LEFT JOIN resource_quarantine AS quarantine
-              ON quarantine.physical_key_id = aliases.physical_key_id
-            WHERE aliases.project_id = ?
-            ORDER BY aliases.display_name
-            """,
-            (str(project_id),),
-        ).fetchall()
-        listed = []
-        now = datetime.now(timezone.utc)
-        connections = {}
-        for row in rows:
-            resource_id = str(row[0])
-            inventory_state = None if row[3] is None else str(row[3])
-            state = "quarantine" if row[7] is not None else (inventory_state or "unavailable")
-            worker_id = str(row[8])
-            if worker_id not in connections:
-                connections[worker_id] = get_presence(connection, worker_id, now, project_id=project_id)
-            presence = connections[worker_id]
-            online = presence.state == "online"
-            observed = "" if row[6] is None else str(row[6])
-            device_kind = _device_kind("" if row[9] is None else str(row[9]))
-            rotation = _rotation_of("" if row[9] is None else str(row[9]), "" if row[5] is None else str(row[5]))
-            alias_id = "" if row[10] is None else str(row[10])
-            if alias_id == "":
-                # Pre-0047 rows or fixtures that omitted alias_id stay readable.
-                alias_id = new_resource_alias_id()
+    rows = store._connection.execute(
+        """
+        SELECT aliases.physical_key_id, aliases.display_name, aliases.target_kind,
+               inventory.state, inventory.os_build, inventory.geometry, inventory.observed_at,
+               quarantine.physical_key_id, physical.worker_id, inventory.permissions,
+               aliases.alias_id, physical.native_id,
+               CASE WHEN token.token_id IS NOT NULL THEN presence.last_seen END,
+               EXISTS (SELECT 1 FROM resource_observations AS obs
+                       WHERE obs.project_id = aliases.project_id
+                         AND obs.resource_id = aliases.physical_key_id),
+               held.project_id, held.job_id, job.status
+        FROM resource_aliases AS aliases
+        JOIN physical_resource_keys AS physical USING (physical_key_id)
+        LEFT JOIN resource_inventory AS inventory USING (physical_key_id)
+        LEFT JOIN resource_quarantine AS quarantine USING (physical_key_id)
+        LEFT JOIN worker_presence AS presence
+          ON presence.project_id = aliases.project_id AND presence.worker_id = physical.worker_id
+        LEFT JOIN worker_tokens AS token ON token.token_id = presence.token_id
+        LEFT JOIN leases AS held ON held.rowid = (
+            SELECT l.rowid FROM leases AS l WHERE l.physical_key_id = aliases.physical_key_id
+            ORDER BY l.generation DESC, l.rowid DESC LIMIT 1
+        )
+        LEFT JOIN jobs AS job ON job.project_id = held.project_id AND job.job_id = held.job_id
+        WHERE aliases.project_id = ?
+        ORDER BY aliases.display_name
+        """,
+        (str(project_id),),
+    ).fetchall()
+    listed = []
+    now = datetime.now(timezone.utc)
+    for row in rows:
+        resource_id = str(row[0])
+        inventory_state = None if row[3] is None else str(row[3])
+        state = "quarantine" if row[7] is not None else (inventory_state or "unavailable")
+        worker_id = str(row[8])
+        presence = presence_from_report(now, row[12])
+        online = presence.state == "online"
+        observed = "" if row[6] is None else str(row[6])
+        device_kind = _device_kind("" if row[9] is None else str(row[9]))
+        rotation = _rotation_of("" if row[9] is None else str(row[9]), "" if row[5] is None else str(row[5]))
+        alias_id = "" if row[10] is None else str(row[10])
+        if alias_id == "":
+            # Repair legacy rows only; return the winning alias on concurrent reads.
+            with store.transaction() as connection:
                 connection.execute(
-                    """
-                    UPDATE resource_aliases
-                    SET alias_id = ?
-                    WHERE project_id = ? AND physical_key_id = ?
-                      AND (alias_id IS NULL OR alias_id = '')
-                    """,
-                    (alias_id, str(project_id), resource_id),
+                    """UPDATE resource_aliases SET alias_id = ?
+                       WHERE project_id = ? AND physical_key_id = ?
+                         AND (alias_id IS NULL OR alias_id = '')""",
+                    (new_resource_alias_id(), str(project_id), resource_id),
                 )
-            native_id = "" if row[11] is None else str(row[11])
-            observation = connection.execute(
-                """
-                SELECT artifact_id, captured_at FROM resource_observations
-                WHERE project_id = ? AND resource_id = ?
-                ORDER BY captured_at DESC LIMIT 1
-                """,
-                (str(project_id), resource_id),
-            ).fetchone()
-            lease = connection.execute(
-                """
-                SELECT leases.project_id, leases.job_id, jobs.status
-                FROM leases JOIN jobs USING (project_id, job_id)
-                WHERE leases.physical_key_id = ?
-                LIMIT 1
-                """,
-                (resource_id,),
-            ).fetchone()
-            if state in {"ready", "busy"} and lease is not None:
-                state = "cleanup_pending" if lease[2] in {"completed", "error", "cancelled", "lost"} else "busy"
-            stale_ready = state == "ready" and not _fresh_for_ready(observed, now)
-            if stale_ready:
-                state = "offline"
-            if online:
-                block_reason = (
-                    "최근 기기 관찰이 오래되었습니다. 워커가 다시 보고할 때까지 대기하세요."
-                    if stale_ready
-                    else _DEVICE_BLOCKS.get(state, "")
-                )
-            elif presence.state == "offline":
-                block_reason = "실행 PC가 오프라인입니다. 연결이 복구되면 다시 확인하세요."
-            else:
-                block_reason = "실행 PC의 연결 보고가 없습니다. 워커를 실행한 뒤 다시 확인하세요."
-            reason = _preview_reason(state, observed, observation is not None)
-            listed.append(
-                {
-                    "resource_id": resource_id,
-                    "alias_id": alias_id,
-                    "physical_key_id": resource_id,
-                    "common_physical_scope": native_id,
-                    "display_name": str(row[1]),
-                    "target_kind": str(row[2]),
-                    "kind_label": _KIND_LABELS.get(str(row[2]), str(row[2])),
-                    "state": state,
-                    "state_label": _STATE_LABELS.get(state, state),
-                    "worker_id": worker_id,
-                    "connection_state": presence.state,
-                    "connection_label": _CONNECTION_LABELS[presence.state],
-                    "last_seen": None if presence.last_seen is None else presence.last_seen.isoformat(),
-                    "can_execute": online and state == "ready",
-                    "can_diagnose": online,
-                    "block_reason": block_reason,
-                    "os_build": "" if row[4] is None else str(row[4]),
-                    "geometry": "" if row[5] is None else str(row[5]),
-                    "rotation": rotation,
-                    "observed_at": observed,
-                    "availability": "unavailable" if observation is None else "observed",
-                    "reason": reason,
-                    "device_kind": device_kind,
-                    "is_emulator": device_kind == "android_emulator",
-                    "run_href": None
-                    if lease is None or lease[0] != str(project_id)
-                    else f"/ui/projects/{project_id}/environments?run={lease[1]}",
-                }
+                current = connection.execute(
+                    "SELECT alias_id FROM resource_aliases WHERE project_id = ? AND physical_key_id = ?",
+                    (str(project_id), resource_id),
+                ).fetchone()
+                if current is None:
+                    continue
+                alias_id = str(current[0])
+        native_id = "" if row[11] is None else str(row[11])
+        observed_before = bool(row[13])
+        lease = row[14:17] if row[14] is not None else None
+        if state in {"ready", "busy"} and lease is not None:
+            state = "cleanup_pending" if lease[2] in {"completed", "error", "cancelled", "lost"} else "busy"
+        stale_ready = state == "ready" and not _fresh_for_ready(observed, now)
+        if stale_ready:
+            state = "offline"
+        if online:
+            block_reason = (
+                "최근 기기 관찰이 오래되었습니다. 워커가 다시 보고할 때까지 대기하세요."
+                if stale_ready
+                else _DEVICE_BLOCKS.get(state, "")
             )
+        elif presence.state == "offline":
+            block_reason = "실행 PC가 오프라인입니다. 연결이 복구되면 다시 확인하세요."
+        else:
+            block_reason = "실행 PC의 연결 보고가 없습니다. 워커를 실행한 뒤 다시 확인하세요."
+        reason = _preview_reason(state, observed, observed_before)
+        listed.append(
+            {
+                "resource_id": resource_id,
+                "alias_id": alias_id,
+                "physical_key_id": resource_id,
+                "common_physical_scope": native_id,
+                "display_name": str(row[1]),
+                "target_kind": str(row[2]),
+                "kind_label": _KIND_LABELS.get(str(row[2]), str(row[2])),
+                "state": state,
+                "state_label": _STATE_LABELS.get(state, state),
+                "worker_id": worker_id,
+                "connection_state": presence.state,
+                "connection_label": _CONNECTION_LABELS[presence.state],
+                "last_seen": None if presence.last_seen is None else presence.last_seen.isoformat(),
+                "can_execute": online and state == "ready",
+                "can_diagnose": online,
+                "block_reason": block_reason,
+                "os_build": "" if row[4] is None else str(row[4]),
+                "geometry": "" if row[5] is None else str(row[5]),
+                "rotation": rotation,
+                "observed_at": observed,
+                "availability": "observed" if observed_before else "unavailable",
+                "reason": reason,
+                "device_kind": device_kind,
+                "is_emulator": device_kind == "android_emulator",
+                "run_href": None
+                if lease is None or lease[0] != str(project_id)
+                else f"/ui/projects/{project_id}/environments?run={lease[1]}",
+            }
+        )
     return tuple(listed)
 
 
 def preview_resource(project_id: UUID, resource_id: UUID) -> ResourcePreviewView:
     """Return the latest redacted observation. A preview is not device control."""
 
-    store = _bound_store()
-    with store.transaction() as connection:
-        row = connection.execute(
-            """
-            SELECT inventory.state, inventory.geometry, inventory.observed_at, quarantine.physical_key_id
-            FROM resource_aliases AS aliases
-            LEFT JOIN resource_inventory AS inventory
-              ON inventory.physical_key_id = aliases.physical_key_id
-            LEFT JOIN resource_quarantine AS quarantine
-              ON quarantine.physical_key_id = aliases.physical_key_id
-            WHERE aliases.project_id = ? AND aliases.physical_key_id = ?
-            """,
-            (str(project_id), str(resource_id)),
-        ).fetchone()
-        if row is None:
-            raise PreviewDenied("resource was not found")
-        state = "quarantine" if row[3] is not None else (None if row[0] is None else str(row[0]))
-        if state == "unauthorized":
-            raise PreviewDenied("preview is not allowed")
-        if state == "busy":
-            lease = connection.execute(
-                """
-                SELECT 1 FROM leases
-                WHERE project_id = ? AND physical_key_id = ?
-                LIMIT 1
-                """,
-                (str(project_id), str(resource_id)),
-            ).fetchone()
-            if lease is None:
-                raise PreviewDenied("preview is not allowed")
-        observation = connection.execute(
-            """
-            SELECT artifact_id, captured_at, geometry FROM resource_observations
-            WHERE project_id = ? AND resource_id = ?
-            ORDER BY captured_at DESC LIMIT 1
-            """,
-            (str(project_id), str(resource_id)),
-        ).fetchone()
+    # The lease and latest allowed observation must reflect the same snapshot.
+    row = _bound_store()._connection.execute(
+        """
+        SELECT inventory.state, inventory.geometry, inventory.observed_at, quarantine.physical_key_id,
+               EXISTS (SELECT 1 FROM leases AS l WHERE l.project_id = aliases.project_id
+                       AND l.physical_key_id = aliases.physical_key_id),
+               obs.artifact_id, obs.captured_at, obs.geometry
+        FROM resource_aliases AS aliases
+        LEFT JOIN resource_inventory AS inventory USING (physical_key_id)
+        LEFT JOIN resource_quarantine AS quarantine USING (physical_key_id)
+        LEFT JOIN resource_observations AS obs
+          ON obs.project_id = aliases.project_id AND obs.resource_id = aliases.physical_key_id
+        WHERE aliases.project_id = ? AND aliases.physical_key_id = ?
+        ORDER BY obs.captured_at DESC, obs.rowid DESC LIMIT 1
+        """,
+        (str(project_id), str(resource_id)),
+    ).fetchone()
+    if row is None:
+        raise PreviewDenied("resource was not found")
+    state = "quarantine" if row[3] is not None else (None if row[0] is None else str(row[0]))
+    if state == "unauthorized" or (state == "busy" and not row[4]):
+        raise PreviewDenied("preview is not allowed")
+    observation = row[5:8] if row[5] is not None else None
     observed = None if row[2] is None else str(row[2])
     captured = None if observation is None else str(observation[1])
     stamp = captured or observed
@@ -685,15 +665,14 @@ def latest_installed_apps(project_id: UUID, resource_id: UUID) -> dict[str, obje
 def list_diagnostic_jobs(project_id: UUID) -> tuple[dict[str, object], ...]:
     """List probe jobs for the environment page. This does not open a device."""
 
-    with _bound_store().transaction() as connection:
-        rows = connection.execute(
-            """
-            SELECT job_id, status, limits FROM jobs
-            WHERE project_id = ? AND purpose = 'resource_probe'
-            ORDER BY job_id
-            """,
-            (str(project_id),),
-        ).fetchall()
+    rows = _bound_store()._connection.execute(
+        """
+        SELECT job_id, status, limits FROM jobs
+        WHERE project_id = ? AND purpose = 'resource_probe'
+        ORDER BY job_id
+        """,
+        (str(project_id),),
+    ).fetchall()
     listed = []
     for row in rows:
         limits = json.loads(str(row[2]))

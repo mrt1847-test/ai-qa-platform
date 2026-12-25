@@ -12,6 +12,7 @@ from uuid import UUID, uuid4
 
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse, Response
+from starlette.concurrency import run_in_threadpool
 
 from aiqa.api.auth import (
     AuthRequired,
@@ -88,6 +89,9 @@ def install_worker(application: FastAPI) -> None:
             _instant(payload.get("now"))
         except ValueError:
             return _error(422, "validation", "invalid claim", {})
+        return await run_in_threadpool(claim_from_store, request, header, payload)
+
+    def claim_from_store(request: Request, header: str, payload: dict[str, object]) -> Response:
         token = header.removeprefix("Bearer ").strip()
         request_key = request.headers.get("idempotency-key", "")
         native_id: str | None = None
@@ -170,6 +174,9 @@ def install_worker(application: FastAPI) -> None:
         payload = await _body(request)
         if isinstance(payload, JSONResponse):
             return payload
+        return await run_in_threadpool(heartbeat_in_store, request, header, payload)
+
+    def heartbeat_in_store(request: Request, header: str, payload: dict[str, object]) -> Response:
         with _bound(request) as store:
             try:
                 worker = worker_scope_from_token(header.removeprefix("Bearer ").strip())

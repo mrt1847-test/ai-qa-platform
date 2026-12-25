@@ -42,7 +42,16 @@ def get_presence(
     ).fetchall()
     if len(rows) != 1:
         return WorkerPresence("unknown")
-    last_seen, boot_id, session_id = rows[0]
+    return presence_from_report(now, *rows[0])
+
+
+def presence_from_report(
+    now: datetime, last_seen: str | None, boot_id: str | None = None, session_id: str | None = None
+) -> WorkerPresence:
+    """Apply the same freshness rule to an authenticated single or joined report."""
+    now = _utc(now)
+    if last_seen is None:
+        return WorkerPresence("unknown")
     received = _utc(datetime.fromisoformat(last_seen))
     state = "online" if timedelta(0) <= now - received < OFFLINE_AFTER else "offline"
     return WorkerPresence(state, received, boot_id, session_id)

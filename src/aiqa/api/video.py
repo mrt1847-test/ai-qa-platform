@@ -5,6 +5,7 @@ from contextlib import contextmanager
 from uuid import UUID
 from fastapi import Request
 from fastapi.responses import JSONResponse
+from starlette.concurrency import run_in_threadpool
 from aiqa.api.auth import (AuthRequired,CsrfRejected,OriginRejected,ProjectHidden,
     authorize_browser,authorize_page,bound_auth_store,worker_scope_from_token)
 from aiqa.store.database import migrate_store
@@ -21,29 +22,31 @@ def bound(request):
         with bound_auth_store(store):yield store
     finally:store.close()
 
-def manager(app):
+def manager(app, store=None):
     result=app.state.video_sessions
     with result.lock:
         if not getattr(result,'restored',False):
-            store=app.state.open_store()
+            owned = store is None
+            if owned:
+                store=app.state.open_store()
             try:
-                migrate_store(store)
+                if owned:
+                    migrate_store(store)
                 rows=store._connection.execute('SELECT session_id,project_id,resource_id,actor_id,worker_id,native_id,producer_id,closed FROM live_video_publishers WHERE closed=0 AND producer_id<>\'\'').fetchall()
-            finally:store.close()
+            finally:
+                if owned:
+                    store.close()
             now=result.clock()
             for sid,p,r,a,w,n,producer,_ in rows:
                 result.sessions[sid]=Session(sid,p,r,a,w,n,now,now,status='blocked',reason='server_restarted',producer=producer,ended=now)
             result.restored=True
     return result
 
-def persist(app,s):
-    store=app.state.open_store()
-    try:
-        with store.transaction() as db:
-            db.execute("""INSERT INTO live_video_publishers VALUES(?,?,?,?,?,?,?,?)
-                ON CONFLICT(session_id) DO UPDATE SET producer_id=excluded.producer_id,closed=excluded.closed""",
-                (s.session_id,s.project,s.resource,s.actor,s.worker,s.native,s.producer,int(s.producer_closed)))
-    finally:store.close()
+def persist(store,s):
+    with store.transaction() as db:
+        db.execute("""INSERT INTO live_video_publishers VALUES(?,?,?,?,?,?,?,?)
+            ON CONFLICT(session_id) DO UPDATE SET producer_id=excluded.producer_id,closed=excluded.closed""",
+            (s.session_id,s.project,s.resource,s.actor,s.worker,s.native,s.producer,int(s.producer_closed)))
 
 def error(status,message):return JSONResponse({'error':{'message':message}},status_code=status,headers=CACHE)
 
@@ -88,7 +91,7 @@ async def before_device_ack(app,worker,project,job,generation):
             with m.lock:
                 ready=m.fence(row[0],str(project),sensitive=secret,worker=worker.worker_id)
                 for s in m.sessions.values():
-                    if s.worker==worker.worker_id and s.native==row[0] and s.status=='blocked':persist(app,s)
+                    if s.worker==worker.worker_id and s.native==row[0] and s.status=='blocked':persist(store,s)
         finally:store.close()
         if ready:return True
         if asyncio.get_running_loop().time()>=deadline:return False
@@ -97,29 +100,29 @@ async def before_device_ack(app,worker,project,job,generation):
 def install_video(app):
     app.state.video_sessions=VideoSessions()
 
-    async def create(project_id:str,resource_id:str,request:Request):
+    def create(project_id:str,resource_id:str,request:Request):
         try:
             project=UUID(project_id)
             with bound(request) as store:
                 # Check the read session first, distinguishing absent auth from bad CSRF.
                 authorize_page(request,project);actor=authorize_browser(request,project,'live_video')
-                m=manager(app)
+                m=manager(app,store)
                 with m.lock:
                     worker,native=resource(store._connection,project,resource_id)
                     if incompatible(store._connection,native,project,worker):raise VideoConflict('device is running a sensitive or different project job')
                     result=m.create(str(project),resource_id,str(actor.actor_id),worker,native)
-                    persist(app,m.sessions[result['session_id']])
+                    persist(store,m.sessions[result['session_id']])
             return JSONResponse(result,status_code=201,headers=CACHE)
         except AuthRequired:return error(401,'session is missing')
         except (CsrfRejected,OriginRejected):return error(403,'CSRF token or origin was rejected')
         except (ProjectHidden,VideoMissing,ValueError) as exc:
             return error(409 if isinstance(exc,VideoConflict) else 404,str(exc))
 
-    async def view(project_id:str,session_id:str,request:Request):
+    def view(project_id:str,session_id:str,request:Request):
         try:
             project=UUID(project_id)
             with bound(request) as store:
-                actor=authorize_page(request,project);m=manager(app)
+                actor=authorize_page(request,project);m=manager(app,store)
                 with m.lock:
                     s=m._get(session_id,str(project),str(actor.actor_id));check_pixels(app,store._connection,s)
                     result=m.read(session_id,str(project),str(actor.actor_id),int(request.query_params.get('after','0')))
@@ -130,16 +133,16 @@ def install_video(app):
         except VideoConflict:return error(409,'video blocked by device job')
         except ValueError:return error(422,'invalid video cursor')
 
-    async def mutate(project_id:str,session_id:str,request:Request):
+    def mutate(project_id:str,session_id:str,request:Request):
         try:
             project=UUID(project_id)
             with bound(request) as store:
-                actor=authorize_browser(request,project,'live_video');m=manager(app)
+                actor=authorize_browser(request,project,'live_video');m=manager(app,store)
                 operation=request.url.path.rsplit('/',1)[-1]
                 with m.lock:
                     s=m._get(session_id,str(project),str(actor.actor_id))
                     if operation=='keepalive':check_pixels(app,store._connection,s)
-                    result=getattr(m,operation)(session_id,str(project),str(actor.actor_id));persist(app,s)
+                    result=getattr(m,operation)(session_id,str(project),str(actor.actor_id));persist(store,s)
             return JSONResponse(result,headers=CACHE)
         except (AuthRequired,OriginRejected):return error(401,'session is missing')
         except CsrfRejected:return error(403,'CSRF token was rejected')
@@ -148,13 +151,21 @@ def install_video(app):
         except ValueError:return error(422,'invalid video session')
 
     async def worker_video(request:Request):
+        header=request.headers.get('authorization','')
+        if not header.startswith('Bearer '):return error(401,'worker token is missing')
+        # Never hold a pooled connection while waiting for network chunks.
         try:
-            header=request.headers.get('authorization','')
-            if not header.startswith('Bearer '):raise AuthRequired()
+            payload=await body(request)
+        except ValueError:return error(422,'invalid video request')
+        return await run_in_threadpool(handle_worker_video,request,header,payload)
+
+    def handle_worker_video(request,header,payload):
+        try:
             with bound(request) as store:
-                worker=worker_scope_from_token(header[7:]);m=manager(app)
+                worker=worker_scope_from_token(header[7:])
                 if not set(worker.permitted_purposes)&{'recording','trial','regression'}:return error(403,'worker cannot capture video')
-                payload=await body(request);producer=str(UUID(payload.get('producer_id','')));op=payload.get('operation')
+                m=manager(app,store)
+                producer=str(UUID(payload.get('producer_id','')));op=payload.get('operation')
                 if op=='poll':
                     native=payload.get('native_id')
                     known=store._connection.execute('SELECT 1 FROM physical_resource_keys WHERE worker_id=? AND native_id=?',(worker.worker_id,native)).fetchone()
@@ -167,12 +178,12 @@ def install_video(app):
                         if result:
                             s=m.sessions[result['session_id']]
                             if UUID(s.project) not in worker.permitted_projects:result=None
-                            else:persist(app,s)
+                            else:persist(store,s)
                     return JSONResponse({'session':result,'closing':closing},headers=CACHE)
                 with m.lock:
                     s=m.sessions.get(payload.get('session_id'))
                     if s is None or s.worker!=worker.worker_id or UUID(s.project) not in worker.permitted_projects:raise VideoMissing('video session was not found')
-                    if op=='closed':m.ack_stop(s.session_id,producer);persist(app,s);result=m.describe(s)
+                    if op=='closed':m.ack_stop(s.session_id,producer);persist(store,s);result=m.describe(s)
                     elif op=='failed':result=m.fail(s.session_id,producer,'capture_unavailable')
                     elif op=='append':
                         check_pixels(app,store._connection,s)

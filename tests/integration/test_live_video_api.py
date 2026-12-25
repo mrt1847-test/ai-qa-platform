@@ -16,6 +16,52 @@ def prepare(app,project,worker='video-pc'):
         db.execute("INSERT INTO resource_inventory VALUES(?,'ready','','540x1200@0','{}','','2099-01-01')",(resource,))
     store.close();return resource,token
 
+def test_worker_upload_and_environment_do_not_hold_extra_connections(ux_app, monkeypatch):
+    app, project, _ = ux_app
+    _, token = prepare(app, project)
+    original = app.state.open_store
+    active = set()
+    peak = []
+    during_upload = []
+
+    def tracked_store():
+        store = original()
+        active.add(store)
+        peak.append(len(active))
+        close = store.close
+
+        def release():
+            active.remove(store)
+            close()
+
+        store.close = release
+        return store
+
+    async def chunks():
+        during_upload.append(len(active))
+        yield b'{"operation":"poll","native_id":"emulator-5580",'
+        await asyncio.sleep(0)
+        during_upload.append(len(active))
+        yield ('"producer_id":"' + str(uuid4()) + '"}').encode()
+
+    async def run():
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app),base_url='http://127.0.0.1') as c:
+            await session(c, project)
+            monkeypatch.setattr(app.state, 'open_store', tracked_store)
+            response = await c.post('/api/v1/worker/video', content=chunks(),
+                                    headers={'Authorization': 'Bearer ' + token})
+            assert response.status_code == 200
+            assert not active
+            worker_peak = max(peak)
+            peak.clear()
+            page = await c.get(f'/ui/projects/{project}/environments')
+            assert page.status_code == 200 and 'video-pc' in page.text
+            assert not active
+            assert (during_upload, worker_peak, max(peak)) == ([0, 0], 1, 1)
+
+    asyncio.run(run())
+
+
 def test_browser_and_bound_worker_relay_real_video_bytes(ux_app):
     app,p,_=ux_app;r,token=prepare(app,p)
     async def run():

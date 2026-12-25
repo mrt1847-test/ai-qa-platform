@@ -1,14 +1,14 @@
 # HS-4 Fly와 Supabase 로그인 인계
 
 - 코드 상태: **complete — 계정 없이 준비할 코드/설정/모의 통합**.
-- 실환경 상태: **not_started — 실제 Linux 이미지 빌드, Fly 배포, Supabase Auth/DB/Storage 접속 미실행**.
-- 기준: master `3525226`; [구현 계획](../../superpowers/plans/2026-11-25-hosted-runtime.md), [운영 절차](../../managed-pc/FLY_HOSTED_RUNBOOK.md), [사용자 체크리스트](../../managed-pc/HOSTED_SETUP_CHECKLIST.md).
+- 실제 환경에서 `cae2b2c`의 이미지 실행 후 필수 설정 11개 누락으로 종료된 로그를 확인했다. 새 GitHub 설정과 실계정 로그인, 자동 정지·시작은 별도 수용한다.
+- [개인 개발용 GitHub 배포](../../managed-pc/FLY_GITHUB_SETUP.md)는 앱 한 대, 유휴 정지, 요청 시 시작을 적용한다. 서버 비밀이 없는 첫 배포에 한해 별도 안내 화면에서 프록시를 확인한다. 초기 화면은 API 준비 상태가 아니다. 기존 CLI 운영 방식은 별도 앱에 사용한다.
 
 ## 제공 interface
 
 `python -m aiqa.hosted.preflight`는 설정 이름만으로 오류를 보고하고 오프라인 검사만 한다. hosted entry는 Postgres/private Storage/고정 receipt key/Supabase Auth/TLS/승인 proxy를 요구한다. 실제 migration과 기존 queue reconciliation 후 API 한 프로세스를 `0.0.0.0:8000`에 실행한다. Windows launcher/worker는 시작하지 않는다. 알 수 없는 이전 runner는 lost/quarantine을 유지하고 native 동작을 자동 재실행하지 않는다.
 
-Dockerfile은 Python3.12 slim/nonroot이며 runtime data/비밀을 build context에서 제외한다. 서버에서 필요한 pinned Mobile-Agent protocol 원본과 manifest/license만 포함한다. Fly manifest는 머신 하나/자동정지 OFF, TCP liveness, Uvicorn의 별도 proxy 처리를 OFF로 둔다. 비밀 없는 `proxy_probe`와 별도 manifest는 새 앱의 실제 socket peer를 관찰하기 위한 진단이다. 정상 API의 HTTPS gate를 열지 않는다. 관찰 뒤 정상 config로 교체하고 exact peer를 설정한다.
+Dockerfile은 Python3.12 slim/nonroot이며 runtime data/비밀을 build context에서 제외한다. 서버에서 필요한 pinned Mobile-Agent protocol 원본과 manifest/license만 포함한다. 별도 상시 운영 예제는 머신 하나/자동정지 OFF, TCP liveness, Uvicorn의 별도 proxy 처리를 OFF로 둔다. 비밀 없는 `proxy_probe`와 별도 manifest는 새 앱의 실제 socket peer를 관찰하기 위한 진단이다. 정상 API의 HTTPS gate를 열지 않는다. 관찰 뒤 정상 config로 교체하고 exact peer를 설정한다.
 
 새 배포는 `AIQA_SUPABASE_PUBLISHABLE_KEY`로 이메일 로그인을 선택한다. `POST /ui/login`에서 Supabase Auth에 비밀번호를 확인하고 반환된 토큰으로 사용자 정보를 재확인한다. 계정 UID와 issuer에 연결된 활성 프로젝트 멤버십으로 AIQA 세션을 발급한다. 권한을 부여한 순서대로 프로젝트를 선택하며 보관하지 않은 프로젝트를 우선한다. 로그인 주소에서 특정 `project_id`를 지정하면 해당 프로젝트만 대조한다. 세션은 Supabase 응답의 유효 시간 이내이며 최대 8시간이다. `POST /ui/logout`은 현재 AIQA 세션을 삭제한다. Supabase 계정 변경은 이미 발급된 AIQA 세션을 즉시 취소하지 않는다. 프로젝트 권한 회수는 다음 요청부터 적용된다.
 
@@ -20,6 +20,8 @@ Dockerfile은 Python3.12 slim/nonroot이며 runtime data/비밀을 build context
 
 2026-12-25 `test_supabase_auth.py`에서 모의 Supabase HTTP와 임시 SQLite·PostgreSQL을 사용했다. 배포 설정, 최초 계정 검사, 로그인과 개요 진입, 권한 회수, 로그아웃 뒤 기존 쿠키 거부, 외부 Origin과 잘못된 인증 응답 거부를 검사했다.
 
+`test_fly_github.py`는 실제 로컬 Uvicorn 소켓, IPv4/IPv6 확인 번호 대조, 위조 전달 헤더 무시, 초기 API 차단, 일부 키 설정 시 시작 거부, 정상 서버 진입과 개인용 설정을 검사한다. 임시 PostgreSQL을 포함한 관련 검사 97건이 통과했다.
+
 관련 Python 테스트 249건과 웹 테스트 66건이 통과했다. 워커 heartbeat와 APK 조회는 브라우저 로그인 없이 워커 토큰으로 검사했다. 녹화 승인 테스트에서 고정 날짜가 30일 보관 기간을 넘어 실행 시점의 시각을 사용하도록 테스트 데이터만 수정했다. 운영 절차의 PowerShell 코드 7개를 구문 검사하고, 예제 설정에 합성 값을 대입해 오프라인 검사를 통과했다. 로컬에서 만든 Python wheel에 로그인 모듈과 HTML·CSS가 포함된 것을 확인했다.
 
 `test_hs4_hosted_runtime.py`, `test_hs4_oidc_browser.py`, `test_hs4_oidc_jwt.py`, `test_hosted_portability.py`와 기존 RX16/17/37/41/59를 사용했다. 합성 RSA IdP/ASGI, first-admin rollback, worker env, 제한 peer 관찰, protocol packaging, slow IdP 중 heartbeat/독립 writer, copied-state GET/POST 거절, finalize 중 권한 변경을 확인했다. 이전 집중 실행은 86 passed; 통합 회귀 최종 집계는 구현 계획 ledger에 기록한다.
@@ -30,4 +32,4 @@ fresh review에서 Linux winreg import, OIDC browser correlation/느린 HTTP, en
 
 ## 정확한 재개 조건
 
-사용자가 Fly/Supabase 계정을 준비하면 runbook 1→2a→2b→3절을 진행한다. 실제 Linux import/protocol load, Postgres TLS/role, private bucket, observed proxy의 HTTPS, 실계정 로그인과 Secure cookie, 로그아웃을 확인해 이 파일에 환경·시각·증거를 추가한다. 단위 검사나 TCP health를 이 수용의 PASS로 바꾸지 않는다. HS-2/3/4 코드를 다시 구현할 필요는 없다.
+개인용 GitHub 배포 안내 1~4단계를 진행한다. 실제 Linux import/protocol load, Postgres TLS/role, private bucket, observed proxy의 HTTPS, 실계정 로그인과 Secure cookie, 로그아웃을 확인해 이 파일에 환경·시각·증거를 추가한다. 단위 검사나 TCP health를 이 수용의 PASS로 바꾸지 않는다. HS-2/3/4 코드를 다시 구현할 필요는 없다.

@@ -1,4 +1,6 @@
-# Fly 서버와 Android 워커 준비
+# 별도 상시 운영 앱과 Android 워커 준비
+
+**개인 개발용 `ai-qa-platform`은 [GitHub 배포 안내](FLY_GITHUB_SETUP.md)를 따른다.** 이 문서의 1~2절은 별도 앱을 CLI로 만드는 절차다. 개인 개발용은 3절에서 첫 관리자를 등록하고 4절에서 워커를 연결한다.
 
 2026-12-25. 이 파일의 명령은 운영자가 계정·키를 준비한 뒤 직접 실행하는 절차다. 이번 구현에서 계정 생성, 배포, 유료 호출은 하지 않았다. Docker/WSL 배포판이 없는 Windows 환경에서는 Linux 이미지 빌드 성공으로 기록하지 않는다. `preflight` 성공은 설정의 오프라인 검사이며 DB 접속·private bucket 정책·로그인·녹화 성공이 아니다.
 
@@ -50,17 +52,17 @@ $serverSecrets = $null; $secretLines = $null; $value = $null
 
 ## 2. 이미지와 Fly 구성
 
-저장소 루트에서 PowerShell로 앱을 생성하고 두 설정 파일을 준비한다. 이 명령부터는 사용자가 실행할 실제 유료 인프라 작업이다. Fly CLI 설치/로그인을 먼저 완료하고 `<...>`를 본인 값으로 바꾼다. `fly apps create`는 설정 파일을 만들지 않으므로 저장소 예제를 명시 복사한다.
+저장소 루트에서 PowerShell로 앱을 생성하고 두 설정 파일을 준비한다. 개인 개발용 `fly.toml` 파일은 유지한다. 이 명령부터는 사용자가 실행할 실제 유료 인프라 작업이다. Fly CLI 설치/로그인을 먼저 완료하고 `<...>`를 본인 값으로 바꾼다. `fly apps create`는 설정 파일을 만들지 않으므로 저장소 예제를 명시 복사한다.
 
 ```powershell
 fly auth login
 $appName = '<globally-unique-app-name>'
 fly apps create $appName --org '<your-org-slug>'
-Copy-Item -LiteralPath fly.toml.example -Destination fly.toml
+Copy-Item -LiteralPath fly.toml.example -Destination fly.always.toml
 Copy-Item -LiteralPath deploy/fly-proxy-probe.toml.example -Destination fly.proxy-probe.toml
 ```
 
-두 파일의 `app`을 `$appName` 값으로, `primary_region`을 같은 선택 지역으로 편집한다. 정상 `fly.toml`에는 공개 주소를 채우되 proxy placeholder는 다음 관찰 뒤에 채운다. `AIQA_HOST`는 설정하지 않는다. `AIQA_PORT=8000`과 Fly internal_port를 일치시킨다. [앱 생성](https://fly.io/docs/flyctl/apps-create/), [Fly public services](https://fly.io/docs/networking/services/) 기준이다.
+두 파일의 `app`을 `$appName` 값으로, `primary_region`을 같은 선택 지역으로 편집한다. 정상 `fly.always.toml`에는 공개 주소를 채우되 proxy placeholder는 다음 관찰 뒤에 채운다. `AIQA_HOST`는 설정하지 않는다. `AIQA_PORT=8000`과 Fly internal_port를 일치시킨다. [앱 생성](https://fly.io/docs/flyctl/apps-create/), [Fly public services](https://fly.io/docs/networking/services/) 기준이다.
 
 ### 2a. 비밀 없는 첫 배포에서 실제 socket peer 관찰
 
@@ -88,7 +90,7 @@ cat /tmp/aiqa-proxy-peers.json
 1..3 | ForEach-Object { curl.exe --http1.1 --no-keepalive -sS -o NUL -w '%{http_code}\n' "https://$appName.fly.dev/proxy-observation" }
 ```
 
-SSH에서 파일을 다시 읽어 외부 요청 때 추가된 peer만 확인한다. 요청을 보내지 않을 때도 IP가 계속 추가되거나 요청 시점과 대응이 불명확하면 그 주소를 신뢰하지 말고 Fly 지원으로 경로를 확인한다. browser/header의 `Fly-Client-IP`, `X-Forwarded-For`, 앱의 public/6PN 주소는 socket peer 대용이 아니다. 확인한 peer를 정상 `fly.toml`의 `AIQA_TRUSTED_PROXIES`에 **각 IP `/32` 또는 `/128`**, 여러 개면 쉼표 구분으로 넣는다. 임의 subnet이나 고정 예시를 추측하지 않는다.
+SSH에서 파일을 다시 읽어 외부 요청 때 추가된 peer만 확인한다. 요청을 보내지 않을 때도 IP가 계속 추가되거나 요청 시점과 대응이 불명확하면 그 주소를 신뢰하지 말고 Fly 지원으로 경로를 확인한다. browser/header의 `Fly-Client-IP`, `X-Forwarded-For`, 앱의 public/6PN 주소는 socket peer 대용이 아니다. 확인한 peer를 정상 `fly.always.toml`의 `AIQA_TRUSTED_PROXIES`에 **각 IP `/32` 또는 `/128`**, 여러 개면 쉼표 구분으로 넣는다. 임의 subnet이나 고정 예시를 추측하지 않는다.
 
 진단 배포를 계속 운영하지 않는다. 확인 뒤 바로 다음 정상 배포로 대체한다. 준비를 중단하면 `fly machine stop <diagnostic-machine-id> --app $appName`으로 진단 머신을 정지한다. 실패한 관찰을 wildcard 허용으로 우회하지 않는다. Fly는 socket peer의 고정 주소를 계약하지 않으므로 이 관찰은 현재 경로의 수용 자료이며 주소 변경 때 정상 API가 거절하면 운영자가 지원과 함께 확인·갱신한다. 최소 IPv4 /24 또는 IPv6 /96보다 넓은 CIDR, `*`, 전체 private network는 preflight가 거절한다.
 
@@ -100,19 +102,19 @@ docker run --rm --entrypoint python aiqa-hosted:check -c 'import aiqa.api.app, a
 docker run --rm --env-file /secure/path/hosted.env aiqa-hosted:check python -m aiqa.hosted.preflight
 ```
 
-위 `/secure/path/hosted.env`는 Linux/CI 운영자가 별도로 만드는 파일이며 저장소 제공 파일이 아니다. `fly.toml`의 `[env]` 항목을 `NAME=VALUE` 한 줄씩 옮기고 1절 여섯 비밀 줄을 더해 전체 설정을 만든다. TOML 섹션/주석/바깥 따옴표는 넣지 않는다. 이미지에는 source, migrations, pyproject와 **pinned Mobile-Agent manifest/원본 3개 Python 파일/LICENSE**만 복사하며 계정 비밀은 런타임에 주입한다. Docker smoke는 Fly peer 경로를 증명하지 않는다.
+위 `/secure/path/hosted.env`는 Linux/CI 운영자가 별도로 만드는 파일이며 저장소 제공 파일이 아니다. `fly.always.toml`의 `[env]` 항목을 `NAME=VALUE` 한 줄씩 옮기고 1절 여섯 비밀 줄을 더해 전체 설정을 만든다. TOML 섹션/주석/바깥 따옴표는 넣지 않는다. 이미지에는 source, migrations, pyproject와 **pinned Mobile-Agent manifest/원본 3개 Python 파일/LICENSE**만 복사하며 계정 비밀은 런타임에 주입한다. Docker smoke는 Fly peer 경로를 증명하지 않는다.
 
 실제 기동은 위와 같은 env-file에서 DB/Storage/Auth가 준비된 뒤 실행한다. 호스트에 공개 포트를 먼저 열지 말고 `docker run --rm -p 127.0.0.1:8000:8000 --env-file /secure/path/hosted.env aiqa-hosted:check`로 시작한다. HTTP health 요청도 hosted proxy 정책을 따른다. Fly 서비스의 TCP liveness가 통과해도 로그인/worker/모델 준비가 증명되지 않는다.
 
 ### 2b. 정상 API로 전환하고 비밀 주입
 
-관찰/설정을 마친 뒤 **정상 `fly.toml`**로 전환한다. 같은 `app` process group의 Docker 기본 CMD가 정상 entry를 실행한다. `fly.proxy-probe.toml`을 정상 배포에 쓰지 않는다. 아래는 1절에서 실제 만든 `$secretFile`과 `$appName`을 같은 PowerShell 세션에서 사용한다. `--stage`는 현재 진단 머신을 즉시 재시작하지 않으며 다음 정상 배포에만 적용한다. [Fly secrets import](https://fly.io/docs/flyctl/secrets-import/) 기준이다.
+관찰/설정을 마친 뒤 **정상 `fly.always.toml`**로 전환한다. 같은 `app` process group의 Docker 기본 CMD가 정상 entry를 실행한다. `fly.proxy-probe.toml`을 정상 배포에 쓰지 않는다. 아래는 1절에서 실제 만든 `$secretFile`과 `$appName`을 같은 PowerShell 세션에서 사용한다. `--stage`는 현재 진단 머신을 즉시 재시작하지 않으며 다음 정상 배포에만 적용한다. [Fly secrets import](https://fly.io/docs/flyctl/secrets-import/) 기준이다.
 
 ```powershell
-fly config validate --config fly.toml
+fly config validate --config fly.always.toml
 Get-Content -LiteralPath $secretFile | fly secrets import --app $appName --stage
 if ($LASTEXITCODE -ne 0) { throw '비밀 등록 실패' }
-fly deploy --config fly.toml --ha=false
+fly deploy --config fly.always.toml --ha=false
 fly scale count 1 --app $appName
 fly status --app $appName
 fly checks list --app $appName

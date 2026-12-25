@@ -1,6 +1,6 @@
 # Fly.io 배포를 시작할 때 사용자가 할 일
 
-2026-12-25. 코드 구현 현황은 [WORK_PROGRESS](../../WORK_PROGRESS.md), 실행 순서는 [NEXT_ACTION](../../NEXT_ACTION.md)에서 관리한다. 이 문서는 계정과 실제 환경을 준비하는 체크리스트다. 상세 명령은 [Fly 운영 절차](FLY_HOSTED_RUNBOOK.md)의 순서대로 실행한다.
+개인 개발 서버의 첫 배포는 [GitHub 배포 안내](FLY_GITHUB_SETUP.md)를 따른다. 진행 상황은 [WORK_PROGRESS](../../WORK_PROGRESS.md), 작업 순서는 [NEXT_ACTION](../../NEXT_ACTION.md)에 기록한다.
 
 ## 1. Fly.io와 Supabase 준비
 
@@ -8,19 +8,18 @@
 - [ ] **Supabase 파일 저장소**에서 `private-evidence` 버킷을 만들고 비공개로 둔다. 업로드 MIME은 `application/octet-stream`을 허용하고 파일 크기 제한은 녹화 증거와 APK에 맞춘다.
 - [ ] **로그인 계정**을 만든다. 같은 Supabase 프로젝트의 Authentication → Users → Add user → Create new user에서 본인 이메일과 비밀번호를 등록한다. 본인이 소유한 이메일이면 Auto Confirm User를 선택하거나 이메일 인증을 완료한다. 만든 계정의 **User UID**를 복사해 둔다. 최초 관리자 등록 때 한 번 쓴다.
 - [ ] **Supabase 접속 정보**를 준비한다. 프로젝트 URL과 Settings → API Keys에 있는 로그인용 Publishable key(`sb_publishable_…`), 서버 전용 Secret key(`sb_secret_…`)를 구분해 보관한다. 비밀번호는 로그인할 때만 입력한다.
-- [ ] **Fly.io**에서 사용할 조직과 앱 이름을 정한다. 별도 로그인 제공자 등록이나 콜백 설정은 필요 없다.
+- [ ] Fly.io에서 기존 `ai-qa-platform` 앱을 사용한다. 별도 로그인 앱이나 콜백 등록은 필요 없다.
 
-값은 채팅이나 저장소에 보내지 않는다. PowerShell 7.1 이상의 마스킹 입력과 권한 제한 파일을 만드는 명령이 운영 절차 1절에 있다. 고정 receipt 보호키도 그 절차에서 최초 한 번 생성하고 보관한다.
+키와 DB 주소는 채팅이나 저장소에 보내지 않는다. Fly의 Secrets에 입력한다.
 
 ## 2. 서버 배포
 
-- [ ] Fly CLI를 설치하고 로그인한다. **Docker 문법을 먼저 학습할 필요는 없다.** 제공된 Dockerfile을 사용한다. 로컬 Docker가 있으면 Linux smoke 검사를 실행하고, 없으면 Fly 원격 빌드/배포에서 실제 Linux 검사를 수행한다. 현재 개발 PC에서는 실제 Linux 빌드를 검증하지 않았다.
-- [ ] `fly.toml.example`과 `deploy/fly-proxy-probe.toml.example`을 복사한다. 앱/지역을 동일하게 하고 정상 설정에 공개 주소를 채운다.
-- [ ] **새 앱에 비밀을 넣기 전에** 비밀 없는 proxy 관찰 배포를 실행한다. 외부 HTTPS 요청과 대응하는 실제 socket peer를 확인해 정상 설정의 trusted proxies에 정확한 IP로 넣는다. 추측한 IP나 넓은 subnet을 넣지 않는다. 중단하면 진단 머신을 정지한다.
-- [ ] 운영 절차의 stdin import로 비밀을 stage한 뒤 **정상 fly.toml**을 배포한다. 머신 하나와 자동 정지 OFF를 확인한다. TCP health 통과만으로 로그인/녹화 성공으로 판정하지 않는다.
+- [ ] [GitHub 배포 안내](FLY_GITHUB_SETUP.md) 1~2단계에서 `master`의 최신 커밋과 `fly.toml` 적용을 확인하고 첫 화면의 확인 번호를 Fly 로그와 대조한다.
+- [ ] 3단계에서 `AIQA_TRUSTED_PROXIES`를 포함한 여섯 값을 Fly Secrets에 함께 등록한다. 모델 키는 나중에 등록한다.
+- [ ] 앱 머신 한 대, 자동 정지와 자동 시작, 로그인 화면을 확인한다. 워커가 주기적으로 접속하면 서버가 계속 실행될 수 있다.
 - [ ] [운영 절차 3절](FLY_HOSTED_RUNBOOK.md#3-첫-프로젝트와-관리자)에 따라 서버에서 `aiqa.hosted.preflight`를 실행하고 `aiqa.hosted.bootstrap --user-id`에 복사해 둔 User UID와 프로젝트 정보를 넣는다. 출력된 프로젝트 ID를 보관한다. 브라우저로 `https://<앱 이름>.fly.dev/`에 접속해 등록한 이메일과 비밀번호로 로그인하고 프로젝트 개요가 열리는지 확인한다.
 
-전체 Docker 환경 파일 예시는 [deploy/hosted.env.example](../../deploy/hosted.env.example), Fly 비밀 6줄 파일 생성은 운영 절차 1절이다. 두 파일은 목적이 다르며 자동으로 읽히지 않는다. DB 자세한 조건은 [POSTGRES_STORE](POSTGRES_STORE.md)를 따른다.
+상시 운영용 별도 앱은 [CLI 운영 절차](FLY_HOSTED_RUNBOOK.md)와 [Docker 환경 예시](../../deploy/hosted.env.example)를 따른다. DB 조건은 [POSTGRES_STORE](POSTGRES_STORE.md)를 참고한다.
 
 ## 3. 모델과 현재 PC 워커
 

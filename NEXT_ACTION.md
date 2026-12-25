@@ -1,6 +1,6 @@
 # Next Actions
 
-Updated: **2026-12-25 (Asia/Seoul)** — [Fly.io · Supabase · 워커 PC](docs/superpowers/specs/2026-11-20-render-supabase-worker-design.md)가 현재 배치다. 웹·API는 잠들지 않는 Fly.io 머신 한 대, 이메일 로그인과 데이터, 녹화 파일은 Supabase, Android 에뮬레이터는 워커 PC 한 대다. 접속은 브라우저만 하고 집 IP는 열지 않는다. 상용 기기 팜은 나중 선택이다.
+Updated: **2026-12-25 (Asia/Seoul)** — [Fly.io · Supabase · 워커 PC](docs/superpowers/specs/2026-11-20-render-supabase-worker-design.md)가 현재 배치다. 웹·API는 유휴 시 멈추고 요청 시 시작하는 개발용 Fly.io 머신 한 대, 이메일 로그인과 데이터, 녹화 파일은 Supabase, Android 에뮬레이터는 워커 PC 한 대다. 접속은 브라우저만 하고 집 IP는 열지 않는다. 상용 기기 팜은 나중 선택이다.
 
 실행 PC offline에도 서버에 commit/ACK된 녹화 조회·검토·승인은 가능하다. 재녹화·trial·정식/묶음·재실행·기기 진단은 불가하며 재연결 후 사용자가 명시 실행한다. 필수 증거/기존 OFF trial/승인 불변성은 유지한다. [정상 진입점 보완](docs/managed-pc/ENTRY_COMPLETION_TASKS.md) RX-63~71의 기존 증거는 보존한다. QA 결과·워커 정리·실제 driver의 남은 연결은 [RX-72~78](docs/managed-pc/RESULTS_AND_NATIVE_TASKS.md)에서 먼저 구현한다.
 
@@ -8,9 +8,9 @@ Updated: **2026-12-25 (Asia/Seoul)** — [Fly.io · Supabase · 워커 PC](docs/
 
 ## Current
 
-**HS-4 실제 Fly 배포와 Supabase 로그인 확인**. [사용자 준비 체크리스트](docs/managed-pc/HOSTED_SETUP_CHECKLIST.md)와 [운영 절차](docs/managed-pc/FLY_HOSTED_RUNBOOK.md) 1→2a→2b→3절을 따른다. 새 이미지로 빌드하고 첫 관리자 등록에 Supabase User UID를 사용한다. 등록된 이메일과 비밀번호로 개요 진입과 로그아웃을 확인한다. 별도 OIDC 앱은 필요 없다.
+**HS-4 GitHub 배포와 Supabase 로그인 확인**. `cae2b2c` 배포에서 설정 누락으로 서버가 종료됐다. [개인 개발용 GitHub 배포 절차](docs/managed-pc/FLY_GITHUB_SETUP.md)로 최신 `master` 배포 → 화면과 로그의 확인 번호 대조 → 여섯 설정 등록 → 첫 관리자 등록 → 로그인·로그아웃과 유휴 정지·재시작을 확인한다. 기존 앱을 사용한다. 프록시 주소를 임의로 신뢰하지 않는다.
 
-완료 코드와 제약은 [HS-2 Postgres](docs/validation/tasks/HS-2.md), [HS-3 private Storage](docs/validation/tasks/HS-3.md), [HS-4 Fly/Supabase Auth](docs/validation/tasks/HS-4.md), [HS-5 outbound worker](docs/validation/tasks/HS-5.md), [HS-6 합성 여정](docs/validation/tasks/HS-6.md)에 있다. HS-2는 실제 임시 Postgres 29개, HS-3/키 참조 집중 77개, JS 60개를 확인했다. 실제 Linux 빌드/클라우드 배포/실계정 로그인/다른 네트워크·PC 전원 종료 수용은 하지 않았다. 코드/fixture 완료를 이 수용으로 바꾸지 않는다. 기존 로컬 DB 이관·구매·배포를 자동 수행하지 않는다.
+완료 코드와 제약은 [HS-2 Postgres](docs/validation/tasks/HS-2.md), [HS-3 private Storage](docs/validation/tasks/HS-3.md), [HS-4 Fly/Supabase Auth](docs/validation/tasks/HS-4.md), [HS-5 outbound worker](docs/validation/tasks/HS-5.md), [HS-6 합성 여정](docs/validation/tasks/HS-6.md)에 있다. HS-2는 실제 임시 Postgres 29개, HS-3/키 참조 집중 77개, JS 60개를 확인했다. 새 설정의 실배포, 실계정 로그인 및 다른 네트워크·PC 전원 종료 수용은 별도 확인한다. 코드/fixture 완료를 이 수용으로 바꾸지 않는다. 기존 로컬 DB 이관·구매·배포를 자동 수행하지 않는다.
 
 ## Next
 

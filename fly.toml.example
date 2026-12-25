@@ -1,4 +1,4 @@
-# Copy to fly.toml, set app/origin/proxy peer, then validate. Supply Supabase keys via Fly secrets.
+# Separate always-on CLI app only. Copy to fly.always.toml, set app/origin/proxy and validate.
 # Runtime secrets belong in Fly secrets, never this file or the image.
 app = "replace-with-your-unique-app"
 primary_region = "nrt"

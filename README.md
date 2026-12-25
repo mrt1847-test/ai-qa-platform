@@ -90,7 +90,7 @@ Android 실시간 화면을 보려면 실행 PC에서 `pip install -e ".[android
 
 `dev`에는 테스트 도구와 Mobile-Agent 이미지 처리에 필요한 Pillow가 포함됩니다. 기존 가상환경이 있다면 재사용할 수 있습니다.
 
-Fly.io 배포는 [배포 안내](docs/managed-pc/FLY_HOSTED_RUNBOOK.md)를 따릅니다. [Postgres 저장 계약](docs/managed-pc/POSTGRES_STORE.md)과 [private 파일 저장 계약](docs/managed-pc/PRIVATE_STORAGE.md)은 로컬 실행과 별도로 적용합니다. 환경 변수 형식은 [hosted 예시](deploy/hosted.env.example), 실행 PC 설정은 [worker 예시](deploy/worker.env.example)를 참고하세요. hosted 모델 연결은 서버에 등록된 키 참조를 설정 화면에서 선택합니다.
+개인 개발은 [Fly.io GitHub 배포](docs/managed-pc/FLY_GITHUB_SETUP.md), 별도 상시 운영은 [CLI 배포](docs/managed-pc/FLY_HOSTED_RUNBOOK.md)를 따릅니다. [Postgres 저장 계약](docs/managed-pc/POSTGRES_STORE.md)과 [private 파일 저장 계약](docs/managed-pc/PRIVATE_STORAGE.md)은 로컬 실행과 별도로 적용합니다. 환경 변수 형식은 [hosted 예시](deploy/hosted.env.example), 실행 PC 설정은 [worker 예시](deploy/worker.env.example)를 참고하세요. hosted 모델 연결은 서버에 등록된 키 참조를 설정 화면에서 선택합니다.
 
 ### 2. API/UI 실행
 

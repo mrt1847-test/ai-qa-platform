@@ -1,5 +1,7 @@
 # AI QA 플랫폼 작업 진행표 v0.8
 
+> **개인 개발 배포**  `master`에 [Fly.io GitHub 배포 설정](docs/managed-pc/FLY_GITHUB_SETUP.md)을 추가했다. 초기 프록시 확인과 로그인 서버를 분리했다. 유휴 정지와 요청 시 시작을 설정했으며 실제 계정 수용은 [HS-4](docs/validation/tasks/HS-4.md)에서 추적한다.
+
 > **2026-12-25 로그인**  [HS-4](docs/validation/tasks/HS-4.md)에 Supabase 이메일 로그인과 첫 관리자 등록을 반영했다. 모의 인증과 임시 PostgreSQL에서 확인했다. 실제 Fly 배포와 운영 계정 확인은 [준비 체크리스트](docs/managed-pc/HOSTED_SETUP_CHECKLIST.md)를 따른다.
 
 

@@ -776,7 +776,7 @@ async def get_report(execution_id: str, request: Request) -> JSONResponse:
     return JSONResponse(status_code=200, content=_report_json(report))
 
 
-async def reports_page(project_id: str, request: Request) -> HTMLResponse:
+def reports_page(project_id: str, request: Request) -> HTMLResponse:
     project = _uuid(project_id)
     if project is None:
         return HTMLResponse(status_code=404, content="수행을 찾지 못했습니다.")
@@ -788,7 +788,7 @@ async def reports_page(project_id: str, request: Request) -> HTMLResponse:
                 actor = authorize_page(request, project)
             except (AuthRequired, OriginRejected, ProjectHidden):
                 return HTMLResponse(status_code=403, content="이 화면을 볼 권한이 없습니다.")
-            with store.transaction() as connection:
+            with store.read_transaction(fail_fast=True) as connection:
                 page = list_reports(Transaction(connection), actor, project, dict(request.query_params))
     finally:
         store.close()

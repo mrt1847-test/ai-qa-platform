@@ -248,7 +248,11 @@ def test_w10_03(tmp_path: Path) -> None:
         {"AIQA_HOST": "127.0.0.1", "AIQA_PORT": "8000", "AIQA_RUNTIME_ROOT": str(root)}
     )
     app = create_app(settings)
-    assert sum(getattr(route, "path", None) == "/api/v1/projects/{project_id}/overview" for route in app.routes) == 1
+    from fastapi import routing
+
+    # Newer FastAPI keeps included routers nested until route resolution.
+    routes = routing.iter_route_contexts(app.routes) if hasattr(routing, "iter_route_contexts") else app.routes
+    assert sum(getattr(route, "path", None) == "/api/v1/projects/{project_id}/overview" for route in routes) == 1
     body = {
         "name": "결제",
         "key": "pay",

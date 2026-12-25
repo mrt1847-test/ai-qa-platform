@@ -110,7 +110,7 @@ async def patch_settings(project_id: str, request: Request) -> JSONResponse:
 
 
 @pages.get("/ui/projects/{project_id}/settings", response_class=HTMLResponse)
-async def settings_page(project_id: str, request: Request) -> HTMLResponse:
+def settings_page(project_id: str, request: Request) -> HTMLResponse:
     project = _uuid(project_id)
     if isinstance(project, JSONResponse):
         return HTMLResponse(status_code=404, content="설정을 찾지 못했습니다.")
@@ -287,7 +287,7 @@ def _validated_limits(payload):
 def _read(project: UUID) -> dict[str, object]:
     from aiqa.domain.versions import _bound_store
 
-    with _bound_store().transaction() as connection:
+    with _bound_store().read_transaction(fail_fast=True) as connection:
         row = connection.execute(
             """
             SELECT lock_version, failure_policy, retention, timeout_seconds, healing_scope

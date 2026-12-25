@@ -137,6 +137,7 @@ class PostgresConnection:
         self.raw = raw
         self.pool = pool
         self._statement = 0
+        self.recover_statements = True
 
     @property
     def in_transaction(self):
@@ -154,7 +155,7 @@ class PostgresConnection:
                 self.raw.execute('ROLLBACK')
                 raise sqlite3.OperationalError('database writer is unavailable') from None
         control = bool(re.match(r'^(BEGIN|COMMIT|ROLLBACK|SAVEPOINT|RELEASE)\b', command))
-        guarded = self.in_transaction and not control
+        guarded = self.recover_statements and self.in_transaction and not control
         self._statement += 1
         savepoint = 'aiqa_stmt_' + str(self._statement)
         if guarded:

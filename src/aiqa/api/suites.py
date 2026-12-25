@@ -228,7 +228,7 @@ async def get_upgrade_proposals(suite_id: str, request: Request) -> JSONResponse
 
 
 @pages.get("/ui/projects/{project_id}/suites", response_class=HTMLResponse)
-async def suites_page(project_id: str, request: Request) -> HTMLResponse:
+def suites_page(project_id: str, request: Request) -> HTMLResponse:
     project = _uuid(project_id)
     if isinstance(project, JSONResponse):
         return HTMLResponse(status_code=404, content="묶음을 찾지 못했습니다.")
@@ -237,7 +237,7 @@ async def suites_page(project_id: str, request: Request) -> HTMLResponse:
             actor = authorize_page(request, project)
         except (AuthRequired, OriginRejected, ProjectHidden):
             return HTMLResponse(status_code=403, content="이 화면을 볼 권한이 없습니다.")
-        with store.transaction() as connection:
+        with store.read_transaction(fail_fast=True) as connection:
             views = list_suites(Transaction(connection), actor, project, dict(request.query_params))
     return render_template(
         request,

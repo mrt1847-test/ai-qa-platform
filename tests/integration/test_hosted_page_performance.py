@@ -96,7 +96,7 @@ def test_warm_overview_round_trips_and_immediate_revocation(hosted, pg_store, mo
             page = await client.get(path + '/overview?q=never-expose')
             assert page.status_code == 200 and 'Android QA' in page.text
             print('warm overview driver commands:', len(statements))
-            assert len(statements) <= 6, statements
+            assert len(statements) <= 4, statements
             assert not {'BEGIN', 'SAVEPOINT', 'CREATE', 'REVOKE', 'SET'}.intersection(statements)
             assert page.headers['server-timing'].startswith('app;dur=')
             assert 'never-expose' not in caplog.text
@@ -109,13 +109,36 @@ def test_warm_overview_round_trips_and_immediate_revocation(hosted, pg_store, mo
             cases = await client.get(path + '/cases')
             assert cases.status_code == 200
             print('warm case list driver commands:', len(statements))
-            assert len(statements) <= 12, statements
+            assert len(statements) <= 10, statements
+            assert 'Android QA' in cases.text and 'First case' in cases.text
+            for suffix, limit in [('settings', 17), ('executions', 6), ('reports', 6), ('suites', 6)]:
+                statements.clear()
+                response = await client.get(path + '/' + suffix)
+                assert response.status_code == 200 and 'Android QA' in response.text
+                print('warm', suffix, 'driver commands:', len(statements))
+                assert len(statements) <= limit, (suffix, statements)
+                assert not {'SAVEPOINT', 'INSERT', 'UPDATE'}.intersection(statements)
             pg_store._connection.execute("UPDATE project_memberships SET revoked_at='now'")
             assert (await client.get(path + '/overview')).status_code == 303
+            assert (await client.get(path + '/settings')).status_code == 303
     with caplog.at_level(logging.INFO, logger='uvicorn.error'):
         asyncio.run(run())
     assert 'route=/ui/projects/{project_id}/overview status=200' in caplog.text
     assert path not in caplog.text
+
+
+def test_hosted_lists_do_not_wait_for_an_unrelated_writer(hosted, pg_store):
+    app, path = hosted
+
+    async def run():
+        async with app.router.lifespan_context(app), browser(app) as client:
+            assert (await client.post('/ui/login', data=FORM)).status_code == 303
+            with pg_store.transaction():
+                for suffix in ('settings', 'suites', 'executions', 'reports'):
+                    response = await client.get(path + '/' + suffix)
+                    assert response.status_code == 200 and 'Android QA' in response.text
+
+    asyncio.run(run())
 
 
 def test_slow_worker_video_bodies_leave_pool_available_for_heartbeat_and_devices(hosted, monkeypatch):

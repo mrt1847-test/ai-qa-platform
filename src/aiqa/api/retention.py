@@ -174,8 +174,21 @@ async def post_preview(project_id: str, request: Request) -> JSONResponse:
 def read_storage(connection: object, project_id: UUID) -> dict[str, object]:
     """Summarize file use. Protected bytes stay even when they pass the cap."""
 
-    project_bytes = _sum_bytes(connection, project_id)
-    total_bytes = _sum_bytes(connection, None)
+    # Read the project totals and flags together, including empty projects.
+    pid = str(project_id)
+    project_bytes, total_bytes, sample, partial, missing, facts, pending = connection.execute(
+        """
+        SELECT COALESCE(SUM(byte_length), 0),
+               (SELECT COALESCE(SUM(byte_length), 0) FROM artifact_objects),
+               MIN(artifact_id),
+               MAX(CASE WHEN byte_length > 0 AND byte_length <= ? THEN 1 ELSE 0 END),
+               MAX(CASE WHEN custody IN ('expired', 'missing') THEN 1 ELSE 0 END),
+               (SELECT COUNT(*) FROM item_finalizations WHERE project_id = ?),
+               (SELECT COUNT(*) FROM gc_claims WHERE project_id = ?)
+        FROM artifact_objects WHERE project_id = ?
+        """,
+        (APK_BYTE_LIMIT, pid, pid, pid),
+    ).fetchone()
     protected_bytes = _protected_bytes(connection, project_id)
     pins = [
         _pin_label(str(row[0]))
@@ -192,18 +205,6 @@ def read_storage(connection: object, project_id: UUID) -> dict[str, object]:
             (str(project_id),),
         ).fetchall()
     ]
-    facts = connection.execute(  # type: ignore[attr-defined]
-        "SELECT COUNT(*) FROM item_finalizations WHERE project_id = ?",
-        (str(project_id),),
-    ).fetchone()
-    pending = connection.execute(  # type: ignore[attr-defined]
-        "SELECT COUNT(*) FROM gc_claims WHERE project_id = ?",
-        (str(project_id),),
-    ).fetchone()
-    sample = connection.execute(  # type: ignore[attr-defined]
-        "SELECT artifact_id FROM artifact_objects WHERE project_id = ? ORDER BY artifact_id LIMIT 1",
-        (str(project_id),),
-    ).fetchone()
     return {
         "project_id": str(project_id),
         "project_bytes": project_bytes,
@@ -211,21 +212,21 @@ def read_storage(connection: object, project_id: UUID) -> dict[str, object]:
         "protected_bytes": protected_bytes,
         "protected_count": len(pins),
         "pins": pins,
-        "facts": 0 if facts is None else int(facts[0]),
-        "pending": 0 if pending is None else int(pending[0]),
+        "facts": int(facts),
+        "pending": int(pending),
         "total_limit_bytes": PROJECT_BYTE_LIMIT,
         "item_limit_bytes": APK_BYTE_LIMIT,
         "item_accepts_499": within_apk_budget(499 * 1024 * 1024, 0),
         "item_accepts_500": within_apk_budget(APK_BYTE_LIMIT, 0),
         "item_stops_after_500": not within_apk_budget(APK_BYTE_LIMIT + 1, 0),
         "quota_stops_new_actions": protected_bytes > PROJECT_BYTE_LIMIT or total_bytes > PROJECT_BYTE_LIMIT,
-        "partial_record_saved": _partial_saved(connection, project_id),
-        "artifact_id": "" if sample is None else str(sample[0]),
-        "missing": _missing(connection, project_id),
+        "partial_record_saved": bool(partial),
+        "artifact_id": "" if sample is None else str(sample),
+        "missing": bool(missing),
         "used_bytes": project_bytes,
         "limit_bytes": PROJECT_BYTE_LIMIT,
         "over_protected": protected_bytes > PROJECT_BYTE_LIMIT,
-        "deletion_scheduled": 0 if pending is None else int(pending[0]),
+        "deletion_scheduled": int(pending),
     }
 
 
@@ -272,17 +273,6 @@ def _protected_count(connection: object, project_id: UUID) -> int:
     return 0 if row is None else int(row[0])
 
 
-def _sum_bytes(connection: object, project_id: UUID | None) -> int:
-    if project_id is None:
-        row = connection.execute("SELECT COALESCE(SUM(byte_length), 0) FROM artifact_objects").fetchone()  # type: ignore[attr-defined]
-    else:
-        row = connection.execute(  # type: ignore[attr-defined]
-            "SELECT COALESCE(SUM(byte_length), 0) FROM artifact_objects WHERE project_id = ?",
-            (str(project_id),),
-        ).fetchone()
-    return 0 if row is None else int(row[0])
-
-
 def _protected_bytes(connection: object, project_id: UUID) -> int:
     row = connection.execute(  # type: ignore[attr-defined]
         """
@@ -301,28 +291,6 @@ def _protected_bytes(connection: object, project_id: UUID) -> int:
         (str(project_id),),
     ).fetchone()
     return 0 if row is None else int(row[0])
-
-
-def _partial_saved(connection: object, project_id: UUID) -> bool:
-    row = connection.execute(  # type: ignore[attr-defined]
-        """
-        SELECT 1 FROM artifact_objects
-        WHERE project_id = ? AND byte_length > 0 AND byte_length <= ?
-        """,
-        (str(project_id), APK_BYTE_LIMIT),
-    ).fetchone()
-    return row is not None
-
-
-def _missing(connection: object, project_id: UUID) -> bool:
-    row = connection.execute(  # type: ignore[attr-defined]
-        """
-        SELECT 1 FROM artifact_objects
-        WHERE project_id = ? AND custody IN ('expired', 'missing')
-        """,
-        (str(project_id),),
-    ).fetchone()
-    return row is not None
 
 
 def _is_protected(connection: object, project_id: UUID, artifact_id: str) -> bool:

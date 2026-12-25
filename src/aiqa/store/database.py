@@ -79,11 +79,13 @@ class Store:
             raise
 
     @contextmanager
-    def read_transaction(self):
+    def read_transaction(self, *, fail_fast: bool = False):
         """Snapshot reads do not take the management writer fence.
 
         Nested callers join the existing transaction via a savepoint; the outer
         transaction remains authoritative about whether writes are permitted.
+        Page reads can abort the entire snapshot on the first SQL error, so
+        PostgreSQL need not create a recovery savepoint for every statement.
         """
         connection = self._connection
         nested = connection.in_transaction
@@ -97,6 +99,9 @@ class Store:
             prior_query_only = connection.execute('PRAGMA query_only').fetchone()[0]
             connection.execute('PRAGMA query_only=ON')
             connection.execute('BEGIN')
+        skip_recovery = fail_fast and not nested and self.config.database_backend == 'postgres'
+        if skip_recovery:
+            connection.recover_statements = False
         try:
             yield connection
             connection.execute('RELEASE ' + savepoint if nested else 'COMMIT')
@@ -108,6 +113,8 @@ class Store:
                 connection.execute('ROLLBACK')
             raise
         finally:
+            if skip_recovery:
+                connection.recover_statements = True
             if prior_query_only is not None:
                 connection.execute('PRAGMA query_only=' + str(int(prior_query_only)))
 

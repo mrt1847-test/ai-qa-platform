@@ -291,21 +291,20 @@ async def post_revoke(worker_id: str, request: Request) -> JSONResponse:
 
 
 def list_audit(project_id: UUID, cursor: str, kind: str, limit: int) -> dict[str, object]:
-    with _bound_store().transaction() as connection:
-        rows = connection.execute(
-            """
-            SELECT audits.audit_id, audits.actor_id, audits.action, audits.created_at, links.note
-            FROM project_audits AS audits
-            LEFT JOIN project_audit_links AS links
-              ON links.project_id = audits.project_id AND links.audit_id = audits.audit_id
-            WHERE audits.project_id = ?
-              AND (? = '' OR audits.audit_id > ?)
-              AND (? = '' OR audits.action = ?)
-            ORDER BY audits.created_at, audits.audit_id
-            LIMIT ?
-            """,
-            (str(project_id), cursor, cursor, kind, kind, limit + 1),
-        ).fetchall()
+    rows = _bound_store()._connection.execute(
+        """
+        SELECT audits.audit_id, audits.actor_id, audits.action, audits.created_at, links.note
+        FROM project_audits AS audits
+        LEFT JOIN project_audit_links AS links
+          ON links.project_id = audits.project_id AND links.audit_id = audits.audit_id
+        WHERE audits.project_id = ?
+          AND (? = '' OR audits.audit_id > ?)
+          AND (? = '' OR audits.action = ?)
+        ORDER BY audits.created_at, audits.audit_id
+        LIMIT ?
+        """,
+        (str(project_id), cursor, cursor, kind, kind, limit + 1),
+    ).fetchall()
     page = rows[:limit]
     next_cursor = None if len(rows) <= limit else str(page[-1][0])
     return {
@@ -347,7 +346,7 @@ def list_workers(project_id: UUID) -> list[dict[str, object]]:
 def storage_view(project_id: UUID) -> dict[str, object]:
     from aiqa.api.retention import read_storage
 
-    with _bound_store().transaction() as connection:
+    with _bound_store().read_transaction(fail_fast=True) as connection:
         return read_storage(connection, project_id)
 
 

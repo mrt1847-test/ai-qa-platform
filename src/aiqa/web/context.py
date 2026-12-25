@@ -10,18 +10,22 @@ def project_navigation(request, context, *, store=None):
     if not raw:
         return None
     project = UUID(str(raw))
-    owned = store is None
+    row = getattr(request.state, "hosted_navigation", None)
+    owned = row is None and store is None
     if owned:
         store = request.app.state.open_store()
     try:
-        with bound_auth_store(store):
+        if row is not None:
             actor = authorize_page(request, project)
-        row = store._connection.execute(
-            """SELECT p.name, (SELECT count(*) FROM automation_cases c
-                              WHERE c.project_id=p.project_id AND c.archived_at IS NULL),
-                      (SELECT role FROM project_memberships WHERE project_id=p.project_id AND actor_id=? AND revoked_at IS NULL)
-               FROM projects p WHERE p.project_id=?""", (str(actor.actor_id),str(project))
-        ).fetchone()
+        else:
+            with bound_auth_store(store):
+                actor = authorize_page(request, project)
+            row = store._connection.execute(
+                """SELECT p.name, (SELECT count(*) FROM automation_cases c
+                                  WHERE c.project_id=p.project_id AND c.archived_at IS NULL),
+                          (SELECT role FROM project_memberships WHERE project_id=p.project_id AND actor_id=? AND revoked_at IS NULL)
+                   FROM projects p WHERE p.project_id=?""", (str(actor.actor_id),str(project))
+            ).fetchone()
         if row is None:
             return None
         path = request.url.path

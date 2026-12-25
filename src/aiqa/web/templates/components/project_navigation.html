@@ -14,4 +14,7 @@
       <a href="{{ item.href }}" title="{{ item.label }}" aria-label="{{ item.label }}"{% if item.key == project_nav.section %} aria-current="page"{% endif %}>{{ nav_icon(item.key) }}<span>{{ item.label }}</span></a>
     {% endfor %}
   </nav>
+  {% if request.state.hosted_project %}
+  <form action="/ui/logout" method="post"><button class="secondary" type="submit">로그아웃</button></form>
+  {% endif %}
 </aside>

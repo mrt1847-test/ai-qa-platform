@@ -1,5 +1,7 @@
 # AI QA 플랫폼 작업 진행표 v0.8
 
+> **2026-12-25 로그인**  [HS-4](docs/validation/tasks/HS-4.md)에 Supabase 이메일 로그인과 첫 관리자 등록을 반영했다. 모의 인증과 임시 PostgreSQL에서 확인했다. 실제 Fly 배포와 운영 계정 확인은 [준비 체크리스트](docs/managed-pc/HOSTED_SETUP_CHECKLIST.md)를 따른다.
+
 
 > **2026-12-21 Android 녹화**  [플랫폼과 검증 스크립트의 탭 대상 검사](docs/validation/tasks/ANDROID_RECORDING_FRAME_GUARD.md)를 통일했다. 앱 준비 후 UI 트리와 화면을 함께 확인한다. 승인본과 재생 방식은 유지했다.
 

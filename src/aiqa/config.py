@@ -126,6 +126,11 @@ class AppSettings:
     supabase_url: str | None = None
     supabase_service_key: str | None = field(default=None, repr=False, compare=False)
     supabase_bucket: str | None = None
+    supabase_publishable_key: str | None = field(default=None, repr=False, compare=False)
+
+    @property
+    def supabase_login(self) -> bool:
+        return self.profile == PROFILE_HOSTED and self.supabase_publishable_key is not None
 
     @property
     def artifacts_dir(self) -> Path:
@@ -182,8 +187,11 @@ class AppSettings:
         for entry in self.trusted_proxies:
             if type(entry) is not str or entry.strip() == "":
                 raise SettingsError("AIQA_TRUSTED_PROXIES contains an empty entry")
-        if self.oidc is not None and self.profile != PROFILE_HOSTED:
-            raise SettingsError("OIDC settings require hosted profile")
+        if self.supabase_login:
+            from aiqa.security.supabase_auth import auth_issuer, valid_publishable_key
+            if self.oidc is not None or not valid_publishable_key(self.supabase_publishable_key):
+                raise SettingsError("AIQA_SUPABASE_PUBLISHABLE_KEY requires a single login provider")
+            auth_issuer(self.supabase_url)
         if type(self.max_active_slots) is not int or self.max_active_slots < 1:
             raise SettingsError("AIQA_MAX_ACTIVE_SLOTS must be an integer >= 1")
 
@@ -299,6 +307,7 @@ def load_settings(env: Mapping[str, str] | None = None) -> AppSettings:
         supabase_url=source.get('AIQA_SUPABASE_URL'),
         supabase_service_key=source.get('AIQA_SUPABASE_SERVICE_KEY'),
         supabase_bucket=source.get('AIQA_SUPABASE_BUCKET'),
+        supabase_publishable_key=source.get('AIQA_SUPABASE_PUBLISHABLE_KEY'),
     )
 
 

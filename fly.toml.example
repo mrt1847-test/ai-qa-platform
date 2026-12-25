@@ -1,4 +1,4 @@
-# Copy to fly.toml, set app/origin/proxy peer and OIDC values, then validate.
+# Copy to fly.toml, set app/origin/proxy peer, then validate. Supply Supabase keys via Fly secrets.
 # Runtime secrets belong in Fly secrets, never this file or the image.
 app = "replace-with-your-unique-app"
 primary_region = "nrt"
@@ -19,11 +19,6 @@ kill_timeout = "30s"
   AIQA_DATABASE_BACKEND = "postgres"
   AIQA_SUPABASE_BUCKET = "private-evidence"
   AIQA_SECRET_ACCOUNT = "aiqa-server"
-  AIQA_OIDC_ISSUER = "https://replace-with-approved-issuer"
-  AIQA_OIDC_CLIENT_ID = "replace-with-client-id"
-  AIQA_OIDC_AUDIENCE = "replace-with-audience"
-  AIQA_OIDC_AUTHORIZE_ENDPOINT = "https://replace-with-approved-issuer/authorize"
-  AIQA_OIDC_TOKEN_ENDPOINT = "https://replace-with-approved-issuer/token"
   AIQA_MODEL_PROVIDER_MODE = "openai"
 
 # A service TCP check measures liveness only, without forwarding/auth bypasses.

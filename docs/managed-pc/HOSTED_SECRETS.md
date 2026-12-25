@@ -4,7 +4,7 @@ HS-1 코드 계약, 2026-11-25. 대상 배치는 [Fly.io · Supabase · 워커 P
 
 ## 비밀의 소유 위치
 
-| 프로필 | 모델/OIDC 원문 | 요청 영수증 보호키 |
+| 프로필 | 모델 키 원문 | 요청 영수증 보호키 |
 |---|---|---|
 | local | Windows Credential Manager | 기존 DB의 DPAPI 보호 envelope |
 | hosted | 배포 플랫폼이 환경 변수로 주입 | 배포 플랫폼이 환경 변수로 주입한 고정 32-byte 키 |
@@ -13,11 +13,12 @@ hosted 기본 backend는 `EnvironmentSecretBackend`다. 테스트의 명시 back
 
 ## 배포 환경 변수
 
+새 배포는 `AIQA_SUPABASE_URL`과 로그인용 `AIQA_SUPABASE_PUBLISHABLE_KEY`를 사용한다. `AIQA_SUPABASE_SERVICE_KEY`는 서버 전용이며 파일 저장과 첫 관리자 계정 확인에 사용한다. 사용자 비밀번호를 Fly 설정에 넣지 않는다. 모델 키가 없을 때 `AIQA_HOSTED_SECRETS_JSON`은 생략하거나 `{}`로 둔다.
+
 `AIQA_HOSTED_SECRETS_JSON`은 아래와 같은 JSON object다. 예시의 `replace-...`는 형식 설명용이며 사용 가능한 키가 아니다. 실제 값은 플랫폼의 비밀 설정에서 주입하고 저장소·명령행 인수·채팅에 남기지 않는다.
 
 ```json
 {
-  "AIQA/aiqa-server/oidc/client_secret": "replace-with-idp-client-secret",
   "AIQA/aiqa-server/secret/11111111-1111-4111-8111-111111111111/22222222-2222-4222-8222-222222222222/1": "replace-with-model-key"
 }
 ```
@@ -25,10 +26,10 @@ hosted 기본 backend는 `EnvironmentSecretBackend`다. 테스트의 명시 back
 - account는 `AIQA_SECRET_ACCOUNT`와 정확히 일치한다(hosted 기본값 `aiqa-server`). 허용 account는 영문/숫자/`_.-`, 1~128자다.
 - 모델 target의 project/ref는 소문자 표준 UUID, revision은 1~999999999다. 프로젝트·reference·revision을 모두 고정한다. 이름만으로 다른 프로젝트의 키를 찾지 않는다.
 - 빈 값·비문자열·중복 JSON key·다른 account·잘못된 target·각 값 UTF-8 4096 bytes 초과를 거절한다. 전체 JSON은 256 KiB, 항목은 256개까지다. 설정 오류 메시지에 원문 JSON을 넣지 않는다.
-- OIDC를 쓰지 않는 개발 fixture는 OIDC 항목을 생략할 수 있다. 설정된 OIDC secret이 없으면 로그인 runtime은 준비되지 않으며 liveness와 구별한다.
+- 기존 OIDC 배포만 기존 `AIQA/aiqa-server/oidc/client_secret` 항목을 유지한다. `AIQA_OIDC_*`와 Supabase 로그인용 키는 동시에 설정할 수 없다.
 - 한 앱은 기동 시 환경 값을 snapshot으로 갖는다. 변경하려면 같은 배포 설정을 적용해 앱을 재시작한다. 모델 binding 변경은 별도로 명시 수행한다.
 
-`AIQA_RECEIPT_HMAC_KEY`는 암호학적으로 생성한 **32 random bytes의 표준 base64**(44자)다. OIDC/모델 키와 별도이며 재시작·재배포·DB 복원에도 동일하게 보존한다. 값 생성/등록은 운영자가 배포 준비 시 수행한다. 예시 고정 키를 운영에 쓰지 않는다.
+`AIQA_RECEIPT_HMAC_KEY`는 암호학적으로 생성한 **32 random bytes의 표준 base64**(44자)다. 인증·모델 키와 별도이며 재시작·재배포·DB 복원에도 동일하게 보존한다. 값 생성/등록은 운영자가 배포 준비 시 수행한다. 예시 고정 키를 운영에 쓰지 않는다.
 
 DB에는 키 원문 대신 version marker와 HMAC verifier만 저장한다. 키가 없거나 바뀌면 보호된 브라우저 변경/증거 upload는 `503 receipt_key_unavailable`로 실패하며 새 키를 만들거나 이전 영수증을 지우지 않는다. API health는 비밀 준비 상태를 뜻하지 않는다. 현재 자동 보호키 회전은 지원하지 않는다. 잘못된 키를 넣었다면 원래 배포 키를 복원한다.
 

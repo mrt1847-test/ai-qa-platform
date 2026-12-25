@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import re
 from ipaddress import ip_address, ip_network
 
 from fastapi import FastAPI, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, RedirectResponse
+from starlette.concurrency import run_in_threadpool
 from starlette.middleware.base import BaseHTTPMiddleware
 
 from aiqa.config import PROFILE_HOSTED, AppSettings
@@ -36,7 +38,34 @@ class HostedHttpsBoundaryMiddleware(BaseHTTPMiddleware):
         if proto != "https":
             return _refuse(403, "permission", "public HTTP was refused")
 
+        if settings.supabase_login and _needs_browser(request):
+            from aiqa.api.hosted_session import session_project
+            from aiqa.security.supabase_auth import auth_issuer
+            project = await run_in_threadpool(session_project, request, auth_issuer(settings.supabase_url))
+            path = request.scope['path']
+            if project is None:
+                if request.method == 'GET' and path.startswith('/ui/'):
+                    return RedirectResponse('/ui/login', status_code=303, headers={'Cache-Control': 'no-store'})
+                return _refuse(401, 'unauthorized', 'session is missing')
+            selected = re.match(r'^/(?:ui|api/v1)/projects/([^/]+)', path)
+            if selected and selected.group(1) != str(project):
+                return _refuse(404, 'not_found', 'project was not found')
+            request.state.hosted_project = project
+            response = await call_next(request)
+            response.headers['Cache-Control'] = 'no-store'
+            return response
         return await call_next(request)
+
+
+def _needs_browser(request: Request) -> bool:
+    path = request.scope['path']
+    if path in {'/', '/ui/login', '/api/v1/health'} or path.startswith(('/static/', '/api/v1/worker/')):
+        return False
+    # APK reads authenticate worker tokens in app_builds._authorize_read.
+    if (request.method == 'GET' and request.headers.get('authorization', '').lower().startswith('bearer ')
+            and re.fullmatch(r'/api/v1/projects/[^/]+/app-builds/[^/]+(?:/content)?', path)):
+        return False
+    return True
 
 
 def is_trusted_proxy(client_host: str, trusted_proxies: tuple[str, ...]) -> bool:

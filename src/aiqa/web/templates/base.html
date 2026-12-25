@@ -2,6 +2,7 @@
 <html lang="ko">
 <head>
   <meta charset="utf-8">
+  {% if request.state.hosted_project %}<meta name="aiqa-login" content="/ui/login">{% endif %}
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}AI QA{% endblock %}</title>
   <link rel="stylesheet" href="/static/app.css?v={{ ui_asset_version }}">
@@ -31,7 +32,7 @@
       <input id="project-search" type="search" name="q" value="{{ project_nav.search }}" placeholder="이 프로젝트의 케이스 검색">
       <input type="submit" class="secondary" value="검색">
     </form>
-    <a class="top-status" href="{{ project_nav.base }}/environments"><span class="dot"></span>로컬 API 접속 중</a>
+    <a class="top-status" href="{{ project_nav.base }}/environments"><span class="dot"></span>{{ "관리 서버" if request.state.hosted_project else "로컬 API" }} 접속 중</a>
   </header>
   {% endif %}
   {% elif request.url.path == "/ui/projects" %}

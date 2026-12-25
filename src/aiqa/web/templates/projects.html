@@ -11,6 +11,9 @@
     <a href="/ui/projects">활성</a>
     <a href="/ui/projects?archived=true">보관</a>
   </p>
+  {% if request.state.hosted_project %}
+  <form action="/ui/logout" method="post"><button class="secondary" type="submit">로그아웃</button></form>
+  {% else %}
   <form id="create-project" method="post" action="/api/v1/projects">
     <input name="name" aria-label="이름" required>
     <input name="key" aria-label="key" required>
@@ -18,6 +21,7 @@
     <input name="target" aria-label="대상" required>
     <input type="submit" value="만들기">
   </form>
+  {% endif %}
   <p id="create-error" role="alert"></p>
   <ul class="entries">
     {% for item in items %}

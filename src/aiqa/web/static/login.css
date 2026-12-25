@@ -1,0 +1,8 @@
+.login { min-height: 100vh; min-height: 100dvh; display: grid; place-items: center; padding: 20px; }
+.login main.panel { width: min(100%, 416px); margin: 0; padding: clamp(24px, 6vw, 40px); box-shadow: 0 10px 36px #2023300a; }
+.login h1 { margin: 24px 0 4px; font-size: 26px; }
+.login p { margin: 0 0 24px; color: #52596c; word-break: keep-all; }
+.login p[role=alert] { color: #9b293d; background: #fff1f3; padding: 12px; border-radius: 7px; }
+.login input, .login button { min-height: 46px; font-size: 16px; }
+.login button { width: 100%; margin-top: 8px; }
+.login :focus-visible { outline: 3px solid #6552c2; outline-offset: 3px; }

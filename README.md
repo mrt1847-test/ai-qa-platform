@@ -49,6 +49,8 @@ Web과 Android의 테스트를 자연어로 녹화하고, 저장된 동작을 �
 
 실행 PC가 꺼져 있어도 **관리 서버가 가동 중이고 필요한 증거가 서버에 저장·ACK된 경우** 저장본 조회·검토·승인이 가능합니다. 재녹화와 테스트 실행은 실행 자원이 연결돼 있어야 가능합니다. 관리 서버까지 같은 PC에서 껐다면 관리 화면도 사용할 수 없습니다.
 
+배포한 AIQA에는 Supabase에 등록한 이메일과 비밀번호로 로그인합니다. 첫 관리자는 [배포 준비 체크리스트](docs/managed-pc/HOSTED_SETUP_CHECKLIST.md)에 따라 등록합니다.
+
 상세 기준은 [Fly.io · Supabase · 워커 PC](docs/superpowers/specs/2026-11-20-render-supabase-worker-design.md)를 따릅니다.
 
 ## 에이전트와 AI 사용 원칙

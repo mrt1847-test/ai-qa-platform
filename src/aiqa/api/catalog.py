@@ -105,6 +105,12 @@ async def bundle_page(project_id: str, request: Request) -> HTMLResponse:
     return await _overview_screen(project_id, request, "bundles")
 
 
+def _visible_projects(request, archived, query):
+    scope = getattr(request.state, 'hosted_project', None)
+    items = list_projects(archived, query)
+    return items if scope is None else tuple(item for item in items if item.project_id == scope)
+
+
 @router.get("/projects")
 async def get_projects(request: Request) -> JSONResponse:
     archived = request.query_params.get("archived") == "true"
@@ -112,7 +118,7 @@ async def get_projects(request: Request) -> JSONResponse:
     if type(query) is not str:
         query = ""
     with _bound(request):
-        items = list_projects(archived, query)
+        items = _visible_projects(request, archived, query)
     return JSONResponse(status_code=200, content={"items": [_view_json(item) for item in items]})
 
 
@@ -133,7 +139,7 @@ async def project_page(request: Request) -> HTMLResponse:
     if type(query) is not str:
         query = ""
     with _bound(request):
-        items = list_projects(archived, query)
+        items = _visible_projects(request, archived, query)
     return render_template(
         request,
         "projects.html",

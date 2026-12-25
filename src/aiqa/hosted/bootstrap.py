@@ -53,9 +53,11 @@ def bootstrap_first_admin(store, *, issuer: str, subject: str, project: ProjectC
         return {'project_id': str(created.project_id), 'actor_id': str(actor_id)}
 
 
-def main(argv=None):
+def main(argv=None, *, transport=None):
     parser = argparse.ArgumentParser(description='Server operator: bootstrap the first hosted project/admin')
-    parser.add_argument('--subject', required=True, help='Exact verified OIDC sub, never an email guess')
+    identity = parser.add_mutually_exclusive_group(required=True)
+    identity.add_argument('--user-id', help='Supabase Authentication > Users > User UID')
+    identity.add_argument('--subject', help='Legacy OIDC only: exact verified subject')
     parser.add_argument('--project-key', required=True)
     parser.add_argument('--project-name', required=True)
     parser.add_argument('--target', choices=('android', 'web'), default='android')
@@ -63,14 +65,22 @@ def main(argv=None):
     store = None
     try:
         settings = validate_hosted_environment()
+        if settings.supabase_login and args.user_id:
+            from aiqa.security.supabase_auth import auth_issuer, verify_admin_user
+            issuer = auth_issuer(settings.supabase_url)
+            subject = verify_admin_user(issuer, settings.supabase_service_key, args.user_id, transport=transport)
+        elif settings.oidc and args.subject:
+            issuer, subject = settings.oidc.issuer, args.subject
+        else:
+            raise BootstrapRefused('Login provider and user identifier must match')
         store = open_store(StorageConfig.from_settings(settings))
         migrate_store(store)
-        result = bootstrap_first_admin(store, issuer=settings.oidc.issuer, subject=args.subject,
+        result = bootstrap_first_admin(store, issuer=issuer, subject=subject,
                                        project=ProjectCreate(args.project_name, args.project_key, '', args.target))
         print(json.dumps(result))
         return 0
     except Exception:
-        print('Hosted bootstrap failed; check configuration, verified subject and existing project/admin', file=sys.stderr)
+        print('Hosted bootstrap failed; check settings, confirmed user ID and existing project/admin', file=sys.stderr)
         return 1
     finally:
         if store is not None:

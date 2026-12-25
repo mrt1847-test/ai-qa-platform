@@ -2,14 +2,13 @@
 
 from __future__ import annotations
 
-import hashlib
 import hmac
-import secrets
 import sqlite3
 from dataclasses import dataclass
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 from uuid import UUID, uuid4
 
+from aiqa.api.hosted_session import issue_session
 from aiqa.config import AppSettings, PROFILE_HOSTED
 from aiqa.domain.projects import MembershipDenied, require_project_capability
 from aiqa.security.oidc import (
@@ -25,8 +24,6 @@ from aiqa.security.oidc import (
 )
 from aiqa.security.secrets import SecretUnavailable, ServerSecretResolver
 from aiqa.store.models import Actor, BrowserSession, Transaction
-
-_SESSION_TTL = timedelta(hours=8)
 
 
 @dataclass(frozen=True, slots=True)
@@ -238,31 +235,7 @@ def finalize_oidc_login(connection, config, reservation, claims, *, origin, now=
     if updated.rowcount != 1:
         raise OidcRejected('state was rejected')
 
-    session_id = uuid4()
-    csrf = secrets.token_urlsafe(32)
-    expires = instant + _SESSION_TTL
-    connection.execute(
-        """
-        INSERT INTO browser_sessions (
-            session_id, origin, csrf_hash, actor_id, project_scope, is_local_owner, expires_at
-        ) VALUES (?, ?, ?, ?, ?, 0, ?)
-        """,
-        (
-            str(session_id),
-            origin,
-            hashlib.sha256(csrf.encode("utf-8")).hexdigest(),
-            str(actor_id),
-            str(bound_project),
-            expires.isoformat(),
-        ),
-    )
-    return BrowserSession(
-        session_id=session_id,
-        origin=origin,
-        csrf_token=csrf,
-        actor=actor,
-        expires_at=expires.isoformat(),
-    )
+    return issue_session(connection, actor, origin, instant)
 
 
 def assert_route_capability(

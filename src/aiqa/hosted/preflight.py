@@ -12,6 +12,7 @@ from aiqa.config import AppSettings, SettingsError, load_settings
 from aiqa.security.environment_secrets import EnvironmentSecretBackend
 from aiqa.security.receipt_digest import EnvironmentReceiptKey, ReceiptKeyUnavailable
 from aiqa.security.secrets import SecretUnavailable
+from aiqa.security.supabase_auth import valid_publishable_key
 
 
 class HostedConfigurationError(ValueError):
@@ -50,10 +51,18 @@ def validate_hosted_environment(environ: Mapping[str, str] | None = None) -> App
     required = (
         'AIQA_PROFILE', 'AIQA_RUNTIME_ROOT', 'AIQA_PUBLIC_ORIGIN', 'AIQA_TRUSTED_PROXIES',
         'AIQA_DATABASE_URL', 'AIQA_ARTIFACT_BACKEND', 'AIQA_SUPABASE_URL',
-        'AIQA_SUPABASE_SERVICE_KEY', 'AIQA_SUPABASE_BUCKET', 'AIQA_OIDC_ISSUER',
-        'AIQA_OIDC_CLIENT_ID', 'AIQA_OIDC_AUDIENCE', 'AIQA_OIDC_AUTHORIZE_ENDPOINT',
-        'AIQA_OIDC_TOKEN_ENDPOINT', 'AIQA_HOSTED_SECRETS_JSON', 'AIQA_RECEIPT_HMAC_KEY',
+        'AIQA_SUPABASE_SERVICE_KEY', 'AIQA_SUPABASE_BUCKET', 'AIQA_RECEIPT_HMAC_KEY',
     )
+    urls = ('AIQA_PUBLIC_ORIGIN', 'AIQA_SUPABASE_URL')
+    legacy = any(name.startswith('AIQA_OIDC_') for name in source)
+    if legacy:
+        endpoints = ('AIQA_OIDC_ISSUER', 'AIQA_OIDC_AUTHORIZE_ENDPOINT', 'AIQA_OIDC_TOKEN_ENDPOINT')
+        urls += endpoints
+        required += endpoints + ('AIQA_OIDC_CLIENT_ID', 'AIQA_OIDC_AUDIENCE', 'AIQA_HOSTED_SECRETS_JSON')
+        if 'AIQA_SUPABASE_PUBLISHABLE_KEY' in source:
+            errors.append('AIQA_SUPABASE_PUBLISHABLE_KEY')
+    elif not valid_publishable_key(source.get('AIQA_SUPABASE_PUBLISHABLE_KEY')):
+        errors.append('AIQA_SUPABASE_PUBLISHABLE_KEY')
     for name in required:
         if type(source.get(name)) is not str or not source[name].strip():
             errors.append(name)
@@ -65,13 +74,13 @@ def validate_hosted_environment(environ: Mapping[str, str] | None = None) -> App
         errors.append('AIQA_DATABASE_BACKEND')
     if not _database(source.get('AIQA_DATABASE_URL', '')):
         errors.append('AIQA_DATABASE_URL')
-    for name in ('AIQA_PUBLIC_ORIGIN', 'AIQA_SUPABASE_URL', 'AIQA_OIDC_ISSUER',
-                 'AIQA_OIDC_AUTHORIZE_ENDPOINT', 'AIQA_OIDC_TOKEN_ENDPOINT'):
+    for name in urls:
         if not _https(source.get(name, ''), origin=name in {'AIQA_PUBLIC_ORIGIN', 'AIQA_SUPABASE_URL'}):
             errors.append(name)
     if re.fullmatch(r'[A-Za-z0-9_-]{1,100}', source.get('AIQA_SUPABASE_BUCKET', '')) is None:
         errors.append('AIQA_SUPABASE_BUCKET')
-    if any(char in source.get('AIQA_SUPABASE_SERVICE_KEY', '') for char in '\r\n'):
+    if (source.get('AIQA_SUPABASE_SERVICE_KEY', '').startswith('sb_publishable_')
+            or any(char in source.get('AIQA_SUPABASE_SERVICE_KEY', '') for char in '\r\n')):
         errors.append('AIQA_SUPABASE_SERVICE_KEY')
     try:
         entries = source.get('AIQA_TRUSTED_PROXIES', '').split(',')
@@ -89,7 +98,7 @@ def validate_hosted_environment(environ: Mapping[str, str] | None = None) -> App
     try:
         account = source.get('AIQA_SECRET_ACCOUNT', 'aiqa-server')
         backend = EnvironmentSecretBackend(account, environ=source)
-        if len(backend.read(f'AIQA/{account}/oidc/client_secret')) < 8:
+        if legacy and len(backend.read(f'AIQA/{account}/oidc/client_secret')) < 8:
             raise SecretUnavailable('OIDC client secret is unavailable')
     except (SecretUnavailable, OSError):
         errors.append('AIQA_HOSTED_SECRETS_JSON')

@@ -1,6 +1,6 @@
 # Next Actions
 
-Updated: **2026-11-27 (Asia/Seoul)** — [Fly.io · Supabase · 워커 PC](docs/superpowers/specs/2026-11-20-render-supabase-worker-design.md)가 현재 배치다. 웹·API는 잠들지 않는 Fly.io 머신 한 대, 데이터와 녹화 파일은 Supabase, Android 에뮬레이터는 워커 PC 한 대다. 접속은 브라우저만 하고 집 IP는 열지 않는다. 상용 기기 팜은 나중 선택이다.
+Updated: **2026-12-25 (Asia/Seoul)** — [Fly.io · Supabase · 워커 PC](docs/superpowers/specs/2026-11-20-render-supabase-worker-design.md)가 현재 배치다. 웹·API는 잠들지 않는 Fly.io 머신 한 대, 이메일 로그인과 데이터, 녹화 파일은 Supabase, Android 에뮬레이터는 워커 PC 한 대다. 접속은 브라우저만 하고 집 IP는 열지 않는다. 상용 기기 팜은 나중 선택이다.
 
 실행 PC offline에도 서버에 commit/ACK된 녹화 조회·검토·승인은 가능하다. 재녹화·trial·정식/묶음·재실행·기기 진단은 불가하며 재연결 후 사용자가 명시 실행한다. 필수 증거/기존 OFF trial/승인 불변성은 유지한다. [정상 진입점 보완](docs/managed-pc/ENTRY_COMPLETION_TASKS.md) RX-63~71의 기존 증거는 보존한다. QA 결과·워커 정리·실제 driver의 남은 연결은 [RX-72~78](docs/managed-pc/RESULTS_AND_NATIVE_TASKS.md)에서 먼저 구현한다.
 
@@ -8,9 +8,9 @@ Updated: **2026-11-27 (Asia/Seoul)** — [Fly.io · Supabase · 워커 PC](docs/
 
 ## Current
 
-**HS-4 실제 Linux/Fly/OIDC 설정·수용.** 계정 없이 준비할 HS-2~6의 코드는 구현했다. 다음은 [사용자 준비 체크리스트](docs/managed-pc/HOSTED_SETUP_CHECKLIST.md)와 [운영 절차](docs/managed-pc/FLY_HOSTED_RUNBOOK.md) 1→2a→2b→3절이다. Fly/Supabase/OIDC 계정·실제 설정을 준비한 뒤 진행한다. 이 상태는 기능 코드가 없다는 뜻이 아니다.
+**HS-4 실제 Fly 배포와 Supabase 로그인 확인**. [사용자 준비 체크리스트](docs/managed-pc/HOSTED_SETUP_CHECKLIST.md)와 [운영 절차](docs/managed-pc/FLY_HOSTED_RUNBOOK.md) 1→2a→2b→3절을 따른다. 새 이미지로 빌드하고 첫 관리자 등록에 Supabase User UID를 사용한다. 등록된 이메일과 비밀번호로 개요 진입과 로그아웃을 확인한다. 별도 OIDC 앱은 필요 없다.
 
-완료 코드와 제약은 [HS-2 Postgres](docs/validation/tasks/HS-2.md), [HS-3 private Storage](docs/validation/tasks/HS-3.md), [HS-4 Fly/OIDC](docs/validation/tasks/HS-4.md), [HS-5 outbound worker](docs/validation/tasks/HS-5.md), [HS-6 합성 여정](docs/validation/tasks/HS-6.md)에 있다. HS-2는 실제 임시 Postgres 29개, HS-3/키 참조 집중 77개, JS 60개를 확인했다. 실제 Linux 빌드/클라우드 배포/운영 IdP/다른 네트워크·PC 전원 종료 수용은 하지 않았다. 코드/fixture 완료를 이 수용으로 바꾸지 않는다. 기존 로컬 DB 이관·구매·배포를 자동 수행하지 않는다.
+완료 코드와 제약은 [HS-2 Postgres](docs/validation/tasks/HS-2.md), [HS-3 private Storage](docs/validation/tasks/HS-3.md), [HS-4 Fly/Supabase Auth](docs/validation/tasks/HS-4.md), [HS-5 outbound worker](docs/validation/tasks/HS-5.md), [HS-6 합성 여정](docs/validation/tasks/HS-6.md)에 있다. HS-2는 실제 임시 Postgres 29개, HS-3/키 참조 집중 77개, JS 60개를 확인했다. 실제 Linux 빌드/클라우드 배포/실계정 로그인/다른 네트워크·PC 전원 종료 수용은 하지 않았다. 코드/fixture 완료를 이 수용으로 바꾸지 않는다. 기존 로컬 DB 이관·구매·배포를 자동 수행하지 않는다.
 
 ## Next
 
@@ -31,7 +31,7 @@ HS-2/3은 코드 완료, HS-4/5는 배포 준비 코드 완료, HS-6은 합성 �
 
 | 대상 | 상태·재개 조건 | 막히는 범위 |
 |---|---|---|
-| 독립 관리 서버 | 집 Windows 공개는 사용하지 않는다. HS-1~6 준비 코드/합성 경로 완료. 현재는 HS-4 실제 설정이며 [준비 체크리스트](docs/managed-pc/HOSTED_SETUP_CHECKLIST.md)를 따른다. 이전 [RX-21](docs/validation/tasks/RX-21.md) 기록은 보존 | Fly.io·Supabase·OIDC 실제 배포 수용 |
+| 독립 관리 서버 | 집 Windows 공개는 사용하지 않는다. HS-1~6 준비 코드/합성 경로 완료. 현재는 HS-4 실제 설정이며 [준비 체크리스트](docs/managed-pc/HOSTED_SETUP_CHECKLIST.md)를 따른다. 이전 [RX-21](docs/validation/tasks/RX-21.md) 기록은 보존 | Fly.io·Supabase Auth 실제 배포 수용 |
 | Android·모델 키 | [AD-01](docs/validation/tasks/AD-01.md)·[RX-44](docs/validation/tasks/RX-44.md)·[RX-45](docs/validation/tasks/RX-45.md)·[RX-46](docs/validation/tasks/RX-46.md) 완료. **운영 모델 키**·독립 호스트 확인 시 RX-23 | 운영 키를 쓰는 Android 녹화·재생 최종 수용 |
 | Web VM | 지원 VM·테스트 대상 준비 후 [RX-22](docs/validation/tasks/RX-22.md)/[RX-24](docs/managed-pc/ACCEPTANCE_TASKS.md#rx-24). RX-42·RX-60·RX-61 fixture 완료 | Web 실환경 및 양쪽 전원 종료 수용 |
 | 장애·경합 검증 | 다른 접속 PC, 승인된 전원/통신 단절, 추가 워커와 공유 테스트 자원 준비 시 RX-25~27. RX-62 fixture 완료 | 실제 전원 종료·불명 행동·두 워커 수용 |

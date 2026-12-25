@@ -54,6 +54,7 @@ def create_app(
     secret_backend: SecretBackend | None = None,
     oidc_idp: FixtureIdP | None = None,
     oidc_token_transport=None,
+    supabase_auth_transport=None,
     model_provider: ProviderHttpPort | None = None,
 ) -> FastAPI:
     resolved = load_settings() if settings is None else settings
@@ -64,6 +65,7 @@ def create_app(
     configure_active_slots(resolved.max_active_slots)
     application = FastAPI(title="AI QA", version="0.0.0")
     application.state.settings = resolved
+    application.state.supabase_auth_transport = supabase_auth_transport
     application.state.secret_resolver = build_server_secret_resolver(
         resolved, backend=secret_backend
     )
@@ -133,4 +135,8 @@ def create_app(
     application.add_api_route(
         "/ui/login", render_hosted_login, methods=["GET"], response_class=HTMLResponse
     )
+    if resolved.supabase_login:
+        from aiqa.api.password_login import post_password, post_logout
+        application.add_api_route("/ui/login", post_password, methods=["POST"], response_class=HTMLResponse)
+        application.add_api_route("/ui/logout", post_logout, methods=["POST"])
     return application

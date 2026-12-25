@@ -9,11 +9,11 @@ from pathlib import Path
 from urllib.parse import urlencode
 
 from fastapi import FastAPI, Request
-from fastapi.responses import HTMLResponse, Response
+from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from starlette.templating import Jinja2Templates
 
 _PACKAGE = "aiqa.web"
-_UI_ASSET_VERSION = "20261223-tc-catalog"
+_UI_ASSET_VERSION = "20261225-supabase-login"
 _templates: Jinja2Templates | None = None
 
 
@@ -48,6 +48,12 @@ def _jinja() -> Jinja2Templates:
 def render_bootstrap(request: Request) -> Response:
     from aiqa.api.app import health
 
+    if request.app.state.settings.supabase_login:
+        from aiqa.api.hosted_session import session_project
+        from aiqa.security.supabase_auth import auth_issuer
+        project = session_project(request, auth_issuer(request.app.state.settings.supabase_url))
+        target = f"/ui/projects/{project}/overview" if project else hosted_login_path()
+        return RedirectResponse(target, status_code=303, headers={"Cache-Control": "no-store"})
     try:
         payload = health()
     except Exception:
@@ -66,13 +72,25 @@ def render_bootstrap(request: Request) -> Response:
 
 
 def hosted_login_path() -> str:
-    """UI entry for hosted OIDC. Local bootstrap nonce stays on the local profile."""
+    """UI entry for hosted login. Local bootstrap stays on the local profile."""
 
     return "/ui/login"
 
 
+def password_page(request: Request, status=200, message="") -> HTMLResponse:
+    selected = request.query_params.get("project_id")
+    action = hosted_login_path()
+    if selected is not None:
+        action += "?" + urlencode({"project_id": selected})
+    return _jinja().TemplateResponse(
+        request, "login.html", {"action": action, "error": message}, status_code=status,
+        headers={"Cache-Control": "no-store", "Referrer-Policy": "same-origin",
+                 "Content-Security-Policy": "default-src 'none'; style-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"},
+    )
+
+
 def render_hosted_login(request: Request) -> HTMLResponse:
-    """Hosted browser login: start OIDC and follow the registered redirect URI."""
+    """Render only the configured hosted provider."""
 
     from html import escape
 
@@ -80,6 +98,8 @@ def render_hosted_login(request: Request) -> HTMLResponse:
     profile = getattr(settings, "profile", "local")
     if profile != "hosted":
         return HTMLResponse(status_code=403, content="hosted login only")
+    if settings.supabase_login:
+        return password_page(request)
     project_id = escape(str(request.query_params.get("project_id") or ""))
     return HTMLResponse(
         content=(

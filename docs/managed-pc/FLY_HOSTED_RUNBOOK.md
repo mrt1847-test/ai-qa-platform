@@ -1,6 +1,6 @@
 # Fly 서버와 Android 워커 준비
 
-2026-11-25. 이 파일의 명령은 운영자가 계정·키를 준비한 뒤 직접 실행하는 절차다. 이번 구현에서 계정 생성, 배포, 유료 호출은 하지 않았다. Docker/WSL 배포판이 없는 Windows 환경에서는 Linux 이미지 빌드 성공으로 기록하지 않는다. `preflight` 성공은 설정의 오프라인 검사이며 DB 접속·private bucket 정책·로그인·녹화 성공이 아니다.
+2026-12-25. 이 파일의 명령은 운영자가 계정·키를 준비한 뒤 직접 실행하는 절차다. 이번 구현에서 계정 생성, 배포, 유료 호출은 하지 않았다. Docker/WSL 배포판이 없는 Windows 환경에서는 Linux 이미지 빌드 성공으로 기록하지 않는다. `preflight` 성공은 설정의 오프라인 검사이며 DB 접속·private bucket 정책·로그인·녹화 성공이 아니다.
 
 서버는 API만 실행한다. 단일 Fly 머신은 유휴 시간에도 켜 두고, 상태는 Postgres와 private Storage에 둔다. `/tmp/aiqa`는 지워도 되는 캐시다. 기존 로컬 SQLite/DPAPI DB를 복사하거나 초기화하지 않는다. 워커는 서버로 HTTPS 연결만 열며 집 라우터의 포트를 열지 않는다.
 
@@ -8,16 +8,16 @@
 
 HS-2 Postgres와 HS-3 원격 artifact 배선을 함께 포함해야 한다. `AIQA_DATABASE_URL`이 없거나 TLS가 꺼져 있거나 `AIQA_ARTIFACT_BACKEND`가 `supabase`가 아니면 hosted entry가 시작을 거절한다. 기존 `aiqa.launcher start` 대신 `python -m aiqa.hosted.entry`를 쓴다. Uvicorn은 `0.0.0.0:8000`에 API 한 프로세스를 띄우며 자체 forwarded-header 처리를 끈다. 기존 HTTPS middleware가 실제 연결 peer와 `X-Forwarded-Proto: https`를 확인한다.
 
-OIDC는 표준 authorization-code+PKCE, **RS256 ID token과 `client_secret_post`**를 지원한다. IdP에서 confidential client의 인증 방식을 `client_secret_post`로 등록하고 metadata에 이를 광고해야 한다. issuer discovery의 issuer/token endpoint가 설정과 정확히 같아야 하며 JWKS 주소는 승인된 issuer metadata에서만 읽는다. issuer 끝의 `/`도 보존한다. ID token audience는 client ID와 설정 audience를 포함해야 하며 미승인 추가 audience는 거절한다. 보통 ID token의 audience인 client ID를 두 설정에 동일하게 쓴다. nonce는 로그인 DB 상태와 대조한다. 서명 알고리즘을 토큰에서 선택하거나 JWT 검증을 해제하지 않는다. JWKS는 최대 32개/300초 캐시, unknown-kid 강제 갱신은 10초 간격으로 제한한다. 인증 응답은 256 KiB/토큰은 64 KiB로 제한하고 모든 HTTP는 TLS 확인·redirect 금지·10초 timeout을 쓴다. 실제 IdP 호환성은 배포 수용에서 확인한다. [OIDC Core ID Token Validation](https://openid.net/specs/openid-connect-core-1_0.html#IDTokenValidation), [PyJWT verification guidance](https://pyjwt.readthedocs.io/en/stable/api.html#jwt.decode) 기준이다.
+새 배포는 [Supabase 이메일·비밀번호 로그인](https://supabase.com/docs/guides/auth/passwords)을 사용한다. 인증은 Supabase가 담당하고 AIQA는 확인된 사용자 ID와 프로젝트 권한을 대조한다. 별도 로그인 앱이나 콜백 등록은 필요 없다. 기존 OIDC 배포는 기존 설정을 유지할 수 있다. 두 설정을 섞으면 기동을 거부한다. 기존 계정은 이메일로 자동 연결되지 않으므로 이미 운영 중인 프로젝트에서는 인증 설정만 교체하지 않는다.
 
 ## 1. 사용자 계정과 비밀
 
-1. Fly.io 조직/앱, Supabase 프로젝트, 승인된 OIDC 앱을 준비한다. 하나의 유료 상시 Fly 머신을 선택한다. 자동 결제·구매·배포는 이 작업에서 하지 않았다.
+1. Fly.io 조직과 Supabase 프로젝트를 준비한다. Fly 머신은 한 대를 상시 가동한다.
 2. Supabase의 새 운영 Postgres 연결 문자열과 private bucket `private-evidence`를 준비한다. DB TLS를 활성화하고 가능하면 `sslmode=verify-full` 및 올바른 신뢰 CA를 사용한다. 기존 로컬 DB는 옮기지 않는다. bucket 공개 접근은 끄고 서버 service key만 접근시킨다.
-3. OIDC callback을 `https://<app>.fly.dev/api/v1/auth/oidc/callback`으로 등록한다. 운영자 계정의 정확한 issuer와 `sub`를 IdP 관리자 화면/검증된 토큰에서 확인한다. 이메일을 `sub`로 추측하지 않는다.
-4. [HOSTED_SECRETS](HOSTED_SECRETS.md)의 방식으로 `AIQA_HOSTED_SECRETS_JSON`의 OIDC 항목과 고정 `AIQA_RECEIPT_HMAC_KEY`를 준비한다. receipt 키는 32 random bytes의 표준 base64이며 재배포/복원 때 보존한다. 모델 키 target은 첫 프로젝트 UUID를 받은 뒤 추가한다.
+3. 같은 Supabase 프로젝트에서 이메일 로그인을 활성화하고 Authentication → Users → Add user → Create new user에서 관리자 본인의 이메일과 비밀번호를 등록한다. 본인 소유 주소만 자동 확인하거나 이메일 인증을 완료한다. 만든 계정의 **User UID**를 복사해 둔다. 첫 관리자 지정에 사용한다. 공개 가입이 필요 없다면 신규 가입을 끈다.
+4. 프로젝트 URL과 [Settings → API Keys](https://supabase.com/docs/guides/getting-started/api-keys)에서 로그인용 Publishable key(`sb_publishable_…`), 서버 전용 Secret key(`sb_secret_…`)를 준비한다. 서버 전용 키는 비공개 파일과 관리자 등록 시 계정 조회에 쓰인다. `AIQA_HOSTED_SECRETS_JSON`은 처음에 `{}`로 두고 모델 키는 프로젝트 생성 뒤에 추가한다. `AIQA_RECEIPT_HMAC_KEY`는 아래에서 한 번만 생성하고 복원과 재배포 때 보존한다.
 
-Fly secrets에 넣을 이름은 `AIQA_DATABASE_URL`, `AIQA_SUPABASE_URL`, `AIQA_SUPABASE_SERVICE_KEY`, `AIQA_HOSTED_SECRETS_JSON`, `AIQA_RECEIPT_HMAC_KEY`다. 값은 이미지, Docker ARG/ENV, fly.toml, 저장소, argv, 채팅, shell history에 쓰지 않는다. **아직 import/stage하지 않는다. 먼저 2절의 비밀 없는 proxy 관찰 배포를 완료한다.**
+Fly secrets에 넣을 이름은 `AIQA_DATABASE_URL`, `AIQA_SUPABASE_URL`, `AIQA_SUPABASE_SERVICE_KEY`, `AIQA_SUPABASE_PUBLISHABLE_KEY`, `AIQA_HOSTED_SECRETS_JSON`, `AIQA_RECEIPT_HMAC_KEY`다. 값은 이미지, Docker ARG/ENV, fly.toml, 저장소, argv, 채팅, shell history에 쓰지 않는다. **아직 import/stage하지 않는다. 먼저 2절의 비밀 없는 proxy 관찰 배포를 완료한다.**
 
 PowerShell 7.1 이상에서 아래는 저장소 밖의 권한 제한 폴더에 첫 비밀 파일을 실제로 만든다. 이미 있는 파일은 덮어쓰지 않으며 receipt 키는 최초 한 번만 생성한다. transcript/화면 녹화를 끄고 승인된 운영자 세션에서 실행한다. 원문은 `Read-Host -MaskInput`으로 입력하며 명령줄에 붙여 넣지 않는다.
 
@@ -33,9 +33,8 @@ $serverSecrets = [ordered]@{
   AIQA_DATABASE_URL = (Read-Host -MaskInput 'Postgres TLS connection URL')
   AIQA_SUPABASE_URL = (Read-Host -MaskInput 'Supabase project HTTPS URL')
   AIQA_SUPABASE_SERVICE_KEY = (Read-Host -MaskInput 'Supabase server service key')
-  AIQA_HOSTED_SECRETS_JSON = (@{
-    'AIQA/aiqa-server/oidc/client_secret' = (Read-Host -MaskInput 'OIDC client secret')
-  } | ConvertTo-Json -Compress)
+  AIQA_SUPABASE_PUBLISHABLE_KEY = (Read-Host -MaskInput 'Supabase publishable key')
+  AIQA_HOSTED_SECRETS_JSON = '{}'
   AIQA_RECEIPT_HMAC_KEY = [Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
 }
 $secretLines = foreach ($name in $serverSecrets.Keys) {
@@ -47,7 +46,7 @@ $secretLines = foreach ($name in $serverSecrets.Keys) {
 $serverSecrets = $null; $secretLines = $null; $value = $null
 ```
 
-파일은 **한 줄에 `NAME=VALUE`**, `export`/값 바깥 따옴표 없이 UTF-8로 쓴다. `AIQA_HOSTED_SECRETS_JSON`은 중괄호와 JSON 문자열 따옴표를 포함한 compact JSON 한 줄이다. `=`가 포함된 URL/base64 값은 그대로 둔다. 이 파일은 Fly stdin용이고, 위 다섯 이름만으로는 Docker의 전체 hosted 설정 파일이 되지 않는다. receipt 키와 각 revision의 키는 승인된 비밀 보관소에도 복구 가능하게 보존한다.
+파일은 **한 줄에 `NAME=VALUE`**, `export`/값 바깥 따옴표 없이 UTF-8로 쓴다. `AIQA_HOSTED_SECRETS_JSON`은 중괄호와 JSON 문자열 따옴표를 포함한 compact JSON 한 줄이다. `=`가 포함된 URL/base64 값은 그대로 둔다. 이 파일은 Fly stdin용이고, 위 여섯 이름만으로는 Docker의 전체 hosted 설정 파일이 되지 않는다. receipt 키와 각 revision의 키는 승인된 비밀 보관소에도 복구 가능하게 보존한다.
 
 ## 2. 이미지와 Fly 구성
 
@@ -61,13 +60,13 @@ Copy-Item -LiteralPath fly.toml.example -Destination fly.toml
 Copy-Item -LiteralPath deploy/fly-proxy-probe.toml.example -Destination fly.proxy-probe.toml
 ```
 
-두 파일의 `app`을 `$appName` 값으로, `primary_region`을 같은 선택 지역으로 편집한다. 정상 `fly.toml`에는 origin/OIDC를 채우되 proxy placeholder는 다음 관찰 뒤에 채운다. `AIQA_HOST`는 설정하지 않는다. `AIQA_PORT=8000`과 Fly internal_port를 일치시킨다. [앱 생성](https://fly.io/docs/flyctl/apps-create/), [Fly public services](https://fly.io/docs/networking/services/) 기준이다.
+두 파일의 `app`을 `$appName` 값으로, `primary_region`을 같은 선택 지역으로 편집한다. 정상 `fly.toml`에는 공개 주소를 채우되 proxy placeholder는 다음 관찰 뒤에 채운다. `AIQA_HOST`는 설정하지 않는다. `AIQA_PORT=8000`과 Fly internal_port를 일치시킨다. [앱 생성](https://fly.io/docs/flyctl/apps-create/), [Fly public services](https://fly.io/docs/networking/services/) 기준이다.
 
 ### 2a. 비밀 없는 첫 배포에서 실제 socket peer 관찰
 
-정상 entry는 신뢰 peer를 필수로 요구한다. 이 선행 조건은 **동일 앱/지역/서비스의 임시 진단 프로세스**로 해결한다. `fly.proxy-probe.toml`에는 환경 비밀·OIDC·DB·migration·health check가 없고, `app` 프로세스만 `aiqa.hosted.proxy_probe`로 실행한다. 진단은 `0.0.0.0:8000`의 kernel socket peer IP 최근 64개만 `/tmp/aiqa-proxy-peers.json`에 저장한다. HTTP 요청의 path/header/body를 읽지 않으며 어떤 경로에도 고정 빈 503만 응답한다. API·인증·DB를 import하지 않는다. 정상 API의 HTTPS 정책은 바뀌지 않는다. [Fly process command](https://fly.io/docs/launch/processes/)는 이미지 CMD를 대체한다.
+정상 entry는 신뢰 peer를 필수로 요구한다. 이 선행 조건은 **동일 앱/지역/서비스의 임시 진단 프로세스**로 해결한다. `fly.proxy-probe.toml`에는 환경 비밀·인증 설정·DB·migration·health check가 없고, `app` 프로세스만 `aiqa.hosted.proxy_probe`로 실행한다. 진단은 `0.0.0.0:8000`의 kernel socket peer IP 최근 64개만 `/tmp/aiqa-proxy-peers.json`에 저장한다. HTTP 요청의 path/header/body를 읽지 않으며 어떤 경로에도 고정 빈 503만 응답한다. API·인증·DB를 import하지 않는다. 정상 API의 HTTPS 정책은 바뀌지 않는다. [Fly process command](https://fly.io/docs/launch/processes/)는 이미지 CMD를 대체한다.
 
-**새 앱에서만 실행한다.** `fly secrets list`가 staged를 포함해 비어 있어야 한다. 기존 운영 앱을 진단으로 재배포하지 않는다. 다음 명령 전에 1절 파일을 Fly에 import하지 않는다. 모듈도 알려진 서버 secret/OIDC 환경이 있으면 시작을 거절한다.
+**새 앱에서만 실행한다.** `fly secrets list`가 staged를 포함해 비어 있어야 한다. 기존 운영 앱을 진단으로 재배포하지 않는다. 다음 명령 전에 1절 파일을 Fly에 import하지 않는다. 모듈도 알려진 서버 secret/인증 환경이 있으면 시작을 거절한다.
 
 ```powershell
 fly secrets list --app $appName
@@ -93,7 +92,7 @@ SSH에서 파일을 다시 읽어 외부 요청 때 추가된 peer만 확인한�
 
 진단 배포를 계속 운영하지 않는다. 확인 뒤 바로 다음 정상 배포로 대체한다. 준비를 중단하면 `fly machine stop <diagnostic-machine-id> --app $appName`으로 진단 머신을 정지한다. 실패한 관찰을 wildcard 허용으로 우회하지 않는다. Fly는 socket peer의 고정 주소를 계약하지 않으므로 이 관찰은 현재 경로의 수용 자료이며 주소 변경 때 정상 API가 거절하면 운영자가 지원과 함께 확인·갱신한다. 최소 IPv4 /24 또는 IPv6 /96보다 넓은 CIDR, `*`, 전체 private network는 preflight가 거절한다.
 
-Docker 사용 가능한 Linux/CI에서 먼저 실행한다. 전체 환경 변수는 `deploy/hosted.env.example`을 저장소 밖에 복사해 구성한다. Fly secrets import용 5줄 파일과 달리 아래 Docker 검사에는 공개 설정도 함께 필요하다:
+Docker 사용 가능한 Linux/CI에서 먼저 실행한다. 전체 환경 변수는 `deploy/hosted.env.example`을 저장소 밖에 복사해 구성한다. Fly secrets import용 6줄 파일과 달리 아래 Docker 검사에는 공개 설정도 함께 필요하다.
 
 ```sh
 docker build --pull -t aiqa-hosted:check .
@@ -101,9 +100,9 @@ docker run --rm --entrypoint python aiqa-hosted:check -c 'import aiqa.api.app, a
 docker run --rm --env-file /secure/path/hosted.env aiqa-hosted:check python -m aiqa.hosted.preflight
 ```
 
-위 `/secure/path/hosted.env`는 Linux/CI 운영자가 별도로 만드는 파일이며 저장소 제공 파일이 아니다. `fly.toml`의 `[env]` 항목을 `NAME=VALUE` 한 줄씩 옮기고 1절 다섯 비밀 줄을 더해 전체 설정을 만든다. TOML 섹션/주석/바깥 따옴표는 넣지 않는다. 이미지에는 source, migrations, pyproject와 **pinned Mobile-Agent manifest/원본 3개 Python 파일/LICENSE**만 복사하며 계정 비밀은 런타임에 주입한다. Docker smoke는 Fly peer 경로를 증명하지 않는다.
+위 `/secure/path/hosted.env`는 Linux/CI 운영자가 별도로 만드는 파일이며 저장소 제공 파일이 아니다. `fly.toml`의 `[env]` 항목을 `NAME=VALUE` 한 줄씩 옮기고 1절 여섯 비밀 줄을 더해 전체 설정을 만든다. TOML 섹션/주석/바깥 따옴표는 넣지 않는다. 이미지에는 source, migrations, pyproject와 **pinned Mobile-Agent manifest/원본 3개 Python 파일/LICENSE**만 복사하며 계정 비밀은 런타임에 주입한다. Docker smoke는 Fly peer 경로를 증명하지 않는다.
 
-실제 기동은 위와 같은 env-file에서 DB/Storage/IdP가 준비된 뒤 실행한다. 호스트에 공개 포트를 먼저 열지 말고 `docker run --rm -p 127.0.0.1:8000:8000 --env-file /secure/path/hosted.env aiqa-hosted:check`로 시작한다. HTTP health 요청도 hosted proxy 정책을 따른다. Fly 서비스의 TCP liveness가 통과해도 로그인/worker/모델 준비가 증명되지 않는다.
+실제 기동은 위와 같은 env-file에서 DB/Storage/Auth가 준비된 뒤 실행한다. 호스트에 공개 포트를 먼저 열지 말고 `docker run --rm -p 127.0.0.1:8000:8000 --env-file /secure/path/hosted.env aiqa-hosted:check`로 시작한다. HTTP health 요청도 hosted proxy 정책을 따른다. Fly 서비스의 TCP liveness가 통과해도 로그인/worker/모델 준비가 증명되지 않는다.
 
 ### 2b. 정상 API로 전환하고 비밀 주입
 
@@ -127,17 +126,19 @@ fly checks list --app $appName
 
 ## 3. 첫 프로젝트와 관리자
 
-운영자만 Fly 서버 shell에서 실행한다. `--subject`는 위에서 검증한 본인 OIDC `sub`다. 이 CLI에는 key 원문 인수가 없고 HTTP 진입점도 없다. 서버 운영자 권한 자체가 신뢰 경계다.
+운영자만 Fly 서버 셸에서 실행한다. `<app>`을 앱 이름으로, `<user-uid>`를 1절에서 복사한 **Supabase User UID**로 바꾼다. 사용자 비밀번호는 이 명령에 입력하지 않는다.
 
 ```sh
 fly ssh console --app <app>
 python -B -m aiqa.hosted.preflight
-python -B -m aiqa.hosted.bootstrap --subject '<verified-sub>' --project-key android --project-name 'Android QA' --target android
+python -B -m aiqa.hosted.bootstrap --user-id '<user-uid>' --project-key android --project-name 'Android QA' --target android
 ```
 
-출력의 `project_id`, `actor_id`를 보관한다. project/domain audit, OIDC identity, 활성 admin membership은 같은 트랜잭션으로 생성한다. 동일 인수의 재실행은 멱등이다. 기존 프로젝트에 다른 identity를 덮어씌우거나 admin으로 승격하지 않는다. 현재 초기화 CLI는 첫 프로젝트·첫 관리자만 지원한다. 추가 구성원 관리 UI/CLI는 제공하지 않으며, 임의 SQL로 권한을 부여하는 절차를 이 안내의 완료로 처리하지 않는다. `https://<app>.fly.dev/ui/login?project_id=<project-id>`에서 실제 IdP 로그인과 Secure cookie를 검증한다.
+서버는 해당 Supabase 프로젝트에 인증이 끝난 사용자가 있는지 확인한 뒤 첫 프로젝트와 관리자 권한을 함께 저장한다. 출력 중 `project_id`는 워커 등록에 쓰는 프로젝트 ID이고 `actor_id`는 AIQA 내부 사용자 ID다. 같은 인수로 다시 실행해도 중복 생성되지 않는다. 이 명령은 기존 관리자를 변경하거나 새 구성원을 추가하지 않는다.
 
-모델 key target에 이 project UUID와 새 ref UUID/revision=1을 넣는다. 새 ref UUID는 PowerShell `[guid]::NewGuid().ToString()`으로 만든다. 권한 제한 폴더의 `fly-secrets.env`를 편집해 기존 `AIQA_HOSTED_SECRETS_JSON` 한 줄에 [정확한 target 형식](HOSTED_SECRETS.md)을 추가하고 OIDC 항목·receipt 키·다른 revision은 보존한다. 2b의 stdin import `--stage`와 **정상 config** deploy를 다시 수행한다. [기존 서버 CLI](HOSTED_SECRETS.md)의 `aiqa.security.provision_hosted_secret`으로 metadata를 등록한 후 **설정 화면에서 등록된 키 참조로 모델 연결**을 만든다. 모델 이름/역할 authoring/endpoint를 확인하며 원문 키 입력 폼은 hosted에서 사용하지 않는다. 이 설정 단계는 모델 호출을 하지 않는다. 녹화 저장→사람 승인, replay AI0와 healing 기본 OFF를 유지한다.
+브라우저에서 `https://<app>.fly.dev/`를 열고 등록한 이메일과 비밀번호를 입력한다. 로그인하면 권한이 있는 프로젝트 개요가 열린다. 별도로 프로젝트 ID를 입력할 필요가 없다. 로그아웃 후 프로젝트 주소를 다시 열면 로그인 화면으로 돌아오는지 확인한다. 인증 실패가 반복되면 이메일 인증 상태, 두 키의 역할, 프로젝트 URL과 관리자 등록에 사용한 UID가 같은 Supabase 프로젝트에 속하는지 확인한다.
+
+모델 key target에 이 project UUID와 새 ref UUID/revision=1을 넣는다. 새 ref UUID는 PowerShell `[guid]::NewGuid().ToString()`으로 만든다. 권한 제한 폴더의 `fly-secrets.env`를 편집해 기존 `AIQA_HOSTED_SECRETS_JSON` 한 줄에 [정확한 target 형식](HOSTED_SECRETS.md)을 추가하고 receipt 키·다른 revision은 보존한다. 2b의 stdin import `--stage`와 **정상 config** deploy를 다시 수행한다. [기존 서버 CLI](HOSTED_SECRETS.md)의 `aiqa.security.provision_hosted_secret`으로 metadata를 등록한 후 **설정 화면에서 등록된 키 참조로 모델 연결**을 만든다. 모델 이름/역할 authoring/endpoint를 확인하며 원문 키 입력 폼은 hosted에서 사용하지 않는다. 이 설정 단계는 모델 호출을 하지 않는다. 녹화 저장→사람 승인, replay AI0와 healing 기본 OFF를 유지한다.
 
 ## 4. Android 워커 등록
 
@@ -177,7 +178,7 @@ $code = $null; $body = $null; $reply = $null
 
 `Read-Host -MaskInput`은 PowerShell 7.1 이상을 사용한다. token은 기존 계약상 기본 24시간이며 만료/취소 때 새 code를 발급한다. token이나 enrollment response를 로그/스크린샷/파일에 남기지 않는다. 분실한 응답을 성공으로 가정하지 말고 admin에서 해당 worker credential을 취소하고 새 code를 발급한다. 이 세션을 닫으면 token 환경값도 없어진다.
 
-runner는 OS 실행에 필요한 환경과 명시 worker 설정만 새 자식에 넘긴다. DB/storage/OIDC/model/receipt 비밀과 알 수 없는 `AIQA_*`는 넘기지 않는다. Android의 project/adb/serial/AVD/video/model-mode와 기존 optional approved-plan/digest 값은 보존한다. 승인 패키지의 claim이 우선하며 env pin은 기존 fallback뿐이다. 별도 Web guest 작업에는 `AIQA_WEB_GUEST_ENDPOINT`, `AIQA_WEB_GUEST_PEER_TOKEN`, `AIQA_WEB_APPROVED_ORIGIN`, 선택 `AIQA_WEB_GUEST_PROOF_SECRET`/`AIQA_WORKER_APPROVED_REVISION`도 허용한다. 이 값은 worker↔자신의 guest 전용이며 서버 비밀이 아니다. 현재 Web 조립 경로는 Android inventory 변수를 비우고 model mode `fixture` 또는 미설정일 때만 선택된다. 이 Android runbook은 Web 운영 녹화를 지원한다고 주장하지 않는다.
+runner는 OS 실행에 필요한 환경과 명시 worker 설정만 새 자식에 넘긴다. DB/storage/Auth/model/receipt 비밀과 알 수 없는 `AIQA_*`는 넘기지 않는다. Android의 project/adb/serial/AVD/video/model-mode와 기존 optional approved-plan/digest 값은 보존한다. 승인 패키지의 claim이 우선하며 env pin은 기존 fallback뿐이다. 별도 Web guest 작업에는 `AIQA_WEB_GUEST_ENDPOINT`, `AIQA_WEB_GUEST_PEER_TOKEN`, `AIQA_WEB_APPROVED_ORIGIN`, 선택 `AIQA_WEB_GUEST_PROOF_SECRET`/`AIQA_WORKER_APPROVED_REVISION`도 허용한다. 이 값은 worker↔자신의 guest 전용이며 서버 비밀이 아니다. 현재 Web 조립 경로는 Android inventory 변수를 비우고 model mode `fixture` 또는 미설정일 때만 선택된다. 이 Android runbook은 Web 운영 녹화를 지원한다고 주장하지 않는다.
 
 녹화용 token으로 시범/정식 재생을 접수할 수 있는 것으로 가정하지 않는다. 녹화 작업이 끝나고 자원이 반환된 뒤 worker를 중지하고, admin에서 같은 worker UUID에 필요한 `trial` 또는 `regression` 목적의 새 code를 발급한다. 위 교환 명령으로 해당 session의 token을 바꾸고 worker를 다시 실행한다. 각 목적의 권한은 기존 서버 정책을 유지한다.
 
@@ -185,7 +186,7 @@ API 기동과 worker 기동은 분리되며 worker는 DB grant를 받지 않는�
 
 ## 5. 실제 수용 체크
 
-- 다른 네트워크 브라우저에서 운영 IdP 로그인/프로젝트 접근을 확인한다. 임의 forwarded header/직접 HTTP는 거절되는지 확인한다.
+- 다른 네트워크 브라우저에서 Supabase 이메일 로그인, 프로젝트 접근과 로그아웃을 확인한다. 임의 forwarded header/직접 HTTP는 거절되는지 확인한다.
 - worker가 online일 때 작은 녹화를 실행하고 PNG/로그의 서버 ACK와 private Storage object/metadata가 일치하는지 확인한다. 저장본 검토와 기존 시범/검증 조건을 충족한 뒤 사람이 승인해 테스트용으로 승격한다. 같은 승인 package의 저장 action만 재생하며 actor 모델 호출이 0인지 확인한다.
 - worker PC를 끈 뒤 서버 `/tmp/aiqa` 캐시를 비운 재시작에서도 저장된 근거/승인본을 조회한다. 이 단계에서 삭제할 경로를 운영자가 직접 확인하고 관리 DB/원격 bucket을 지우지 않는다.
 - worker 재연결 후 중단 작업의 native 자동 재실행이 없고 명시 새 실행만 진행되는지 확인한다. unknown/quarantine은 기존 정리 확인 절차를 따른다.

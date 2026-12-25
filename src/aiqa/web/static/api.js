@@ -9,9 +9,18 @@
     if (csrf && (!project || scope === project)) return Promise.resolve(csrf);
     if (session) return session.then(function () { return sessionFor(project); });
     session = fetch('/api/v1/session/csrf', {credentials:'same-origin', headers:{'Origin':window.location.origin}})
-      .then(function (response) { return response.ok ? response.json() : {}; })
+      .then(function (response) {
+        if (!response.ok && document.querySelector && document.querySelector('meta[name="aiqa-login"]')) {
+          if (response.status === 401) window.location.assign('/ui/login');
+          throw new Error(response.status === 401 ? 'Login required' : 'Session unavailable');
+        }
+        return response.ok ? response.json() : {};
+      })
       .then(function (body) {
         if (body.csrf_token && (!project || body.project_id === project)) return body;
+        if (document.querySelector && document.querySelector('meta[name="aiqa-login"]')) {
+          throw new Error('Project session unavailable');
+        }
         if (!project) return {};
         return fetch('/api/v1/session/nonces', {method:'POST', credentials:'same-origin', headers:{'content-type':'application/json','Origin':window.location.origin,'Idempotency-Key':key()}, body:JSON.stringify({origin:window.location.origin,project_id:project})})
           .then(function (response) { if (!response.ok) throw new Error('Session unavailable'); return response.json(); })

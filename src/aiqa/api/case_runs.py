@@ -22,6 +22,7 @@ from aiqa.domain.analysis import (
     AnalysisMissing,
     AnalysisRecord,
     AnalysisRejected,
+    FAILURE_TYPES, failure_suggestion,
     append_analysis_record,
     list_analysis_records,
     read_original_verdict,
@@ -166,6 +167,7 @@ async def analysis_page(project_id: str, case_run_id: str, request: Request) -> 
                 try:
                     page = list_analysis_records(tx, actor, project, parsed)
                     verdict = read_original_verdict(tx, project, parsed)
+                    suggestion = failure_suggestion(tx, actor, project, parsed)
                 except AnalysisMissing:
                     return HTMLResponse(status_code=404, content="항목을 찾지 못했습니다.")
     finally:
@@ -176,6 +178,7 @@ async def analysis_page(project_id: str, case_run_id: str, request: Request) -> 
         {
             "shell": False,
             "original_verdict": verdict,
+            "suggestion": suggestion, "types": FAILURE_TYPES, "project_id":str(project), "run_id":str(parsed),
             "records": [_view(item) for item in page.items],
         },
     )
@@ -407,6 +410,7 @@ async def _body(request: Request) -> dict[str, object] | JSONResponse:
 
 def _record_json(record: AnalysisRecord) -> dict[str, object]:
     return {
+        **({"reason_code":record.reason_code,"retry_policy":record.retry_policy} if record.reason_code else {}),
         "record_id": str(record.record_id),
         "case_run_id": str(record.case_run_id),
         "status": record.status,
@@ -425,6 +429,7 @@ def _view(record: AnalysisRecord) -> dict[str, str]:
     statuses = {"unclassified": "미분류", "in_progress": "진행", "resolved": "해결"}
     classes = {"product": "제품", "automation": "자동화", "environment": "환경", "data": "데이터", "unclassified": "미분류"}
     return {
+        "id":str(record.record_id), "reason_code":record.reason_code,"retry_policy":record.retry_policy,
         "status_label": statuses.get(record.status, record.status),
         "classification_label": classes.get(record.classification, record.classification),
         "assignee": record.assignee,

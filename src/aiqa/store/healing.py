@@ -16,7 +16,7 @@ class HealingRejected(Exception):
 _UNSENT = frozenset({"planned", "lookup_failed"})
 
 
-def unsent_action(connection: sqlite3.Connection, project_id: UUID, attempt_id: UUID, action_id: UUID) -> str | None:
+def unsent_action(connection: sqlite3.Connection, project_id: UUID, attempt_id: UUID, action_id: UUID | str) -> str | None:
     """None when this action is pinned and unsent. Other actions do not count."""
 
     row = connection.execute(
@@ -92,7 +92,7 @@ def insert_reservation(
     reserved_calls: int,
     reserved_seconds: int,
     now: datetime,
-    action_id: UUID | None = None,
+    action_id: UUID | str | None = None,
 ) -> UUID:
     if reason not in _REASONS:
         raise HealingRejected("lookup reason is invalid")
@@ -128,3 +128,37 @@ def insert_reservation(
         ),
     )
     return episode_id
+
+
+def recovery_history(connection, project, run):
+    """Read one scoped episode, including a refusal before reservation."""
+    from aiqa.contracts.diagnostics import read_diagnostics
+    from aiqa.domain.quality_run_report import quality_run_report
+    row = connection.execute("""
+        SELECT j.job_id,a.attempt_id,h.episode_id,r.action_id,p.proposal_id,
+               d.recording_id,o.override_id,f.core_result,t.response_body,r.reason
+        FROM jobs j JOIN attempts a ON a.project_id=j.project_id AND a.job_id=j.job_id
+        LEFT JOIN healing_episodes h ON h.project_id=j.project_id AND h.case_run_id=j.case_run_id
+              AND h.attempt_id=a.attempt_id
+        LEFT JOIN healing_reservations r ON r.project_id=h.project_id AND r.episode_id=h.episode_id
+        LEFT JOIN repair_proposals p ON p.project_id=h.project_id AND p.episode_id=h.episode_id
+              AND p.package_id=h.package_id AND p.attempt_id=a.attempt_id
+        LEFT JOIN repair_adoptions d ON d.project_id=p.project_id AND d.proposal_id=p.proposal_id
+        LEFT JOIN runtime_overrides o ON o.project_id=h.project_id AND o.episode_id=h.episode_id
+              AND o.package_id=h.package_id AND o.attempt_id=a.attempt_id
+        LEFT JOIN item_finalizations f ON f.project_id=j.project_id AND f.case_run_id=j.case_run_id
+        LEFT JOIN attempt_finish_requests t ON t.project_id=a.project_id AND t.attempt_id=a.attempt_id
+        WHERE j.project_id=? AND j.case_run_id=?
+        ORDER BY CASE WHEN h.episode_id IS NULL THEN 1 ELSE 0 END, a.generation DESC,
+                 t.created_at DESC LIMIT 1""", (str(project), str(run))).fetchone()
+    if not row:
+        return None
+    job, attempt, episode, action, proposal, adoption, override, final, raw, reason = row
+    info = read_diagnostics(raw)
+    if not episode and not info.get('recovery'):
+        return None
+    summary = quality_run_report(connection, project, [job])['items']
+    usage = summary[0]['roles']['healing'] if summary else {}
+    return dict(attempt=attempt, action=action, proposal=proposal, adoption=adoption,
+                original=reason or info.get('locator'), decision=info.get('recovery'),
+                override=bool(override), final=final, usage=usage)

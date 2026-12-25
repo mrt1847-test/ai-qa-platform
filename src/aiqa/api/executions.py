@@ -1046,6 +1046,7 @@ def _preview_json(preview: object) -> dict[str, object]:
                 **({"healing_resolution": item.healing_resolution, "healing_binding": item.healing_binding} if item.healing_resolution else {}),
                 "environment_revision_id": str(item.environment_revision_id),
                 "dataset_version_id":None if item.dataset_version_id is None else str(item.dataset_version_id),
+                **({"row_id": item.limits["dataset_pin"]["row_id"]} if "dataset_pin" in item.limits else {}),
                 "resource_id": str(item.resource_id),
                 "approval_id": None if item.approval_id is None else str(item.approval_id),
             }

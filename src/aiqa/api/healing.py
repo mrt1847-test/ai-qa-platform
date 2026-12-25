@@ -234,6 +234,8 @@ def install_healing(application: FastAPI) -> None:
                             (str(project), str(parsed)),
                         ).fetchone()
                         view["core_result"] = "" if result is None else str(result[0] or "")
+                        from aiqa.api.step_comparison import recovery_view
+                        view["recovery_history"] = recovery_view(connection, project, parsed)
                         if request.query_params.get("panel") == "steps" and view.get("case_id"):
                             from aiqa.web.step_detail import step_detail
                             from aiqa.web.routes import _jinja
@@ -256,20 +258,50 @@ def install_healing(application: FastAPI) -> None:
             return payload
         from aiqa.api.auth import WorkerDenied, worker_scope_from_token
         from aiqa.healing.claim_reservation import reserve_claimed_healing_http
+        from aiqa.api.worker import _bound
+        from starlette.concurrency import run_in_threadpool
+        def reserve():
+            with _bound(request) as store:
+                worker = worker_scope_from_token(header.removeprefix("Bearer ").strip())
+                return reserve_claimed_healing_http(store, worker, payload)
         try:
-            worker = worker_scope_from_token(header.removeprefix("Bearer ").strip())
+            status, body = await run_in_threadpool(reserve)
         except AuthRequired:
             return JSONResponse(status_code=401, content={"eligible": False, "reason": "worker token is missing"})
         except WorkerDenied:
             return JSONResponse(status_code=403, content={"eligible": False, "reason": "worker cannot use this lease"})
-        store = request.app.state.open_store()
-        try:
-            migrate_store(store)
-            status, body = reserve_claimed_healing_http(store, worker, payload)
-        finally:
-            store.close()
         return JSONResponse(status_code=status, content=body)
 
+    async def post_layout_proposal(request: Request) -> JSONResponse:
+        from starlette.concurrency import run_in_threadpool
+        from aiqa.api.auth import WorkerDenied, worker_scope_from_token
+        from aiqa.api.worker import _bound
+        from aiqa.models.replay_healing import parse_lookup, evaluate_lookup
+        header = request.headers.get("authorization", "")
+        if not header.startswith("Bearer "):
+            return JSONResponse({}, status_code=401)
+        payload = await _body(request)
+        if isinstance(payload, JSONResponse):
+            return payload
+        try:
+            lookup = parse_lookup(payload)
+        except (ValueError, KeyError, TypeError, AttributeError):
+            return JSONResponse({}, status_code=422)
+
+        def run():
+            with _bound(request) as store:
+                worker = worker_scope_from_token(header.removeprefix("Bearer ").strip())
+                state = request.app.state
+                return evaluate_lookup(store, state.model_gateway, state.settings, worker, lookup)
+        try:
+            status, body = await run_in_threadpool(run)
+        except AuthRequired:
+            return JSONResponse({}, status_code=401)
+        except WorkerDenied:
+            return JSONResponse({}, status_code=403)
+        return JSONResponse(body, status_code=status)
+
+    application.add_api_route("/api/v1/worker/layout-proposals", post_layout_proposal, methods=["POST"])
     application.add_api_route("/api/v1/worker/healing-episodes", post_worker_episode, methods=["POST"])
     application.add_api_route(
         "/api/v1/case-runs/{case_run_id}/healing-episodes",
@@ -447,7 +479,7 @@ def read_healing_timeline(
             """,
             (str(project_id), str(episode[1])),
         ).fetchall()
-        satisfied = any(str(item[0]) == "satisfied" for item in checks)
+        satisfied = bool(checks) and all(str(item[0]) == "satisfied" for item in checks)
         violated = any(str(item[0]) == "violated" for item in checks)
         counted = connection.execute(
             """

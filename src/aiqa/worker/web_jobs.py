@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import binascii
 import struct
+import time
 import zlib
 from dataclasses import dataclass, field, replace
 from datetime import datetime, timezone
@@ -387,6 +388,7 @@ class WebReplayContext:
     package_root: Path | None = None
     observe: Callable[[], Observation] | None = None
     healing_client: object | None = None
+    row_session_factory: Callable | None = None
 
 
 @dataclass
@@ -404,12 +406,27 @@ class WebReplayHandler:
     actor_ai_calls: int = 0
     healer_calls: int = 0
     verifier_calls: int = 0
+    recovery_reason: str = ""
     original_failure: str = ""
     package_digest_after: str = ""
 
     def handle(self, claim: dict[str, Any]) -> HandlerResult:
+        from contextlib import ExitStack
+        from aiqa.contracts.diagnostics import diagnostics
+        self.recovery_reason = ''
+        original = self.context
+        try:
+            with ExitStack() as sessions:
+                result = self._handle(claim, sessions)
+                return replace(result, diagnostics=diagnostics(self))
+        finally:
+            self.context = original
+
+    def _handle(self, claim, sessions):
         self.stopped_reason = ""
-        self.healer_calls = 0
+        started = time.monotonic()
+        self.healer_calls = self.verifier_calls = self.dispatch_count = self.actor_ai_calls = 0
+        self.original_failure = self.package_digest_after = ""
         snapshot = claim.get("snapshot")
         if type(snapshot) is not dict:
             return _fail_closed("snapshot_missing")
@@ -418,6 +435,21 @@ class WebReplayHandler:
             return _fail_closed("wrong_purpose")
         if self.context.cancelled or snapshot.get("cancel_requested") is True:
             return _fail_closed("cancelled", evidence_complete=False)
+
+        from aiqa.worker.case_context import CaseContextRejected, has_dataset, resolve_claim_case_context
+        inputs = ()
+        if type(snapshot.get("case_context")) is dict and "check_expression" in snapshot["case_context"]:
+            self.stopped_reason = 'precondition_failed'
+            return _fail_closed(self.stopped_reason, evidence_complete=False)
+        if has_dataset(snapshot):
+            try:
+                context = resolve_claim_case_context(claim, required=True)
+                inputs = context.to_document().get("row_inputs", ())
+                if context.target.kind != "web":
+                    raise CaseContextRejected("Web target is required")
+            except CaseContextRejected:
+                self.stopped_reason = "case_context_invalid"
+                return _fail_closed(self.stopped_reason, evidence_complete=False)
 
         pin = resolve_web_claim_replay_pin(snapshot)
         approved = self.context.approved
@@ -454,7 +486,8 @@ class WebReplayHandler:
             return _fail_closed(self.stopped_reason, evidence_complete=False)
 
         origin = str(snapshot.get("origin") or "")
-        if origin == "" or origin != approved.origin:
+        pinned_origin = (snapshot.get("limits") or {}).get("origin") if isinstance(snapshot.get("limits"),dict) else None
+        if origin == "" or origin != approved.origin or (pinned_origin is not None and origin != pinned_origin):
             return _fail_closed("origin_mismatch", evidence_complete=False)
 
         presented = str(
@@ -517,9 +550,51 @@ class WebReplayHandler:
             if replay_limits is not None and len(bundle.summaries) > replay_limits.max_actions:
                 self.stopped_reason = "action_budget"
                 return _fail_closed(self.stopped_reason, evidence_complete=False)
-            if healing_enabled and not self._recover_web_locator(action_id):
+            if has_dataset(snapshot):
+                from aiqa.domain.row_inputs import web_inputs
+                try:
+                    bundle = web_inputs(bundle, inputs)
+                except ValueError:
+                    self.stopped_reason = "dataset_input_mismatch"
+                    return _fail_closed(self.stopped_reason, evidence_complete=False)
+                if self.context.row_session_factory is None:
+                    self.stopped_reason = "row_isolation_unavailable"
+                    return _fail_closed(self.stopped_reason, evidence_complete=False)
+                try:
+                    page = self.context.row_session_factory()
+                    sessions.callback(page.close)
+                    self.context = replace(self.context, before=page.capture(), after=None,
+                                           runner=page.as_runner(), observe=page.capture)
+                except Exception:
+                    self.stopped_reason = "row_isolation_unavailable"
+                    return _fail_closed(self.stopped_reason, evidence_complete=False)
+                observe, after = self.context.observe, None
+            requested_view = snapshot.get("limits", {}).get("web_viewport")
+            if requested_view is not None:
+                geo = self.context.before.geometry
+                if (type(requested_view) is not dict or geo is None
+                        or any(type(v) is not int for v in requested_view.values())
+                        or requested_view != {"width": geo.physical_width, "height": geo.physical_height}):
+                    self.stopped_reason = "viewport_mismatch"
+                    return _fail_closed(self.stopped_reason, evidence_complete=False)
+            if healing_enabled and not self._recover_web_locator(
+                    action_id, attempt_id, healing_pin.policy, replay_limits.timeout_seconds if replay_limits else None, started):
                 self.stopped_reason = "replay_rejected"
                 return _fail_closed(self.stopped_reason, evidence_complete=False)
+            runner = self.context.runner
+            if getattr(runner, "supports_checkpoint", False) is True:
+                original_runner = runner
+                timeout = replay_limits.timeout_seconds if replay_limits else 600
+                deadline = started + min(timeout, self.context.lease_remaining_seconds - self.guard.action_margin_seconds)
+                def checkpoint():
+                    if self.context.cancelled or time.monotonic() >= deadline:
+                        return False
+                    control = self.context.verify_control
+                    return control is None or control.checkpoint().allowed is True
+
+                def runner(action):
+                    original_runner(action, checkpoint=checkpoint,
+                                    wait_seconds=replay_limits.element_wait_seconds if replay_limits else None)
             self.journal.append(attempt_id, action_id, "dispatch_started")
             results = self.adapter.run_allowlisted_steps(
                 bundle,
@@ -533,7 +608,7 @@ class WebReplayHandler:
                 presented_digest=presented,
                 presented_revision=revision or approved.revision,
                 page_origin=origin,
-                runner=self.context.runner,
+                runner=runner,
                 observe=observe,
             )
         except CuawrightRejected as exc:
@@ -567,9 +642,11 @@ class WebReplayHandler:
             healing_enabled = False
         verify_ok = True
         if self.context.checks:
-            verify = self._verify_and_heal(after, healing_enabled=healing_enabled)
+            # Managed recovery is limited to the unsent locator lookup above.
+            local_healing = healing_enabled and not self.healer_calls and not healing_pin.enabled
+            verify = self._verify_and_heal(after, healing_enabled=local_healing)
             self.package_digest_after = str(verify.record.package_digest_after)
-            self.healer_calls = int(verify.record.healer_calls)
+            self.healer_calls += int(verify.record.healer_calls)
             self.verifier_calls = int(verify.record.verifier_calls)
             if verify.record.original_failure:
                 self.original_failure = str(verify.record.original_failure)
@@ -606,7 +683,7 @@ class WebReplayHandler:
             source_artifact_hashes=hashes,
         )
 
-    def _recover_web_locator(self, action_id: str) -> bool:
+    def _recover_web_locator(self, action_id, attempt_id, policy, timeout, started) -> bool:
         """Authorize the original steps once, or refuse a non-locator failure. No second click."""
 
         client = self.context.healing_client
@@ -618,29 +695,27 @@ class WebReplayHandler:
             return False
         if not reason:
             return True
-        prior = self.journal.states(action_id)
-        if prior and prior[-1] in {"dispatch_started", "unknown"}:
-            return False
-        try:
-            receipt = client.reserve(reason=reason, action_id=action_id)
-            proposal = client.proposal(reason=reason, action_id=action_id, observation=self.context.before)
-        except Exception:
-            return False
-        from aiqa.healing.recovery import plan_bounded_recovery
-        decision = plan_bounded_recovery(
-            reason=reason,
-            product_violation=reason in {"text_mismatch", "check_failed", "product_violation"},
-            dispatch_sent=False,
-            proposal=proposal,
-            observation=self.context.before,
-            checkpoint=lambda: not self.context.cancelled,
-            reserved_calls=receipt.reserved_calls if getattr(receipt, "eligible", False) else 0,
-            already_used=False,
+        from aiqa.healing.recovery import request_locator_recovery
+        def checkpoint():
+            if self.context.cancelled or any(state in {"dispatch_started", "unknown", "acknowledged", "observed"}
+                                             for state in self.journal.states(action_id, attempt_id)):
+                return False
+            control = self.context.verify_control
+            return control is None or control.checkpoint().allowed is True
+
+        elapsed = time.monotonic() - started
+        decision = request_locator_recovery(
+            client=client, policy=policy, action_id=action_id, reason=reason,
+            observation=self.context.before, checkpoint=checkpoint,
+            job_seconds=(timeout or 30) - elapsed,
+            lease_seconds=self.context.lease_remaining_seconds - elapsed - self.guard.action_margin_seconds,
+            clock=time.monotonic,
         )
+        self.healer_calls += decision.healer_calls
+        self.recovery_reason = decision.reason
+        self.original_failure = reason
         if not decision.dispatch_once or decision.changes_original_result:
             return False
-        self.healer_calls += decision.healer_calls
-        self.original_failure = str(reason)
         return True
 
     def _verify_and_heal(self, observation: Observation, *, healing_enabled: bool) -> object:
@@ -808,6 +883,7 @@ def assemble_web_worker_from_entry_binding(
     browser_session: Any | None = None,
     page_session: Any | None = None,
     browser_transport: Any | None = None,
+    row_session_factory: Callable | None = None,
     fixture_html: str | None = None,
 ) -> AssembledWebWorker:
     """Read approved guest endpoint + origin and assemble recording/replay handlers.
@@ -921,6 +997,11 @@ def assemble_web_worker_from_entry_binding(
             now=instant,
             runner=page_runner,
             observe=page.capture,
+            row_session_factory=row_session_factory or (
+                (lambda: TrustedBrowserSession.open(origin=binding.approved_origin,
+                   html=fixture_html or default_fixture_html(binding.approved_origin)))
+                if owns_session and browser_transport is None else getattr(page, 'fresh_session', None)
+            ),
         ),
     )
     handler = assemble_web_worker_handlers(recording=recording, replay=replay)

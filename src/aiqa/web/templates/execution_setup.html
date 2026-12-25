@@ -14,6 +14,7 @@
 <label>기기 <select name="resource_id" aria-describedby="trial-device-note"><option value="">기기 선택</option>{% for item in resources %}<option value="{{ item.resource_id }}" data-kind="{{ item.target_kind }}">{{ item.display_name }} · {{ item.kind_label }} · {{ item.state_label }}</option>{% endfor %}</select></label>
 <p id="trial-device-note" class="hint">사용 중인 기기는 기존 작업이 끝난 뒤 선택하세요.</p>
 <label>데이터 <select name="dataset_version_id"><option value="">데이터 없음</option>{% for item in datasets %}<option value="{{ item.version_id }}">{{ item.name }} · v{{ item.revision }}</option>{% endfor %}</select></label>
+    <div data-row-choices hidden aria-live="polite"></div>
 <label>실패 시 <select name="failure_policy"><option value="stop_on_non_pass">중단</option><option value="continue">계속</option></select></label>
 <label>자동 복구 <input id="healing-toggle" name="healing_enabled" type="checkbox" data-default="off" disabled>시범 실행에서는 자동 복구가 꺼져 있습니다.</label>
 </div></section>
@@ -23,6 +24,7 @@
 {% include 'components/form_feedback.html' %}<div class="action-bar"><input type="button" id="enqueue-trial" value="시범 실행" disabled></div></section>
 <div class="prep-actions"><button type="button" data-prep-back>이전</button><a href="/ui/projects/{{ project_id }}/cases/{{ case_id }}/definition">취소</a><button type="button" data-prep-edit>수정</button><button type="button" data-prep-next>다음</button></div>
 </form>
+<script src="/static/dataset_choices.js?v={{ ui_asset_version }}"></script>
 <script src="/static/execution_prep.js?v={{ ui_asset_version }}"></script>
 <script src="/static/execution_setup.js?v={{ ui_asset_version }}"></script>
 {% endblock %}

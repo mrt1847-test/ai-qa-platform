@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import re
+from datetime import datetime, timezone
 from dataclasses import dataclass, field
 from uuid import UUID
 
@@ -86,6 +87,48 @@ def _references(raw, project):
         _text(ref['ref_id'])
 
 
+def has_dataset(snapshot):
+    limits = snapshot.get('limits')
+    if type(limits) is not dict:
+        return False
+    execution = limits.get('execution_snapshot')
+    return bool(limits.get('dataset_version_id') or 'dataset_pin' in limits
+                or isinstance(execution, dict) and (execution.get('dataset_version_id') or 'dataset_pin_hash' in execution))
+
+
+def _verify_dataset(limits, case_id, inputs):
+    snapshot = limits.get('execution_snapshot', {})
+    if type(snapshot) is not dict:
+        raise CaseContextRejected('replay source pin invalid')
+    if inputs is not None and not isinstance(limits.get('dataset_pin'), dict):
+        raise CaseContextRejected('dataset missing')
+    if not (limits.get('dataset_version_id') or snapshot.get('dataset_version_id')
+            or 'dataset_pin' in limits or 'dataset_pin_hash' in snapshot):
+        return
+    pin = limits.get('dataset_pin')
+    if (type(pin) is not dict or set(pin) - {'inputs_hash'} != {'case_id', 'environment_revision_id', 'dataset_version_id',
+            'row_id', 'content_hash', 'secret_ref', 'account_expires_at'}
+            or pin['case_id'] != case_id or snapshot.get('dataset_pin_hash') != canonical_hash(pin, 'canon-json-v1')):
+        raise CaseContextRejected('dataset snapshot mismatch')
+    for key in ('dataset_version_id', 'environment_revision_id'):
+        if _uuid(pin[key]) != limits.get(key) or pin[key] != snapshot.get(key):
+            raise CaseContextRejected('dataset source mismatch')
+    if 'inputs_hash' in pin or inputs is not None:
+        from aiqa.domain.row_inputs import check_inputs
+        check_inputs(inputs, pin.get('inputs_hash'))
+    _text(pin['row_id'])
+    _text(pin['content_hash'])
+    ref = pin['secret_ref']
+    if ref is not None:
+        if type(ref) is not dict or set(ref) != {'ref_id', 'revision'} or type(ref['revision']) is not int or ref['revision'] < 1:
+            raise CaseContextRejected('dataset account reference invalid')
+        _uuid(ref['ref_id'])
+    if pin['account_expires_at'] is not None:
+        expires = datetime.fromisoformat(pin['account_expires_at'])
+        if not ref or expires.tzinfo is None or expires <= datetime.now(timezone.utc):
+            raise CaseContextRejected('dataset account expired')
+
+
 def resolve_claim_case_context(claim, *, required=False):
     """Validate supplied metadata always; only explicit development calls may omit it.
 
@@ -97,12 +140,14 @@ def resolve_claim_case_context(claim, *, required=False):
         if type(snapshot) is not dict or type(required) is not bool:
             raise CaseContextRejected('case context input invalid')
         if 'case_context' not in snapshot:
-            if required:
+            if required or has_dataset(snapshot):
                 raise CaseContextRejected('case context missing')
             return None
         raw = snapshot['case_context']
-        if type(raw) is not dict or not (_FIELDS<=set(raw)<=_FIELDS|{'replay_compiler_ref','check_bindings'}) or raw['schema']!='case-context-v1':
+        if type(raw) is not dict or not (_FIELDS<=set(raw)<=_FIELDS|{'replay_compiler_ref','check_bindings','row_inputs','check_expression'}) or raw['schema']!='case-context-v1':
             raise CaseContextRejected('case context schema invalid')
+        if 'row_inputs' in raw and (raw['purpose'] == 'recording' or type(raw['row_inputs']) is not list):
+            raise CaseContextRejected('dataset context invalid')
         if 'check_bindings' in raw and (raw.get('purpose') not in {'trial','regression'} or type(raw['check_bindings']) is not dict):
             raise CaseContextRejected('replay check binding context invalid')
         compiler=raw.get('replay_compiler_ref')
@@ -152,6 +197,7 @@ def resolve_claim_case_context(claim, *, required=False):
             for key in ('replay_package_id','replay_package_hash'):
                 if key in limits and limits[key]!=raw[key]:
                     raise CaseContextRejected('replay limits package invalid')
+            _verify_dataset(limits, raw['case_id'], raw.get('row_inputs'))
             if 'execution_snapshot' in limits:
                 execution = limits['execution_snapshot']
                 if type(execution) is not dict:
@@ -193,6 +239,9 @@ def resolve_claim_case_context(claim, *, required=False):
             seen_steps.add(step_id)
             steps.append(CaseStep(step_id,_text(step['instruction'],empty=True),_checks(step['expected'],seen_checks)))
         final = _checks(raw['final_expected'],seen_checks)
+        if 'check_expression' in raw:
+            from aiqa.domain.check_expressions import check_tree
+            check_tree(raw['check_expression'], seen_checks)
         return WorkerCaseContext(raw['case_version_id'],raw['content_hash'],raw['objective'],
             CaseTarget(target['kind'],package),tuple(steps),final,raw['context_hash'],
             json.dumps(raw,sort_keys=True,separators=(',',':'),allow_nan=False),compiler)

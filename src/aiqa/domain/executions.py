@@ -11,6 +11,7 @@ from uuid import UUID, uuid4
 from aiqa.contracts.cases import CaseDefinition, CaseVersion, PathPolicy
 from aiqa.contracts.healing import ApprovedHealingPolicy, HealingRequest, Limits
 from aiqa.contracts.jobs import IdempotencyKey
+from aiqa.domain.datasets import execution_data_pin
 from aiqa.domain.hashing import canonical_hash, canonical_json
 from aiqa.domain.resource_readiness import resource_readiness
 from aiqa.healing.policy import resolve_healing_policy
@@ -453,7 +454,7 @@ def preview_rerun(
         if wait and wait != _wait_override(parent_limits):
             changed = True
         intact = parent_job is not None and _healing_claim_matches(tx.connection, parent_job, parent_limits)
-        if intact and parent_limits.get("self_healing_enabled") is True:
+        if intact and (parent_limits.get("self_healing_enabled") is True or parent_limits.get("dataset_version_id")):
             intact = validate_claim_snapshot(parent_job, tx.connection).status == "ALLOWED"
         if not intact:
             blockers.append(ExecutionBlocker("HEALING_SNAPSHOT_CHANGED", "original healing pin changed", str(row[0])))
@@ -465,12 +466,13 @@ def preview_rerun(
         blockers.extend(item_blockers)
         if environment == "" or resource == "":
             continue
-        if _limit_flag(row[5], "self_healing_enabled"):
+        if _limit_flag(row[5], "self_healing_enabled") or parent_limits.get("dataset_version_id"):
             prior = json.loads(str(row[5]))
             raw = {"entry_id": str(row[0]), "case_version_id": str(row[2]), "approval_id": approval,
                    "environment_revision_id": environment, "resource_id": resource,
-                   "dataset_version_id": prior.get("dataset_version_id")}
-            item, healing_blockers = _one_item(tx, project_id, raw, "reverification", True)
+                   "dataset_version_id": prior.get("dataset_version_id"),
+                   "row_id": prior.get("dataset_pin", {}).get("row_id")}
+            item, healing_blockers = _one_item(tx, project_id, raw, "reverification", _limit_flag(row[5], "self_healing_enabled"))
             blockers.extend(healing_blockers)
             if any(prior.get(name) != value for name, value in _healing_pins(item).items()):
                 blockers.append(ExecutionBlocker("HEALING_SNAPSHOT_CHANGED", "original healing pin changed", str(row[0])))
@@ -653,7 +655,7 @@ def _insert_rerun(
             (str(project_id), str(execution_id), case_run_id, str(item.case_id), str(item.case_version_id), requested_at),
         )
         base_limits = json.loads(_snapshot_limits(tx, project_id, item, commit_seq,
-                                 _limit_text(row[5], "failure_policy") or "continue", _limit_text(row[5], "release_label"))) if item.healing_resolution else {}
+                                 _limit_text(row[5], "failure_policy") or "continue", _limit_text(row[5], "release_label"))) if item.healing_resolution or item.dataset_version_id else {}
         limits = {
             **base_limits,
             **item.limits,
@@ -705,7 +707,7 @@ def _insert_rerun(
 
 def _rerun_limits(limits: dict[str, object]) -> dict[str, object]:
     """Expose the same frozen execution caps on first admission and on receipt replay."""
-    keys = ("timeout_seconds", "max_actions", "max_model_calls", "budget", "currency")
+    keys = ("timeout_seconds", "max_actions", "max_model_calls", "budget", "currency", "dataset_pin")
     return {**{key: limits[key] for key in keys if key in limits}, **_wait_override(limits)}
 
 
@@ -738,7 +740,7 @@ def _stored_rerun_preview(tx: Transaction, project_id: UUID, execution_id: str) 
             _limit_text(row[4], "healing_snapshot"),
             UUID(_limit_text(row[4], "environment_revision_id")),
             UUID(_limit_text(row[4], "resource_id")),
-            _optional_uuid(_limit_text(row[4], "dataset_version_id")) if _limit_flag(row[4], "self_healing_enabled") else None,
+            _optional_uuid(_limit_text(row[4], "dataset_version_id")),
             _optional_uuid(_limit_text(row[4], "approval_id")),
             _rerun_limits(json.loads(str(row[4]))),
             json.loads(str(row[4])).get("healing_resolution", {}),
@@ -790,6 +792,7 @@ def _rerun_hash(execution_id: UUID, reason: str, preview: ExecutionPreview, chan
                     "resource_id": str(item.resource_id),
                     **_healing_pins(item),
                     **_wait_override(item.limits),
+                    **({"dataset_pin": item.limits["dataset_pin"]} if "dataset_pin" in item.limits else {}),
                 }
                 for item in preview.resolved_items
             ],
@@ -1156,6 +1159,7 @@ def _base_choices(tx: Transaction, project_id: UUID, payload: dict[str, object])
                 "case_version_id": str(row[1]),
                 "approval_id": str(row[2]),
                 "data_name": str(row[3]),
+                "_suite_row": True,
                 "environment_revision_id": str(row[4]),
                 "resource_id": str(row[5]),
                 "target_kind": str(row[6]),
@@ -1170,6 +1174,8 @@ def _base_choices(tx: Transaction, project_id: UUID, payload: dict[str, object])
     for item in raw_items:
         if type(item) is not dict:
             raise ExecutionRejected("item is invalid")
+        if "_suite_row" in item:
+            raise ExecutionRejected("invalid selection source")
         choices.append(dict(item))
     return choices
 
@@ -1201,6 +1207,8 @@ def _expand_choices(choices: list[dict[str, object]]) -> list[dict[str, object]]
                 seen.add(entry)
                 item = {key: value for key, value in choice.items() if key not in {"data_rows", "targets"}}
                 item["entry_id"] = entry
+                if type(rows) is list and choice.get("dataset_version_id"):
+                    item["row_id"] = row
                 item["data_name"] = row
                 item["target_kind"] = target
                 expanded.append(item)
@@ -1296,13 +1304,22 @@ def _one_item(
     readiness = resource_readiness(tx.connection, project_id, str(resource_id), str(json.loads(str(row[2])).get("target_kind", "")))
     if not readiness.ready:
         blockers.append(ExecutionBlocker(readiness.code, readiness.message))
-    if dataset_id is not None and tx.connection.execute(
-        "SELECT 1 FROM dataset_versions WHERE project_id = ? AND version_id = ?",
-        (str(project_id), str(dataset_id)),
-    ).fetchone() is None:
-        blockers.append(ExecutionBlocker("RESOURCE_UNAVAILABLE", "dataset is missing"))
     definition = json.loads(str(row[1]))
     settings = json.loads(str(row[2]))
+    if definition.get("check_expression") and settings.get("target_kind") != "android":
+        blockers.append(ExecutionBlocker("PRECONDITION_FAILED", "복합 검증은 Android의 단계별 검사 연결이 필요합니다."))
+    try:
+        row_id = raw.get("row_id")
+        if raw.get("_suite_row"):
+            approved_data = settings.get("data_revision_id") or settings.get("dataset_version_id")
+            if approved_data:
+                dataset_id = UUID(approved_data)
+                row_id = raw.get("data_name") if raw.get("data_name") != "default" else None
+        data = execution_data_pin(tx.connection, project_id, row[0], settings, environment_id,
+                                  dataset_id, row_id, definition=definition)
+    except (ValueError, TypeError, KeyError, AttributeError, OverflowError):
+        data = {}
+        blockers.append(ExecutionBlocker("PRECONDITION_FAILED", "실행 환경, 데이터 행과 계정 유효기간을 확인하세요."))
     if str(row[3]).strip() == "":
         blockers.append(ExecutionBlocker("HASH_MISSING", "version hash is missing"))
     if not _has_check(definition):
@@ -1344,7 +1361,7 @@ def _one_item(
         resource_id,
         dataset_id,
         approval,
-        _case_execution_limits(settings),
+        {**_case_execution_limits(settings), **data},
         healing_resolution,
         healing_binding,
         reset_policy=_stored_reset(settings),
@@ -1622,6 +1639,10 @@ def validate_claim_snapshot(job: object, connection: sqlite3.Connection) -> Clai
         ).fetchone()
         if found is None or str(found[0]) != environment_hash:
             return ClaimDecision("BLOCKED", pinned, False)
+    if (limits.get("dataset_version_id") or "dataset_pin" in limits
+            or isinstance(limits.get("execution_snapshot"), dict) and limits["execution_snapshot"].get("dataset_version_id")):
+        if not _dataset_claim_matches(connection, job, limits):
+            return ClaimDecision("BLOCKED", pinned, False)
     if job.purpose in {"trial", "regression"}:
         package_id = limits.get("replay_package_id")
         package_hash = limits.get("replay_package_hash")
@@ -1641,6 +1662,30 @@ def validate_claim_snapshot(job: object, connection: sqlite3.Connection) -> Clai
     if job.purpose in {"trial", "regression"} and not _healing_claim_matches(connection, job, limits):
         return ClaimDecision("BLOCKED", pinned, False)
     return ClaimDecision("ALLOWED", pinned, False)
+
+
+def _dataset_claim_matches(connection, job, limits):
+    pin = limits.get("dataset_pin")
+    snapshot = limits.get("execution_snapshot")
+    if not isinstance(pin, dict) or not isinstance(snapshot, dict):
+        return False
+    if any(snapshot.get(key) != limits.get(key) for key in ("dataset_version_id", "environment_revision_id")):
+        return False
+    case = connection.execute(
+        """SELECT v.case_id,v.settings_json,v.version_id,v.definition_json FROM case_runs r JOIN case_versions v
+           ON v.project_id=r.project_id AND v.case_id=r.case_id AND v.version_id=r.case_version_id
+           WHERE r.project_id=? AND r.case_run_id=?""", (str(job.project_id), str(job.case_run_id)),
+    ).fetchone()
+    if not case or case[2] != snapshot.get("case_version_id"):
+        return False
+    try:
+        if snapshot.get("dataset_pin_hash") != canonical_hash(pin, "canon-json-v1"):
+            return False
+        expected = execution_data_pin(connection, job.project_id, case[0], json.loads(case[1]),
+                                      limits["environment_revision_id"], limits["dataset_version_id"], pin["row_id"], definition=json.loads(case[3]))
+        return canonical_json(expected["dataset_pin"]) == canonical_json(pin)
+    except (ValueError, TypeError, KeyError, AttributeError, OverflowError):
+        return False
 
 
 def _healing_claim_matches(connection, job, limits: dict[str, object]) -> bool:
@@ -1765,11 +1810,21 @@ def _snapshot_limits(
         ).fetchone()
         build_hash = "" if build is None else str(build[0])
     environment = tx.connection.execute(
-        "SELECT content_hash FROM environment_revisions WHERE project_id = ? AND revision_id = ?",
+        "SELECT content_hash,body_json FROM environment_revisions WHERE project_id = ? AND revision_id = ?",
         (str(project_id), str(item.environment_revision_id)),
     ).fetchone()
+    web_target = {}
+    if environment and settings.get("target_kind") == "web":
+        from aiqa.domain.environments import _origin
+        profile = json.loads(environment[1])
+        url = settings.get("web_url") or profile.get("start_url")
+        if url:
+            web_target["origin"] = _origin(url)
+        if profile.get("viewport"):
+            web_target["web_viewport"] = profile["viewport"]
     return canonical_json(
         {
+            **web_target,
             "approval_id": None if item.approval_id is None else str(item.approval_id),
             "release_label": normalized_release_label(release_label),
             "budget": "2.00",
@@ -1796,6 +1851,8 @@ def _snapshot_limits(
                 "environment_revision_id": str(item.environment_revision_id),
                 "resource_id": str(item.resource_id),
                 "dataset_version_id": None if item.dataset_version_id is None else str(item.dataset_version_id),
+                **({"dataset_pin_hash": canonical_hash(item.limits["dataset_pin"], "canon-json-v1")}
+                   if "dataset_pin" in item.limits else {}),
                 "approval_id": None if item.approval_id is None else str(item.approval_id),
                 "entry_id": item.entry_id,
             },
@@ -1810,6 +1867,10 @@ def _require_item_pins(payload: dict[str, object], preview: ExecutionPreview) ->
     for raw, item in zip(raw_items, preview.resolved_items, strict=True):
         if type(raw) is not dict:
             raise ExecutionRejected("item pin does not match")
+        if "dataset_pin" in item.limits:
+            if (raw.get("dataset_version_id") != str(item.dataset_version_id)
+                    or raw.get("row_id") != item.limits["dataset_pin"]["row_id"]):
+                raise ExecutionRejected("dataset row pin does not match")
         if raw.get("manifest_hash") != item.manifest_hash:
             raise ExecutionRejected("item pin does not match")
         if raw.get("replay_package_id") != (None if item.replay_package_id is None else str(item.replay_package_id)):
@@ -1872,6 +1933,7 @@ def _preview_hash(
                     "replay_package_id": None if item.replay_package_id is None else str(item.replay_package_id),
                     "resource_id": str(item.resource_id),
                     "dataset_version_id":None if item.dataset_version_id is None else str(item.dataset_version_id),
+                    **({"dataset_pin": item.limits["dataset_pin"]} if "dataset_pin" in item.limits else {}),
                     "entry_id":item.entry_id,
                 }
                 for item in items

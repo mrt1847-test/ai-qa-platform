@@ -20,7 +20,7 @@ def loading_handler(tmp_path,monkeypatch,*,never=False,after_changing=False,sign
     action=TypedAndroidAction('tap',x=25,y=50)
     ready=readiness_condition(frame.png,action) if signature else None
     source=SimpleNamespace(steps=(NativeStep('source',1,100,200,0,action,ready,.25),))
-    monkeypatch.setattr('aiqa.worker.android_jobs.resolve_claim_native_source',lambda *a,**kw:source)
+    monkeypatch.setattr('aiqa.worker.android_replay.resolve_claim_native_source',lambda *a,**kw:source)
     handler,calls=_replay(tmp_path);clock=[0.0];reads=[]
     def capture():
         reads.append(len(calls))
@@ -84,7 +84,7 @@ def test_each_later_tap_waits_for_its_own_target_after_a_static_loading_screen(t
     source=SimpleNamespace(steps=(
         NativeStep('a1',1,100,200,0,a1,readiness_condition(first.png,a1),0),
         NativeStep('a2',2,100,200,0,a2,readiness_condition(ready.png,a2),0)))
-    monkeypatch.setattr('aiqa.worker.android_jobs.resolve_claim_native_source',lambda *a,**kw:source)
+    monkeypatch.setattr('aiqa.worker.android_replay.resolve_claim_native_source',lambda *a,**kw:source)
     handler,_=_replay(tmp_path);ticks=[0.0];sent=[]
     def send(argv,timeout):
         sent.append(ticks[0]);return subprocess.CompletedProcess(argv,0,b'',b'')

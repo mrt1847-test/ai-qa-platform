@@ -10,6 +10,7 @@ from datetime import datetime, timezone
 
 from aiqa.contracts.healing import HealingEpisodeReceipt, HealingTrigger
 from aiqa.healing.policy import reserve_window
+from aiqa.healing.recovery import LOCATOR_FAILURES
 from aiqa.store.healing import (
     HealingRejected,
     dispatch_started,
@@ -20,7 +21,7 @@ from aiqa.store.healing import (
 )
 from aiqa.worker.control import RunControl
 
-_REASONS = frozenset({"target_not_found", "ambiguous", "layout_shift"})
+
 
 
 def reserve_healing_episode(trigger: HealingTrigger, control: RunControl) -> HealingEpisodeReceipt:
@@ -29,7 +30,7 @@ def reserve_healing_episode(trigger: HealingTrigger, control: RunControl) -> Hea
     decision = control.checkpoint()
     if not decision.allowed:
         raise HealingRejected("run control refused the lookup")
-    if trigger.reason not in _REASONS:
+    if trigger.reason not in LOCATOR_FAILURES:
         raise HealingRejected("lookup reason is invalid")
     if trigger.product_violation:
         raise HealingRejected("product violation blocks healing")
@@ -361,7 +362,7 @@ def run_replay_verify_and_heal(
     needs_heal = violated != [] and original_failure != "timed out"
     if needs_heal:
         attempt_result = "rejected_policy"
-        allowed_reason = original_failure in _REASONS
+        allowed_reason = original_failure in LOCATOR_FAILURES
         allowed_check = healable_check_id is None or healable_check_id == original_check_id
         if (
             healing_enabled

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from uuid import UUID
 
 
@@ -75,6 +75,7 @@ class WorkerAttemptFinishInput:
     cleanup_failed: bool = False
     required_violation: bool = False
     check_results: tuple[dict[str, object], ...] = ()
+    diagnostics: dict[str, str] = field(default_factory=dict)
 
 
 @dataclass(frozen=True, slots=True)

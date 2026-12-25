@@ -378,6 +378,23 @@ class WorkerHttpClient:
             idempotency_key=idempotency_key,
         )
 
+    def reserve_healing_episode(self, *, payload, timeout):
+        return self._healing_request("healing-episodes", payload, payload["request_key"], timeout)
+
+    def request_layout_proposal(self, *, payload, timeout):
+        return self._healing_request("layout-proposals", payload, payload["episode_id"], timeout)
+
+    def _healing_request(self, route, payload, key, timeout):
+        """Send one bounded request. A lost ACK must never authorize a model call."""
+        import math
+        if type(timeout) not in (int, float) or not math.isfinite(timeout) or not 0 < timeout <= 30:
+            raise ValueError("healing timeout invalid")
+        result = self._request("POST", "/api/v1/worker/" + route, json_body=payload,
+                               idempotency_key=key, timeout=timeout)
+        if result.status_code != 200 or result.body is None:
+            raise WorkerHttpError("missing episode receipt", retry_class=RetryClass.fatal)
+        return result.body
+
     def evaluate_replay_check(self, *, payload: dict[str, Any], idempotency_key: str) -> dict[str, Any]:
         return self._json('POST','/api/v1/worker/check-evaluations',json_body=payload,idempotency_key=idempotency_key)
 
@@ -475,6 +492,7 @@ class WorkerHttpClient:
         *,
         json_body: dict[str, Any],
         idempotency_key: str | None,
+        timeout: float | None = None,
     ) -> WorkerHttpResult:
         headers = {
             "Authorization": f"Bearer {self._token}",
@@ -483,7 +501,10 @@ class WorkerHttpClient:
         if idempotency_key is not None:
             headers["Idempotency-Key"] = idempotency_key
         try:
-            response = self._client.request(method, path, json=json_body, headers=headers)
+            options = {}
+            if timeout is not None:
+                options["timeout"] = min(timeout, self._client.timeout.read)
+            response = self._client.request(method, path, json=json_body, headers=headers, **options)
         except httpx.TimeoutException as exc:
             raise WorkerHttpError("worker request timed out", retry_class=RetryClass.timeout) from exc
         except httpx.ConnectError as exc:
@@ -499,7 +520,7 @@ class WorkerHttpClient:
         if response.status_code >= 400:
             retry = classify_status(response.status_code)
             dispatched=None;reason=None;replayed=False
-            if path == "/api/v1/worker/model-requests":
+            if path in {"/api/v1/worker/model-requests", "/api/v1/worker/layout-proposals"}:
                 try:
                     error=response.json().get("error",{})
                     if type(error) is dict:

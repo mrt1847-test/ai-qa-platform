@@ -72,7 +72,7 @@ class ReplayGrant:
     context_hash: str
 
 
-def _authorize(connection, worker, evaluation, now):
+def authorize_replay_source(connection, worker, evaluation, now):
     project = evaluation.project_id
     attempt = evaluation.attempt_id
     if project not in worker.permitted_projects:
@@ -110,6 +110,13 @@ def _authorize(connection, worker, evaluation, now):
     context = source.context
     if context['target']['kind'] != 'android' or context['secret_refs'] or context['target_secret_refs']:
         raise ModelRequestDenied('pixel_coverage_unavailable')
+    return row, source
+
+
+def _authorize(connection, worker, evaluation, now):
+    project, attempt = evaluation.project_id, evaluation.attempt_id
+    row, source = authorize_replay_source(connection, worker, evaluation, now)
+    context = source.context
     native = source.native.steps
     checks = []
     boundaries = {b['step_id']:b['after_action_id'] for b in context.get('check_bindings',{}).get('bindings',{}).get('step_boundaries',[])}
@@ -168,16 +175,16 @@ def _authorize(connection, worker, evaluation, now):
         bindings[0]['method'],check['expected'],check['kind'],context['context_hash'])
 
 
-def _image_metadata(connection, evaluation):
+def _image_metadata(connection, evaluation, *, role='after'):
     row = connection.execute("""SELECT o.object_key,o.content_hash,o.byte_length,o.media_type,o.stored_at
         FROM artifact_objects o JOIN jobs j ON j.project_id=o.project_id AND j.job_id=o.job_id
         JOIN artifact_refs r ON r.project_id=o.project_id AND r.artifact_id=o.artifact_id
         WHERE o.project_id=? AND o.artifact_id=? AND o.job_id=? AND o.attempt_id=? AND o.generation=?
           AND o.owner_kind='ITEM' AND o.owner_id=j.case_run_id AND o.action_id=? AND o.check_id IS NULL
-          AND o.role='after' AND o.status='ready' AND o.acked=1 AND o.custody='stored'
+          AND o.role=? AND o.status='ready' AND o.acked=1 AND o.custody='stored'
           AND r.attempt_id=o.attempt_id AND r.action_id=o.action_id""",
         (str(evaluation.project_id),evaluation.artifact_id,str(evaluation.job_id),evaluation.attempt_id,
-         evaluation.generation,evaluation.action_id)).fetchone()
+         evaluation.generation,evaluation.action_id,role)).fetchone()
     if row is None or row[3]!='image/png' or not 0 < row[2] <= MAX_IMAGE_BYTES:
         raise ModelRequestDenied('observation_unavailable')
     captured = require_fresh_capture(evaluation.captured_at,_now())

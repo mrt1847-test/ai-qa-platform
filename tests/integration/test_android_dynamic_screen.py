@@ -47,7 +47,7 @@ def test_extra_scroll_stops_on_first_unchanged_viewport(tmp_path, monkeypatch):
     frame = _observation()
     step = NativeStep('id', 1, 100, 200, 0, action, readiness_condition(frame.png, action), scroll=True)
     source = SimpleNamespace(steps=(step, replace(step, line=2, action_id='id2')))
-    monkeypatch.setattr('aiqa.worker.android_jobs.resolve_claim_native_source', lambda *a, **kw:source)
+    monkeypatch.setattr('aiqa.worker.android_replay.resolve_claim_native_source', lambda *a, **kw:source)
     handler.context.approved_plan = 'swipe(50,155,50,55,300)\nswipe(50,155,50,55,300)'
     handler.context.step_observations = ((frame,frame), (frame,frame))
     result = handler.handle(_claim())

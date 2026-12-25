@@ -37,7 +37,7 @@ def load_case_context(connection, receipt):
     """
     if receipt.snapshot.purpose not in {'recording','trial','regression'}:
         return None
-    cursor = connection.execute("""SELECT j.purpose,j.recording_id,j.case_run_id,
+    cursor = connection.execute("""SELECT j.purpose,j.recording_id,j.case_run_id,j.limits,
         v.case_id,v.version_id,v.content_hash,v.verification_digest,v.definition_json,v.settings_json,v.replay_package_id
         FROM jobs j JOIN attempts a ON a.project_id=j.project_id AND a.job_id=j.job_id
         LEFT JOIN recordings r ON r.project_id=j.project_id AND r.recording_id=j.recording_id
@@ -84,6 +84,7 @@ def load_case_context(connection, receipt):
         'replay_package_id':package,'replay_package_hash':receipt.snapshot.replay_package_hash,
         'replay_compiler_ref':compiler,
         'objective':definition.get('objective',''),'preconditions':definition.get('preconditions',[]),
+        **({'check_expression': definition['check_expression']} if 'check_expression' in definition else {}),
         'steps':prepared_steps,'final_expected':_checks(definition.get('final_expected',[])),
         'path_policy':definition.get('path_policy',{'must_use':[],'forbidden':[]}),
         'secret_refs':_secret_refs(definition.get('secret_refs',{}),project),
@@ -93,6 +94,22 @@ def load_case_context(connection, receipt):
         'verification':[{key:item.get(key) for key in ('method','binding_id','allow_unknown_supplement')}
             for item in settings.get('verifier_bindings',[]) if type(item) is dict],
     }
+    if owner_kind == 'ITEM':
+        pin = json.loads(source['limits'] or '{}').get('dataset_pin')
+        if pin and 'inputs_hash' in pin:
+            from aiqa.domain.row_inputs import bind_columns, check_inputs
+            data = connection.execute(
+                'SELECT body_json, content_hash FROM dataset_versions WHERE project_id=? AND version_id=?',
+                (project, pin['dataset_version_id'])).fetchone()
+            if not data or data[1] != pin['content_hash']:
+                raise ValueError('dataset changed')
+            row = next((r for r in json.loads(data[0])['rows'] if r['id'] == pin['row_id']), None)
+            if not row:
+                raise ValueError('dataset row missing')
+            inputs = bind_columns(definition, row['values'],
+                                  approved=bool(settings.get('data_revision_id') or settings.get('dataset_version_id')))
+            check_inputs(inputs, pin['inputs_hash'])
+            context['row_inputs'] = inputs
     if owner_kind=='ITEM' and settings.get('target_kind')=='android':
         from aiqa.recording.check_bindings import load_runtime_check_binding_pin
         annotation=load_runtime_check_binding_pin(connection,project,package)

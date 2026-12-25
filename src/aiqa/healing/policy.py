@@ -12,7 +12,7 @@ from aiqa.domain.hashing import canonical_hash
 def reserve_window(policy: ResolvedHealingPolicy, job_seconds: int, lease_seconds: int) -> tuple[int, int] | None:
     """Keep the stricter call and time cap. An off policy reserves nothing."""
 
-    if policy.effective_enabled is not True:
+    if policy.effective_enabled is not True or policy.effective_limits.get("max_episodes_per_item") != 1:
         return None
     calls = min(2, int(policy.effective_limits["max_model_calls_per_item"]))
     seconds = min(30, int(policy.effective_limits["max_seconds"]), job_seconds, lease_seconds)

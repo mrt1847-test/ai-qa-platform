@@ -47,12 +47,16 @@
   }
   function read() {
     var selection = {suite_version_id: form.dataset.version};
-    if (source === 'selection') selection = {items: rows.map(function (row) {
+    if (source === 'selection') selection = {items: rows.flatMap(function (row) {
       function field(name) { return row.querySelector('[name="' + name + '"]').value; }
-      return {entry_id: row.dataset.entryId, case_version_id: row.dataset.version,
+      var baseItem = {entry_id: row.dataset.entryId, case_version_id: row.dataset.version,
         approval_id: row.dataset.approval, environment_revision_id: field('environment_revision_id'),
         resource_id: field('resource_id'), dataset_version_id: field('dataset_version_id') || null,
         install_policy: 'none'};
+      if (!baseItem.dataset_version_id || row.querySelector('[data-exclude]')?.checked) return [baseItem];
+      const checked = Array.from(row.querySelectorAll('[data-row-choice]:checked'));
+      if (!checked.length) return [baseItem];
+      return checked.map(input => ({...baseItem, entry_id: baseItem.entry_id + ':' + input.value, row_id: input.value}));
     })};
     return {
       ...window.aiqaPrep?.waitSetting?.(),
@@ -93,6 +97,13 @@
     if (window.aiqaPrep?.validWait && !window.aiqaPrep.validWait(status)) return;
     if (!form.reportValidity()) return;
     var payload = read(), serialized = JSON.stringify(payload), stamp = generation;
+    if (source === 'selection' && payload.selection.items.some(item =>
+        item.dataset_version_id && !item.row_id && !payload.exclusions.some(x => x.entry_id === item.entry_id))) {
+      status.textContent = '각 케이스에서 실행할 데이터 행을 선택하세요.'; return;
+    }
+    if (source === 'selection' && payload.selection.items.length > 100) {
+      status.textContent = '한 번에 최대 100행까지 실행할 수 있습니다.'; return;
+    }
     if (!payload.name) { status.textContent = '실행 이름을 입력하세요.'; return; }
     preparing = true; check.disabled = true; prepared = null; enqueue.disabled = true;
     blockers.replaceChildren(); items.replaceChildren();
@@ -134,7 +145,7 @@
         items.appendChild(li);
       });
       if (!body.ready || (body.blockers || []).length || body.silent_exclusions ||
-          resolved.length !== count - excluded || resolved.length < 1 || !body.preview_hash) {
+          resolved.length !== (source === 'selection' ? payload.selection.items.length : count) - excluded || resolved.length < 1 || !body.preview_hash) {
         status.textContent = body.silent_exclusions
           ? '조용히 빠진 항목이 있습니다. 제외할 항목과 사유를 직접 고르세요.'
           : '전체 구성이 준비되지 않았습니다. 위 항목을 보완한 뒤 다시 확인하세요.';

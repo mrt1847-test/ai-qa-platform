@@ -516,3 +516,98 @@ def _limits(raw: object) -> dict[str, object]:
     except json.JSONDecodeError:
         return {}
     return parsed if type(parsed) is dict else {}
+
+
+def summarize_quality(rows, checks, calls, costs, definitions=None):
+    """One final item per run, one model sample per call, one ledger per role."""
+    from collections import Counter, defaultdict
+    import json
+    import re
+    from aiqa.contracts.diagnostics import read_diagnostics
+    from aiqa.domain.analysis import classify_failure
+    from aiqa.domain.quality_run_report import _latency
+
+    last, counts = {}, Counter()
+    for row in rows:
+        run = row[0]
+        if row[6]:
+            counts[run] += 1
+        if run not in last or (row[7] or 0) > (last[run][7] or 0):
+            last[run] = row
+    observed = defaultdict(list)
+    for attempt, key, status, reason in checks:
+        observed[attempt].append((key,status,reason))
+
+    repeated, groups = defaultdict(list), Counter()
+    healed = verified = located = 0
+    for run, case, version, purpose, result, limits, attempt, generation, override, raw in last.values():
+        data = json.loads(limits or '{}')
+        context = (case,version,purpose,data.get('environment_revision_id'),data.get('build_id'),
+                   data.get('dataset_version_id'),(data.get('dataset_pin') or {}).get('row_id'),
+                   data.get('self_healing_enabled',False))
+        if result in ('PASS','FAIL'):
+            repeated[context].append(result)
+        facts = observed[attempt]
+        diag = read_diagnostics(raw)
+        if override:
+            healed += 1
+            from aiqa.healing.proposals import all_required_satisfied
+            verified += int(result == 'PASS' and all_required_satisfied(
+                (definitions or {}).get(version, {}), [(key, s) for key,s,_ in facts]))
+        elif diag.get('recovery') == 'same_target':
+            located += 1
+        if result in ('FAIL','INCONCLUSIVE','BLOCKED'):
+            errors = [(check,reason) for check,status,reason in facts if status != 'satisfied']
+            for key,reason in errors or [('',diag.get('stop',''))]:
+                groups[version,key,classify_failure(reason)['code']] += 1
+
+    meter, owners, bills = {}, defaultdict(set), defaultdict(list)
+    for run, attempt, role, status, start, end, body in calls:
+        try:
+            model = json.loads(body or '{}').get('actual_model')
+        except (TypeError,ValueError,AttributeError,RecursionError):
+            model = None
+        if type(model) is not str or not re.fullmatch(r'[A-Za-z0-9_./:+-]{1,128}',model):
+            model = '미확인'
+        key = (model, role)
+        owners[run,role].add(key)
+        bucket = meter.setdefault(key,dict(calls=0,success=0,times=[],known=defaultdict(Decimal),
+                                           missing=0,estimated=False))
+        bucket['calls'] += 1
+        bucket['success'] += int(status is not None and 200 <= status < 300)
+        try:
+            duration = _latency(start,end)
+        except (ValueError,TypeError,OverflowError):
+            duration = None
+        if duration is not None:
+            bucket['times'].append(duration)
+    for run,role,status,amount,currency in costs:
+        bills[run,role].append((status,amount,currency))
+    for ref, keys in owners.items():
+        for key in keys:
+            bucket = meter[key]
+            if len(keys) != 1 or not bills[ref] or key[0] == '미확인':
+                bucket['missing'] += 1
+                continue
+            missing = False
+            for status,amount,currency in bills[ref]:
+                if status not in ('measured','estimated') or not currency or amount is None:
+                    missing = True
+                    continue
+                bucket['known'][currency] += Decimal(amount)
+                bucket['estimated'] |= status=='estimated'
+            bucket['missing'] += int(missing)
+    models = []
+    for (name,role), bucket in sorted(meter.items()):
+        times = bucket.pop('times')
+        bucket['known'] = {k:format(v,'f') for k,v in bucket['known'].items()}
+        models.append(dict(name=name, role=role, ms=round(sum(times)/len(times),1) if times else None,
+                           missing_ms=bucket['calls']-len(times), **bucket))
+    samples = [values for values in repeated.values() if len(values)>1]
+    unstable = sum(len(set(values))>1 for values in samples)
+    return dict(initial=len(counts), retry=sum(counts.values())-len(counts),
+                comparable=len(samples), unstable=unstable,
+                unstable_pct=round(100*unstable/len(samples),1) if samples else None,
+                healed=healed, verified=verified, located=located, models=models,
+                groups=[dict(version=v,check=k,reason=r,count=n)
+                        for (v,k,r),n in groups.most_common()])

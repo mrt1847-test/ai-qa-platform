@@ -24,6 +24,7 @@ from aiqa.domain.datasets import (
     ForeignSecret,
     bind_dataset_store,
     list_datasets,
+    dataset_choices,
     read_dataset_version,
     save_dataset_revision,
 )
@@ -63,6 +64,22 @@ async def get_datasets(project_id: str, request: Request) -> JSONResponse:
         except ProjectHidden:
             return _error(404, "not_found", "dataset was not found")
     return JSONResponse(status_code=200, content={"datasets": items})
+
+
+@router.get("/projects/{project_id}/datasets/{version_id}/choices")
+async def get_choices(project_id: UUID, version_id: UUID, environment_revision_id: UUID,
+                      case_version_id: UUID, request: Request) -> JSONResponse:
+    with _bound(request):
+        try:
+            authorize_browser(request, project_id, "dataset")
+            rows = dataset_choices(project_id, case_version_id, environment_revision_id, version_id)
+        except (CsrfRejected, OriginRejected):
+            return _error(403, "permission", "request was rejected")
+        except AuthRequired:
+            return _error(401, "unauthorized", "session is missing")
+        except (ProjectHidden, ValueError, TypeError, KeyError, AttributeError, OverflowError):
+            return _error(404, "not_found", "no compatible dataset")
+    return JSONResponse(content={"rows": rows})
 
 
 @router.get("/projects/{project_id}/datasets/{dataset_id}/versions/{version_id}")

@@ -27,3 +27,9 @@ class CheckResult:
     reason: str
     observed_at: str
     latch: str = ""
+
+
+# Stable serialized grammar. Only explicitly listed operands participate in the
+# formula. Every other check remains independently required.
+EXPRESSION_VERSION = 1
+EXPRESSION_ARITY = {'AND': (2, 64), 'OR': (2, 64), 'NOT': (1, 1), 'CART_KRW': (4, 4)}

@@ -6,6 +6,7 @@
     <a class="secondary-link" data-panel="steps" href="{{ request.url.path }}?attempt={{ selected_attempt_id }}">단계별 상세</a>
     {% set result_label = {"PASS":"만족", "FAIL":"실패", "BLOCKED":"차단", "INCONCLUSIVE":"판정 불명", "SKIPPED":"건너뜀", "CANCELLED":"취소", "NOT_RUN":"미실행"}.get(core_result, "판정 불명") %}
     {% if core_result %}<strong class="metric-value" data-qa-result="{{ result_label }}">{{ result_label }}</strong>{% else %}<p>확정된 QA 결과가 없습니다.</p>{% endif %}
+    <a href="/ui/projects/{{ project_id }}/case-runs/{{ case_run_id }}/analysis">실패 원인 분석과 정정 이력</a>
     <p>작업 종료와 검증 결과는 구분합니다. 아래 값은 현재 저장된 기록입니다.</p>
   </section>
   {% if selection %}
@@ -17,6 +18,19 @@
   <p>작업 상태 {{ job_status }}</p>
   <p>단계 {{ phase }}</p>
   <p>episode {{ episode_count }} · 호출 {{ call_count }} / {{ max_calls }} · {{ max_seconds }}초</p>
+  {% if recovery_history %}
+  <section class="panel" aria-label="자동 복구 내역">
+    <h2>{{ {'verified':'복구 후 필수 검증 통과','applied':'복구 적용 · 전체 통과 미확인','located':'대상 재탐색 성공','rejected':'복구 거절','pending':'복구 결과 미확인'}[recovery_history.stage] }}</h2>
+    <p>원인 {{ recovery_history.original or '미기록' }} · 처리 사유 {{ recovery_history.decision or '미기록' }}</p>
+    {% if recovery_history.paired %}<a href="{{ request.url.path }}?attempt={{ recovery_history.attempt|urlencode }}&amp;action_id={{ recovery_history.action|urlencode }}">해당 동작 전후 화면 비교</a>
+    {% else %}<p>해당 동작의 전후 화면 쌍을 확인할 수 없습니다.</p>{% endif %}
+    <p>항목의 복구 호출 {{ recovery_history.usage.calls|default(0) }}회 · 비용
+    {% for currency, amount in recovery_history.usage.get('known_cost', {}).items() %}{{ amount }} {{ currency }} {% else %}미집계{% endfor %}
+    {% if recovery_history.usage.estimated %}(추정){% endif %}{% if recovery_history.usage.incomplete %} · 일부 측정 누락{% endif %}</p>
+    {% if recovery_history.proposal %}<a href="/ui/projects/{{ project_id }}/repair-proposals/{{ recovery_history.proposal }}">수정 제안 보기</a>
+    <p>{{ '채택 · 새 전체 녹화 요청' if recovery_history.adoption else '아직 채택되지 않음' }}</p>{% endif %}
+  </section>
+  {% endif %}
   {% if episode_count %}
   <details class="panel" open><summary>셀프힐링 기록</summary>
   <ol>
@@ -31,7 +45,7 @@
   {% if terminal_failed %}<p><a href="{{ new_run_href }}">새 수행</a></p>{% endif %}
   <p>원래 오류는 그대로 보입니다.</p>
   </details>
-  {% else %}<p>이 항목의 셀프힐링 사용 기록이 없습니다.</p>{% endif %}
+  {% elif not recovery_history %}<p>이 항목의 셀프힐링 사용 기록이 없습니다.</p>{% endif %}
   <section>
     <p>{{ assistance_label|default('이 항목의 결과입니다.') }}</p>
     <p>검증 역할은 따로 셉니다.</p>

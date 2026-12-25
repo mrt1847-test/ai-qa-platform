@@ -17,7 +17,7 @@ from aiqa.worker.http_client import RetryClass, WorkerHttpError
 
 class StepEvidenceCommitter:
     def __init__(self, client, claim, *, clock=None, namespace="step", pending_path=None):
-        if namespace not in {"step","prepare","mobile"}:
+        if namespace not in {"step","prepare","mobile","lookup"}:
             raise ValueError("evidence namespace invalid")
         if pending_path is not None and namespace!="mobile":raise ValueError("durable evidence requires mobile namespace")
         self.pending_path=None if pending_path is None else Path(pending_path)

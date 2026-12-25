@@ -357,3 +357,31 @@ def test_recorded_artifact_availability_is_not_execution_identity():
     expired = [{'action': 'tap', 'artifact': {'id': 'artifact', 'availability': 'expired'}}]
     assert execution_snapshot_hash({}, {}, ready) == execution_snapshot_hash({}, {}, expired)
     assert execution_snapshot_hash({}, {}, [{'selector': {'availability': 'visible'}}]) != execution_snapshot_hash({}, {}, [{'selector': {'availability': 'hidden'}}])
+
+
+def test_edit_expectation_changes_only_the_draft_and_drops_old_replay(context):
+    from aiqa.contracts.cases import CheckSpec
+    from aiqa.domain.versions import _stored_definition
+    store, actor, case, revision, head = context
+    step = replace(revision.definition.steps[0],expected=(CheckSpec('c','text','mouse'),))
+    original = replace(revision.definition,steps=(step,),final_expected=(CheckSpec('end','text','done'),))
+    initial = save_case_revision(actor,case.case_id,replace(revision,definition=original),head.id)
+    command = StepEditCommand('change_expected',check_id='c',expected='keyboard',expected_head=initial.id)
+    saved,_ = apply_step_edit(actor,case.case_id,command)
+    current, _, settings, recorded = _stored_definition(actor,case.case_id)
+    assert current.steps[0].expected[0].expected == 'keyboard'
+    assert current.steps[0].id == step.id and current.steps[0].instruction == step.instruction
+    assert current.final_expected == original.final_expected
+    assert not recorded and settings == revision.settings
+    assert saved.verification_digest != initial.verification_digest and saved.replay_package_id is None
+    assert not saved.readiness.formal_runnable
+    with pytest.raises(StaleHead):
+        apply_step_edit(actor,case.case_id,command)
+    for check, value in [('missing','yes'), ('c','keyboard'), ('end',''), ('end','{{missing}}')]:
+        with pytest.raises(ValueError):
+            apply_step_edit(actor,case.case_id,replace(command,check_id=check,expected=value,expected_head=saved.id))
+    changed,_ = apply_step_edit(actor,case.case_id,replace(command,check_id='end',expected='closed',expected_head=saved.id))
+    assert changed.verification_digest != saved.verification_digest
+    with store.read_transaction() as c:
+        old = c.execute('SELECT definition_json FROM case_versions WHERE version_id=?',(str(initial.id),)).fetchone()[0]
+        assert json.loads(old)['steps'][0]['expected'][0]['expected']=='mouse'

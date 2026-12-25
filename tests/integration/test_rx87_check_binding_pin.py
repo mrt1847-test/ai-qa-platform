@@ -196,7 +196,7 @@ def test_actual_trial_claim_carries_its_candidate_annotation(recorded):
         seed_presence(c,project,worker)
         c.execute("INSERT INTO resource_inventory(physical_key_id,state,os_build,geometry,permissions,ime,observed_at) VALUES(?,'ready','','','[]','','2026-11-17')",(resource,))
         c.execute("INSERT INTO environments(project_id,environment_id,name,next_revision,latest_revision_id) VALUES(?,'pin-env','Local',2,?)",(project,environment))
-        c.execute("INSERT INTO environment_revisions(project_id,environment_id,revision_id,revision,body_json,content_hash,actor_id,created_at) VALUES(?,'pin-env',?,1,'{}','env-hash','actor','2026-11-17T00:00:00+00:00')",(project,environment))
+        c.execute("INSERT INTO environment_revisions(project_id,environment_id,revision_id,revision,body_json,content_hash,actor_id,created_at) VALUES(?,'pin-env',?,1,'{\"target_kind\":\"android\",\"package\":\"com.example.app\"}','env-hash','actor','2026-11-17T00:00:00+00:00')",(project,environment))
     async def run():
         async with httpx.AsyncClient(transport=httpx.ASGITransport(app=r['app']),base_url='http://127.0.0.1') as client:
             headers=await session(client,project);body=_selection(saved['case_version_id'],environment,resource,False)

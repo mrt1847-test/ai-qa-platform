@@ -58,7 +58,7 @@ class HealingTrigger:
     lease_seconds: int
     binding_revision: str
     product_violation: bool = False
-    action_id: UUID | None = None
+    action_id: UUID | str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -81,3 +81,14 @@ class HealingRequest:
     purpose: str = "regression"
     running: bool = False
     accepted: ResolvedHealingPolicy | None = None
+
+
+def claimed_action_id(value: str, attempt_id: UUID) -> UUID | str:
+    """Accept UUID actions and the exact single/multi-step managed replay identities."""
+    import re
+
+    if type(value) is not str:
+        raise ValueError("action identity invalid")
+    if re.fullmatch(rf"replay-{attempt_id}(?:-[1-9][0-9]{{0,5}})?(?:-lookup)?", value):
+        return value
+    return UUID(value)

@@ -63,3 +63,40 @@ def test_template_rejects_sensitive_executable_and_unbound_text(bad):
     definition = SimpleNamespace(steps=(StepSpec('id',bad,()),),variables={})
     with pytest.raises(ValueError):
         _selected(definition,['id'])
+
+
+def test_api_template_snapshot_insert_and_conflict(context,tmp_path):
+    import asyncio
+    import httpx
+    from aiqa.api.app import create_app
+    from aiqa.config import load_settings
+    from ux_support import session
+
+    _,actor,case,_,version = context
+    app = create_app(load_settings({'AIQA_RUNTIME_ROOT':str(tmp_path/'runtime')}))
+    root = f'/api/v1/projects/{actor.project_scope}/cases/{case.case_id}'
+    async def run():
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app),base_url='http://127.0.0.1') as http:
+            library, edit = root+'/step-templates',root+'/step-edits'
+            assert (await http.get(library)).status_code == 401
+            headers = await session(http,str(actor.project_scope))
+            assert (await http.get(library)).json()['versions'] == []
+            payload = dict(action='publish_template',name='열기',step_ids=['s1'],template_id='',
+                           revision=0,expected_head=str(version.id))
+            assert (await http.post(edit,json=payload,headers={'Idempotency-Key':'no-auth'})).status_code == 403
+            saved = await http.post(edit,json=payload,headers=headers)
+            assert saved.status_code == 201, saved.text[:150]
+            ref = dict(template_id=saved.json()['template_id'],revision=1)
+            preview = (await http.get(library,params=ref)).json()
+            assert preview['selected']['body']['steps'][0]['instruction']=='open'
+            payload = dict(**ref,action='insert_template',expected_head=str(version.id),
+                           mapping={},hash=preview['selected']['hash'])
+            headers['Idempotency-Key']='insert'
+            applied = await http.post(edit,json=payload,headers=headers)
+            assert applied.status_code == 201, applied.text[:140]
+            retry = await http.post(edit,json=payload,headers=headers)
+            assert retry.status_code == 200 and retry.json()['version_id']==applied.json()['version_id']
+            headers['Idempotency-Key']='stale'
+            assert (await http.post(edit,json=payload,headers=headers)).status_code==409
+            assert len((await http.get(library,params=ref)).json()['uses'])==1
+    asyncio.run(run())

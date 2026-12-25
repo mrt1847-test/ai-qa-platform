@@ -25,6 +25,7 @@
     <label>환경 프로필 <select name="environment_revision_id" required><option value="">환경 선택</option>{% set saved = namespace(found=false) %}{% for profile in profiles %}{% if profile.profile.target_kind == item.target_kind %}<option value="{{ profile.id }}"{% if profile.id|string == item.environment_revision_id|string %}{% set saved.found=true %} selected{% endif %}>{{ profile.name }} · v{{ profile.revision }}</option>{% endif %}{% endfor %}{% if item.environment_revision_id and not saved.found %}<option value="{{ item.environment_revision_id }}" selected>저장된 환경 개정 · {{ item.environment_revision_id }} (검사 필요)</option>{% endif %}</select></label>
     <label>실행 기기 <select name="resource_id" required><option value="">기기 선택</option>{% set saved = namespace(found=false) %}{% for resource in resources %}{% if resource.target_kind == item.target_kind %}<option value="{{ resource.resource_id }}"{% if resource.resource_id|string == item.resource_id|string %}{% set saved.found=true %} selected{% endif %}>{{ resource.display_name }} · {{ resource.state_label }} · {{ resource.connection_label }}</option>{% endif %}{% endfor %}{% if item.resource_id and not saved.found %}<option value="{{ item.resource_id }}" selected>저장된 기기 · {{ item.resource_id }} (검사 필요)</option>{% endif %}</select></label>
     <label>데이터 <select name="dataset_version_id"><option value="">데이터 없음</option>{% set saved = namespace(found=false) %}{% for data in datasets %}<option value="{{ data.version_id }}"{% if data.version_id|string == item.dataset_version_id|string %}{% set saved.found=true %} selected{% endif %}>{{ data.name }} · v{{ data.revision }}</option>{% endfor %}{% if item.dataset_version_id and not saved.found %}<option value="{{ item.dataset_version_id }}" selected>저장된 데이터 개정 · {{ item.dataset_version_id }} (검사 필요)</option>{% endif %}</select></label>
+    <div data-row-choices hidden aria-live="polite"></div>
     <a href="/ui/projects/{{ project_id }}/environments">환경·기기 관리</a>
     <label><input type="checkbox" data-exclude>이번 실행에서 제외</label>
     <label>제외 사유 <input data-exclude-reason maxlength="200" autocomplete="off"></label>
@@ -51,6 +52,7 @@
     <button type="button" data-prep-next>다음</button>
   </div>
 </form>
+<script src="/static/dataset_choices.js?v={{ ui_asset_version }}"></script>
 <script src="/static/execution_prep.js?v={{ ui_asset_version }}"></script>
 <script src="/static/suite_execution.js?v={{ ui_asset_version }}"></script>
 {% endblock %}

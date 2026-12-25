@@ -289,3 +289,22 @@ def test_runtime_serializes_normalized_results_in_finish_payload():
     rows=({'action_id':'observed'},)
     assert runtime._submit_finish(claim, HandlerResult(0,'error',True,False,check_results=rows))=={'saved':True}
     assert sent[0]['payload']['check_results']==list(rows)
+
+
+@pytest.fixture
+def alternative_case(monkeypatch):
+    from test_rx87_check_bindings import DEF, PAYLOAD
+    monkeypatch.setitem(DEF, 'final_expected', [{'id':'final','kind':'text','expected':'yes'}])
+    monkeypatch.setitem(PAYLOAD, 'check_targets', [*PAYLOAD['check_targets'],
+        {'check_id':'final','resource_id':'com.example.app:id/confirmed'}])
+    monkeypatch.setitem(DEF, 'check_expression', {'version': 1, 'operands': ['c1','final'],
+        'root': {'op':'OR','args':['c1','final']}})
+
+
+def test_expression_survives_version_recording_claim_and_aggregation(alternative_case, replay):
+    from aiqa.store.replay_check_results import persist_replay_check_results
+    assert replay['context']['check_expression']['root']['op'] == 'OR'
+    rows = (coverage(replay, status='violated'), coverage(replay, 'final', action='runtime-5'))
+    with replay['r']['store'].transaction() as c:
+        assert persist_replay_check_results(c, replace(replay['finish'], check_results=rows)) == 'PASS'
+        assert c.execute("SELECT status FROM check_results WHERE check_id='c1'").fetchone()[0] == 'violated'

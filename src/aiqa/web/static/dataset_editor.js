@@ -49,6 +49,10 @@
       var values=Object.create(null);
       mapped.forEach(function(c,j){
         var value=r.cells[j]===undefined?'':r.cells[j];
+        if(['environment','environment_revision_id','member_type','payment_method','product_id','account_expires_at'].includes(c.name)
+            && (c.type!=='string'||!String(value).trim()))fields['rows.'+i+'.values.'+c.name]=['실행 조건에는 빈칸이 아닌 문자열을 입력하세요.'];
+        if(c.name==='account_expires_at' && (!/(Z|[+-]\d\d:\d\d)$/.test(value)||!Number.isFinite(Date.parse(value))))
+          fields['rows.'+i+'.values.'+c.name]=['시간대를 포함한 만료 시각을 입력하세요. 예: 2027-12-31T23:59:00+09:00'];
         if(c.type==='int'){if(!/^-?\d+$/.test(String(value))||!Number.isSafeInteger(Number(value)))fields['rows.'+i+'.values.'+c.name]=['정수를 입력해 주세요.'];else value=Number(value);}
         if(c.type==='bool'){if(value!==true&&value!==false&&value!=='true'&&value!=='false')fields['rows.'+i+'.values.'+c.name]=['참 또는 거짓을 선택해 주세요.'];else value=value===true||value==='true';}
         values[c.name]=value;

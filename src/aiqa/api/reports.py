@@ -790,12 +790,15 @@ def reports_page(project_id: str, request: Request) -> HTMLResponse:
                 return HTMLResponse(status_code=403, content="이 화면을 볼 권한이 없습니다.")
             with store.read_transaction(fail_fast=True) as connection:
                 page = list_reports(Transaction(connection), actor, project, dict(request.query_params))
+                from aiqa.domain.reporting import quality_summary
+                quality = quality_summary(Transaction(connection), actor, project, page.items)
     finally:
         store.close()
     return render_template(
         request,
         "reports.html",
         {
+            "quality": quality,
             "shell": False,
             "project_id": str(project),
             "purpose": request.query_params.get("purpose", ""),

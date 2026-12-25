@@ -98,7 +98,7 @@ def validate_bindings(raw, *, definition,settings,action_ids):
                 if (len(set(ids)) != 4 or any(type(v) is not str or len(v)>512 or
                         not re.fullmatch(re.escape(package)+r':id/[A-Za-z_][A-Za-z0-9_]{0,127}', v) for v in ids)
                         or not re.fullmatch(r'[A-Za-z0-9_.-]{1,80}',scope.identity)
-                        or scope.field not in {'price','name','image'} or specs[check].get('kind') != 'text'
+                        or scope.field not in {'price','name','image','quantity'} or specs[check].get('kind') != 'text'
                         or (scope.field == 'image' and specs[check].get('expected') != 'loaded')):
                     raise BindingRejected('invalid product scope')
             if resource in scopes and scopes[resource] != scope:
@@ -251,3 +251,34 @@ def load_runtime_check_binding_pin(connection,project,package_id):
     return {'schema':'recording-check-binding-pin-v1',**dict(zip(('recording_id','manifest_id','manifest_hash',
         'source_manifest_id','source_manifest_hash','input_case_version_id','source_content_hash','binding_hash'),row[:8])),
         'bindings':bindings}
+
+
+def edit_draft_expectation(definition, check_id, value):
+    """Only the logical expectation can change. Never retarget a sealed recording."""
+    from dataclasses import replace
+    import re
+
+    value = value.strip()
+    if not check_id or not value or len(value) > 2000 or '\x00' in value:
+        raise ValueError('expectation missing or too long')
+    unresolved = re.sub(r'\{\{([\w]+)\}\}', lambda m: '' if m[1] in definition.variables
+                        and m[1] not in definition.secret_refs else m[0], value)
+    if '{{' in unresolved or '}}' in unresolved:
+        raise ValueError('unresolved expectation input')
+    changed = 0
+
+    def revise(check):
+        nonlocal changed
+        if check.id != check_id:
+            return check
+        if check.expected == value or check.expected in (
+                *definition.path_policy.must_use, *definition.path_policy.forbidden):
+            raise ValueError('unchanged or referenced expectation')
+        changed += 1
+        return replace(check, expected=value)
+
+    steps = tuple(replace(step,expected=tuple(map(revise,step.expected))) for step in definition.steps)
+    final = tuple(map(revise,definition.final_expected))
+    if changed != 1:
+        raise ValueError('check not unique')
+    return replace(definition,steps=steps,final_expected=final)

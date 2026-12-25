@@ -9,6 +9,25 @@
     <button type="button" id="request-structure"{% if not head %} disabled{% endif %}>구조화 요청</button>
     <p id="structure-status" role="status"></p>
   </section>
+  {% include "components/step_templates.html" %}
+  <details id="expectations" class="panel procedure">
+    <summary>기대 조건 수정 <small>단계별 검증과 최종 검증</small></summary>
+    {% if checks %}
+      <p>선택한 조건만 새 초안에 저장합니다. 기존 승인본은 계속 실행할 수 있습니다. 변경한 초안은 다시 녹화하고 셀프힐링을 끈 상태에서 시범 실행한 뒤 승인해 주세요.</p>
+      <form id="expectation-edit" action="/api/v1/projects/{{ project_id }}/cases/{{ case_id }}/step-edits" method="post">
+        <label>검증할 항목<select name="check_id" required>
+          {% for label, check in checks %}
+          <option value="{{ check.id }}" data-expected="{{ check.expected }}">{{ label }} · {{ check.expected|truncate(72) }}</option>
+          {% endfor %}
+        </select></label>
+        <label>새 기대 조건<input name="expected" type="text" maxlength="2000" required value="{{ checks[0][1].expected }}"></label>
+        <button type="submit" disabled>새 초안 저장</button>
+        <p role="status" aria-live="polite"></p>
+      </form>
+    {% else %}
+      <p>아직 수정할 조건이 없습니다. <a href="/ui/projects/{{ project_id }}/cases/{{ case_id }}/definition">검증 정의에서 조건 추가</a></p>
+    {% endif %}
+  </details>
   <form id="step-edit" method="post" action="/ui/projects/{{ project_id }}/cases/{{ case_id }}/steps">
     <input id="step-head" type="hidden" value="{{ head }}">
     <ul id="step-list">

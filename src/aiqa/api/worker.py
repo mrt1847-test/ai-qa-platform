@@ -610,6 +610,7 @@ def install_worker(application: FastAPI) -> None:
 
 
 def _attempt_finish(payload: dict) -> WorkerAttemptFinishInput:
+    from aiqa.contracts.diagnostics import validate_diagnostics
     checks = payload.get("check_results", [])
     if type(checks) is not list or len(checks) > 256 or any(type(item) is not dict for item in checks):
         raise ValueError("check results are invalid")
@@ -651,6 +652,7 @@ def _attempt_finish(payload: dict) -> WorkerAttemptFinishInput:
         bool(payload.get("cleanup_failed", False)),
         bool(payload.get("required_violation", False)),
         tuple(checks),
+        validate_diagnostics(payload.get("diagnostics", {})),
     )
 
 

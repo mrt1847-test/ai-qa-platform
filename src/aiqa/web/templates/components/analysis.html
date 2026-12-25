@@ -5,6 +5,22 @@
   <h1>분석</h1>
   <p>원래 판정 {{ original_verdict }}</p>
   <p>원래 판정은 바꾸지 않습니다.</p>
+  <a href="/ui/projects/{{ project_id }}/case-runs/{{ run_id }}{% if suggestion and suggestion.action %}?attempt={{ suggestion.attempt|urlencode }}&amp;action_id={{ suggestion.action|urlencode }}{% endif %}">실행 결과와 근거 보기</a>
+  {% if suggestion %}
+  <section class="panel"><h2>자동 분류 제안 · {{ suggestion.label }}</h2>
+  <p>{{ suggestion.code }} · {{ suggestion.reason or '구체적인 원인 미확인' }}{% if suggestion.check %} · 검사 {{ suggestion.check }}{% endif %}</p>
+  <p>{{ '상태 확인 후 재실행 검토' if suggestion.retry else '재실행 전 원인 조사 필요' }} · 자동으로 재실행하지 않습니다.</p></section>
+  {% endif %}
+  <form id="failure-note" class="panel" action="/api/v1/case-runs/{{ run_id }}/analysis-records?project_id={{ project_id }}" method="post">
+    <h2>{{ '정정 의견 추가' if records else '분석 기록 추가' }}</h2>
+    <label>세부 원인<select name="reason_code">{% for code, item in types.items() %}<option value="{{ code }}" data-class="{{ item[0] }}" {% if code == (suggestion.code if suggestion else 'INCONCLUSIVE') %}selected{% endif %}>{{ item[1] }}</option>{% endfor %}</select></label>
+    <label>재실행<select name="retry_policy"><option value="manual">검토 후 결정</option><option value="after_fix">수정 후 가능</option><option value="do_not_retry">재실행 금지 권고</option></select></label>
+    <label>담당자<input required name="assignee" maxlength="80"></label>
+    <label>판단 근거<textarea required name="comment" maxlength="2000"></textarea></label>
+    {% if records %}<input type="hidden" name="prior_record_id" value="{{ records[-1].id }}">{% endif %}
+    <button type="submit">기록 저장</button><p role="status"></p>
+  </form>
+  <script defer src="/static/failure_note.js?v={{ ui_asset_version }}"></script>
   <p>외부 이슈를 만들지 않습니다.</p>
   <p>http와 https만 받습니다.</p>
   <p>정정 의견은 새 기록으로 남습니다.</p>
@@ -12,6 +28,7 @@
     {% for item in records %}
     <li>
       <p>{{ item.status_label }} · {{ item.classification_label }} · {{ item.assignee }}</p>
+      {% if item.reason_code %}<p>{{ item.reason_code }} · {{ {'manual':'검토 후 결정','after_fix':'수정 후 가능','do_not_retry':'재실행 금지 권고'}.get(item.retry_policy,'') }}</p>{% endif %}
       <p>{{ item.comment }}</p>
       <p>{{ item.issue_url }}</p>
     </li>

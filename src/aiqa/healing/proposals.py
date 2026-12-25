@@ -213,3 +213,24 @@ def _view(
         str(evidence_hash),
         replayed,
     )
+
+
+def recovery_stage(override, decision, verdict, all_required):
+    """Keep selection, actual use, and final verification distinct."""
+    if override and verdict == 'PASS' and all_required:
+        return 'verified'
+    if override:
+        return 'applied'
+    if decision == 'same_target':
+        return 'located'
+    if decision:
+        return 'rejected'
+    return 'pending'
+
+
+def all_required_satisfied(definition, results):
+    """A rediscovered locator alone is never a verified recovery."""
+    required = {c['id'] for step in definition.get('steps', []) for c in step.get('expected', [])}
+    required.update(c['id'] for c in definition.get('final_expected', []))
+    passed = {key for key,status in results if status == 'satisfied'}
+    return bool(required) and required <= passed and all(status == 'satisfied' for _, status in results)

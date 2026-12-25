@@ -22,7 +22,7 @@ def healing_metadata(ux_app):
         db.execute("PRAGMA foreign_keys=ON")
         db.execute("INSERT INTO secret_refs(project_id,ref_id,revision,name,availability,created_at,actor_id) VALUES(?,?,1,'fixture','available','2026-11-09',?)", (project,key,str(uuid4())))
         db.execute("INSERT INTO model_bindings(project_id,binding_id,name,next_revision,latest_revision_id) VALUES(?,?,'fixture',2,?)",(project,binding,revision))
-        db.execute("INSERT INTO binding_revisions(project_id,binding_id,revision_id,revision,role,provider,endpoint_kind,endpoint,model,key_ref_id,key_revision,prompt_hash,tariff_id,compatibility_status,content_hash,actor_id,created_at) VALUES(?,?,?,1,'healing','fixture','openai_compatible','https://model.example','fixture-model',?,1,?,'fixture-tariff','unchecked',?,?,'2026-11-09')", (project,binding,revision,key,'sha256:'+'b'*64,'sha256:'+'c'*64,str(uuid4())))
+        db.execute("INSERT INTO binding_revisions(project_id,binding_id,revision_id,revision,role,provider,endpoint_kind,endpoint,model,key_ref_id,key_revision,prompt_hash,tariff_id,compatibility_status,content_hash,actor_id,created_at) VALUES(?,?,?,1,'healing','fixture','loopback','http://127.0.0.1','fixture-model',?,1,?,'fixture-tariff','unchecked',?,?,'2026-11-09')", (project,binding,revision,key,'sha256:'+'b'*64,'sha256:'+'c'*64,str(uuid4())))
     settings={"target_kind":"web","healing_policy":{"allowed":True,"scope":"locator","model_binding_ref":binding,"binding_revision":revision,"max_episodes_per_item":1,"max_model_calls_per_item":1,"max_seconds":20},"limits":{"budget":"0.50","timeout_seconds":90,"max_model_calls":4,"max_seconds":15}}
     return project,database,binding,revision,key,settings
 

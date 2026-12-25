@@ -6,6 +6,13 @@ from aiqa.replay.readiness import ReadinessTimeout, wait_for_bound_tap
 from aiqa.replay.targets import TargetMismatch, resolve_bound_tap
 
 
+class LayoutShift(TargetMismatch):
+    """The exact approved element moved after lookup but is still uniquely identified."""
+    def __init__(self, action):
+        super().__init__('target_changed_before_dispatch')
+        self.action = action
+
+
 class BoundTap:
     def __init__(self, step, package, capture, checkpoint, timeout, clock, pause):
         self.step, self.package = step, package
@@ -53,7 +60,10 @@ class BoundTap:
 
     def confirm(self):
         frame = self._capture()
-        if frame is None or resolve_bound_tap(self.step, frame, self.package) != self.action:
+        current = None if frame is None else resolve_bound_tap(self.step, frame, self.package)
+        if current is not None and current != self.action and self.step.target_binding['mode'] == 'element':
+            raise LayoutShift(current)
+        if current is None or current != self.action:
             raise TargetMismatch('target_changed_before_dispatch')
         self.remaining()
 

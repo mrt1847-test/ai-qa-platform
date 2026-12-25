@@ -12,7 +12,7 @@
 <details><summary>목록에 없는 연결 케이스 찾기</summary><label>연결 케이스 이름 검색 <input id="dataset-case-search" type="search"></label><input type="button" class="secondary" id="dataset-find-case" value="연결 케이스 검색"><input type="button" class="secondary" id="dataset-more-cases" value="다음 결과" hidden><p id="dataset-case-status" role="status"></p></details>
 </section>
 <section class="panel"><div class="section-heading"><h2>열 정의</h2><input type="button" data-add-column class="secondary" value="열 추가"></div><div id="dataset-columns"></div></section>
-<section class="panel"><div class="section-heading"><h2>입력 행</h2><input type="button" data-add-row class="secondary" value="행 추가"></div><div class="table-scroll"><table id="dataset-rows"><caption class="sr-only">행별 테스트 입력 값</caption></table></div></section>
+<section class="panel"><div class="section-heading"><h2>입력 행</h2><input type="button" data-add-row class="secondary" value="행 추가"></div><p class="hint">실행할 조합을 한 행씩 입력하세요. 문자열 열 member_type(회원 유형), payment_method(결제수단), environment(환경 이름)로 구분합니다. product_id는 상품 식별자, account_expires_at은 시간대가 포함된 계정 만료 시각입니다. 비밀번호는 입력하지 마세요.</p><div class="table-scroll"><table id="dataset-rows"><caption class="sr-only">행별 테스트 입력 값</caption></table></div></section>
 {% include "components/form_feedback.html" %}
 <div class="action-bar"><input type="submit" data-save-button value="데이터 저장"><span id="dataset-version" class="muted">{% if selected_dataset %}저장본 v{{ selected_dataset.revision }}{% endif %}</span></div>
 </form>

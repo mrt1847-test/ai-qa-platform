@@ -146,3 +146,41 @@ def check_view(row, index, target, after, digest):
     except (ValueError, KeyError, TypeError, RecursionError):
         pass
     return result
+
+
+def recovery_view(connection, project, run):
+    from aiqa.store.healing import recovery_history
+    from aiqa.healing.proposals import recovery_stage
+    history = recovery_history(connection, project, run)
+    if not history:
+        return None
+    params = (str(project), str(run), history['attempt'])
+    # The failed lookup and the later, actually observed input have separate evidence.
+    moved = False
+    lookup = history['action'] or ''
+    if (history['decision'] == 'same_target' and history['original'] == 'layout_shift'
+            and lookup.startswith('replay-' + history['attempt']) and lookup.endswith('-lookup')):
+        original = lookup.removesuffix('-lookup')
+        moved = connection.execute("""SELECT 1 FROM actions
+            WHERE project_id=? AND attempt_id=? AND action_id=? AND dispatch_state='observed'
+            AND outcome_known=1""", (params[0], params[2], original)).fetchone() is not None
+        if moved:
+            history['action'] = original
+    frames = connection.execute("""SELECT DISTINCT o.role FROM artifact_objects o
+        JOIN artifact_refs r ON r.project_id=o.project_id AND r.artifact_id=o.artifact_id
+             AND r.action_id=o.action_id AND r.attempt_id=o.attempt_id
+        WHERE o.project_id=? AND o.owner_kind='ITEM' AND o.owner_id=? AND o.attempt_id=?
+        AND o.action_id=? AND o.acked=1 AND o.custody='stored' AND o.status='ready'
+        AND o.role IN ('before','after')""", (*params, history['action'])).fetchall()
+    rows = connection.execute("""SELECT v.definition_json, c.check_id,c.status
+        FROM case_runs i JOIN case_versions v ON v.project_id=i.project_id
+        AND v.version_id=i.case_version_id AND v.case_id=i.case_id
+        LEFT JOIN check_results c ON c.project_id=i.project_id AND c.attempt_id=?
+        WHERE i.project_id=? AND i.case_run_id=?""", (params[2],*params[:2])).fetchall()
+    from aiqa.healing.proposals import all_required_satisfied
+    complete = bool(rows) and all_required_satisfied(json.loads(rows[0][0]), [
+        (key, status) for _, key, status in rows])
+    history['paired'] = {r[0] for r in frames} == {'before','after'}
+    applied = history['override'] or (moved and history['paired'])
+    history['stage'] = recovery_stage(applied,history['decision'],history['final'],complete)
+    return history

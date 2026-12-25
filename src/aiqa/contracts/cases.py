@@ -127,6 +127,7 @@ class CaseDefinition:
     steps: tuple[StepSpec, ...]
     final_expected: tuple[CheckSpec, ...]
     path_policy: PathPolicy
+    check_expression: dict[str, object] | None = None
 
 
 def secret_ref_document(ref: SecretRef) -> dict[str, object]:

@@ -48,7 +48,11 @@
       <p>철회된 승인은 없습니다.</p>
     {% endif %}
   {% elif tab == "steps" %}
-    <p><a href="/ui/projects/{{ project_id }}/cases/{{ case_id }}/steps">단계 보기</a></p>
+    <div class="actions">
+      <a class="primary-link" href="/ui/projects/{{ project_id }}/cases/{{ case_id }}/steps">단계 보기</a>
+      <a class="secondary-link" href="/ui/projects/{{ project_id }}/cases/{{ case_id }}/steps#procedures">공통 단계 관리</a>
+      <a class="secondary-link" href="/ui/projects/{{ project_id }}/cases/{{ case_id }}/steps#expectations">기대 조건 수정</a>
+    </div>
   {% else %}
     <p id="readiness"></p>
     <p id="server-diff"></p>

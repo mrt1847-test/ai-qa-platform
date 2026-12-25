@@ -39,6 +39,8 @@ class AnalysisRecord:
     prior_record_id: str
     commit_seq: int
     issue_created: bool
+    reason_code: str = ""
+    retry_policy: str = ""
 
 
 @dataclass(frozen=True, slots=True)
@@ -137,7 +139,15 @@ def _fields(payload: dict[str, object]) -> dict[str, str]:
         raise AnalysisRejected("issue url is invalid")
     if record_kind == "dissent" and prior.strip() == "":
         raise AnalysisRejected("prior analysis is missing")
+    extra = {}
+    if 'reason_code' in payload or 'retry_policy' in payload:
+        code, retry = payload.get('reason_code'), payload.get('retry_policy')
+        if (type(code) is not str or code not in FAILURE_TYPES or
+                retry not in ('after_fix', 'manual', 'do_not_retry')):
+            raise AnalysisRejected("invalid reason or retry policy")
+        extra = dict(reason_code=code,retry_policy=retry)
     return {
+        **extra,
         "status": str(status),
         "classification": str(classification),
         "assignee": assignee.strip(),
@@ -183,6 +193,8 @@ def _from_fields(record_id: UUID, case_run_id: UUID, fields: dict[str, str], com
         fields.get("prior_record_id", ""),
         commit_seq,
         False,
+        fields.get("reason_code",""),
+        fields.get("retry_policy",""),
     )
 
 
@@ -212,3 +224,61 @@ def _require_run(tx: Transaction, project_id: UUID, case_run_id: UUID) -> None:
 def _scope(actor: Actor, project_id: UUID) -> None:
     if actor.project_scope != project_id:
         raise AnalysisRejected("project scope does not match")
+
+
+# A suspected product defect is a review suggestion, never an automatic verdict.
+FAILURE_TYPES = {
+    'PRODUCT_BUG': ('product', '제품 결함 의심', False),
+    'ASSERTION_FAILED': ('unclassified', '기대 결과 불일치', False),
+    'ELEMENT_NOT_FOUND': ('automation', '요소 탐색 실패', True),
+    'UI_CHANGED': ('automation', '화면 변경 가능성', False),
+    'NETWORK_ERROR': ('environment', '네트워크 오류', True),
+    'DEVICE_ERROR': ('environment', '기기 오류', False),
+    'MODEL_ERROR': ('environment', '모델 오류', True),
+    'TEST_DATA_ERROR': ('data', '테스트 데이터 오류', False),
+    'PRECONDITION_FAILED': ('data', '사전조건 미충족', False),
+    'INCONCLUSIVE': ('unclassified', '판단 근거 부족', False),
+}
+_FAILURE_REASONS = {
+    'PRODUCT_BUG': {'required_product_field_absent'},
+    'ASSERTION_FAILED': {'text_mismatch','state_mismatch','ai_visual_violated','check_failed'},
+    'ELEMENT_NOT_FOUND': {'target_missing','target_not_found','target_unavailable'},
+    'UI_CHANGED': {'layout_shift','target_changed','target_ambiguous','viewport_mismatch','target_mismatch'},
+    'NETWORK_ERROR': {'network_error','network_timeout'},
+    'DEVICE_ERROR': {'device_error','hierarchy_unavailable','row_reset_failed','lost','crash'},
+    'MODEL_ERROR': {'model_error','verifier_not_connected','provider_response_invalid','verifier_response_invalid'},
+    'TEST_DATA_ERROR': {'dataset_input_mismatch','dataset_expired'},
+    'PRECONDITION_FAILED': {'case_context_invalid','precondition_failed','row_isolation_unavailable'},
+}
+
+
+def classify_failure(reason):
+    code = next((code for code, reasons in _FAILURE_REASONS.items() if reason in reasons), 'INCONCLUSIVE')
+    group, label, retry = FAILURE_TYPES[code]
+    return dict(code=code, classification=group, label=label, retry=retry,
+                reason=reason if code != 'INCONCLUSIVE' else '')
+
+
+def failure_suggestion(tx, actor, project_id, run):
+    from aiqa.contracts.diagnostics import read_diagnostics
+    _scope(actor, project_id)
+    result = read_original_verdict(tx, project_id, run)
+    if result not in ('FAIL', 'INCONCLUSIVE', 'BLOCKED'):
+        return None
+    row = tx.connection.execute("""
+        SELECT a.attempt_id,c.check_id,c.reason,t.response_body,f.finish_reason,c.action_id,c.status
+        FROM jobs j LEFT JOIN attempts a ON a.project_id=j.project_id AND a.job_id=j.job_id
+        LEFT JOIN check_results c ON c.project_id=a.project_id AND c.attempt_id=a.attempt_id
+             AND c.status IN ('violated','unknown','not_run')
+        LEFT JOIN attempt_finish_requests t ON t.project_id=a.project_id AND t.attempt_id=a.attempt_id
+        LEFT JOIN job_finish_facts f ON f.project_id=j.project_id AND f.job_id=j.job_id
+        WHERE j.project_id=? AND j.case_run_id=?
+        ORDER BY a.generation DESC, CASE WHEN c.status='violated' THEN 0 ELSE 1 END,
+                 c.check_id, t.created_at DESC LIMIT 1""", (str(project_id),str(run))).fetchone()
+    if not row:
+        return classify_failure('')
+    attempt, check, reason, raw, finish, action, status = row
+    stop = read_diagnostics(raw).get('stop')
+    if status != 'violated' and (finish or stop and stop != 'check_failed'):
+        return dict(classify_failure(finish or stop), attempt=attempt)
+    return dict(classify_failure(reason or stop or ''), attempt=attempt, check=check, action=action)

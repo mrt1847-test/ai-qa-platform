@@ -289,3 +289,133 @@ def _bound_store() -> Store:
         return _store.get()
     except LookupError as exc:
         raise RuntimeError("dataset store is not bound") from exc
+
+
+def validate_target(environment: dict, settings: dict) -> None:
+    """Check the saved case against the selected immutable environment profile."""
+    from urllib.parse import urlparse
+    from aiqa.domain.environments import _origin
+
+    if not environment and not settings.get("android_package") and not settings.get("web_url"):
+        return  # Legacy revision with no configured endpoint on either side.
+    kind = environment.get("target_kind")
+    if not kind or kind != settings.get("target_kind"):
+        raise ValueError("target type mismatch")
+    if kind == "android":
+        if not environment.get("package") or environment["package"] != settings.get("android_package"):
+            raise ValueError("app package mismatch")
+        return
+    if kind != "web" or type(environment.get("allowlist")) is not list:
+        raise ValueError("invalid web profile")
+    url = settings.get("web_url") or environment.get("start_url")
+    if not url or urlparse(url).username is not None or _origin(url) not in {_origin(v) for v in environment["allowlist"]}:
+        raise ValueError("web origin mismatch")
+
+
+def validate_fixture(values: dict, environment: str, revision: str, has_account: bool) -> None:
+    """Reserved fixture columns are opt-in. Never interpret data as setup commands."""
+    for name in ("product_id", "member_type", "payment_method"):
+        if name in values and (type(values[name]) is not str or not values[name].strip()):
+            raise ValueError("missing fixture")
+    if values.get("environment", environment) != environment or values.get("environment_revision_id", revision) != revision:
+        raise ValueError("wrong fixture environment")
+    if "account_expires_at" in values:
+        expiry = datetime.fromisoformat(values["account_expires_at"])
+        if not has_account or expiry.tzinfo is None or expiry <= datetime.now(timezone.utc):
+            raise ValueError("account unavailable")
+
+
+def _execution_dataset(connection, project, case, settings, environment, version):
+    """Validate an immutable dataset against the version's schema and account scope."""
+    profile = connection.execute(
+        """SELECT e.name,r.body_json FROM environment_revisions r JOIN environments e
+           ON e.project_id=r.project_id AND e.environment_id=r.environment_id
+           WHERE r.project_id=? AND r.revision_id=?""", (str(project), str(environment)),
+    ).fetchone()
+    if profile is None:
+        raise ValueError("missing environment")
+    validate_target(json.loads(profile[1]), settings)
+    approved = settings.get("data_revision_id") or settings.get("dataset_version_id")
+    if version is None:
+        if approved:
+            raise ValueError("missing approved dataset")
+        return None
+    stored = connection.execute(
+        "SELECT body_json,content_hash,dataset_id FROM dataset_versions WHERE project_id=? AND version_id=?",
+        (str(project), str(version)),
+    ).fetchone()
+    if stored is None:
+        raise ValueError("missing dataset")
+    body = json.loads(stored[0])
+    if canonical_hash(body, SCHEMA_VERSION) != stored[1] or body.get("case_id", str(case)) != str(case):
+        raise ValueError("dataset mismatch")
+    if approved and str(version) != approved:
+        original = connection.execute(
+            "SELECT body_json FROM dataset_versions WHERE project_id=? AND dataset_id=? AND version_id=?",
+            (str(project), stored[2], approved),
+        ).fetchone()
+        base = json.loads(original[0]) if original else {}
+        if any(canonical_json(body.get(k)) != canonical_json(base.get(k)) for k in ("schema", "secret_ref", "case_id")):
+            raise ValueError("dataset contract changed")
+    _validate_rows(body["schema"], tuple(body["rows"]))
+    ref = body.get("secret_ref")
+    if ref is not None and not approved:
+        raise ValueError("account requires a pinned dataset")
+    if ref is not None and connection.execute(
+        """SELECT 1 FROM secret_refs WHERE project_id=? AND ref_id=? AND revision=? AND availability='available'""",
+        (str(project), ref["ref_id"], ref["revision"]),
+    ).fetchone() is None:
+        raise ValueError("unavailable account")
+    return profile[0], body["rows"], ref, stored[1]
+
+
+def dataset_choices(project, case_version, environment, version):
+    """Return only configured, usable combinations for the selected environment."""
+    with _bound_store().transaction() as connection:
+        case = connection.execute(
+            "SELECT case_id,settings_json,definition_json FROM case_versions WHERE project_id=? AND version_id=?",
+            (str(project), str(case_version)),
+        ).fetchone()
+        if not case:
+            raise ValueError("missing case")
+        from aiqa.domain.row_inputs import bind_columns
+        settings, definition = json.loads(case[1]), json.loads(case[2])
+        name, rows, ref, _ = _execution_dataset(connection, project, case[0], settings, environment, version)
+        result = []
+        for index, row in enumerate(rows, 1):
+            values = row["values"]
+            try:
+                validate_fixture(values, name, str(environment), ref is not None)
+                bind_columns(definition, values, approved=bool(settings.get("data_revision_id") or settings.get("dataset_version_id")))
+            except (ValueError, TypeError, OverflowError):
+                continue
+            label = " · ".join([f"{index}행", name] + [values[k] for k in ("member_type", "payment_method") if k in values])
+            result.append({"id": row["id"], "label": label})
+        return result
+
+
+def execution_data_pin(connection, project, case, settings, environment, version, row_id, *, definition=None):
+    """Resolve one immutable row. Job metadata excludes row values and credentials."""
+    from aiqa.domain.row_inputs import bind_columns, input_hash
+    data = _execution_dataset(connection, project, case, settings, environment, version)
+    if data is None:
+        bind_columns(definition or {}, {}, approved=False)
+        if row_id:
+            raise ValueError("missing dataset")
+        return {}
+    name, rows, ref, content_hash = data
+    if row_id is None and len(rows) == 1:
+        row_id = rows[0]["id"]
+    row = next((r for r in rows if r["id"] == row_id), None)
+    if row is None:
+        raise ValueError("select one dataset row")
+    values = row["values"]
+    validate_fixture(values, name, str(environment), ref is not None)
+    inputs = bind_columns(definition or {}, values,
+                          approved=bool(settings.get("data_revision_id") or settings.get("dataset_version_id")))
+    return {"dataset_pin": {
+        **({"inputs_hash": input_hash(inputs)} if inputs else {}),
+        "case_id": str(case), "environment_revision_id": str(environment),
+        "dataset_version_id": str(version), "row_id": row_id, "content_hash": content_hash,
+        "secret_ref": ref, "account_expires_at": values.get("account_expires_at"),
+    }}

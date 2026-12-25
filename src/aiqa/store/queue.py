@@ -1732,6 +1732,8 @@ def finish_worker_attempt(
 
     if type(request_key) is not str or request_key.strip() == "":
         raise ValueError("idempotency key is required")
+    from aiqa.contracts.diagnostics import validate_diagnostics
+    validate_diagnostics(finish.diagnostics)
     if finish.outcome not in _FINISH_OUTCOMES:
         raise ValueError("finish outcome is invalid")
     if finish.project_id not in worker.permitted_projects:
@@ -2012,6 +2014,7 @@ def finish_worker_attempt(
         "approved": False,
         "verdict": receipt.verdict,
         "purpose": receipt.purpose,
+        **({"diagnostics": finish.diagnostics} if finish.diagnostics else {}),
     }
     connection.execute(
         """

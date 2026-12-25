@@ -42,6 +42,7 @@ class HandlerResult:
     cleanup_failed: bool = False
     evidence_recovery: Callable[[], dict[str, Any]] | None = field(default=None,repr=False,compare=False)
     check_results: tuple[dict[str, object], ...] = ()
+    diagnostics: dict[str, str] = field(default_factory=dict)
 
 
 # Default proof after a local handler returned and the finish receipt exists. Real device
@@ -658,6 +659,7 @@ class WorkerRuntime:
             "source_artifact_hashes": list(result.source_artifact_hashes),
             "action_mapping": result.action_mapping if result.action_mapping.strip() else "{}",
             "check_results": list(result.check_results),
+            **({"diagnostics": result.diagnostics} if result.diagnostics else {}),
         }
         key = f"finish-{claimed['attempt_id']}"
         try:
@@ -832,6 +834,7 @@ def run_worker_process(
                     runtime_root=runtime_root,
                     approved_digest=approved_digest,
                     approved_plan=approved_plan,
+                    row_baseline=str(source.get("AIQA_ANDROID_ROW_BASELINE", "")).strip(),
                     client=client,
                 )
                 from aiqa.worker.android_jobs import (

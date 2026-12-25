@@ -385,7 +385,8 @@ def test_rx_31_on_heal_via_worker_model_bridge_keeps_package(tmp_path: Path) -> 
         transport=_Script(),
         healing_enabled=True,
         heal_budget_remaining=2,
-        approved_failure_reason="ambiguous",
+        # Ambiguous matches are refused before the model. Exercise the timeout on an eligible lookup.
+        approved_failure_reason="target_not_found",
         healable_check_id="check-1",
         approved_package_digest=digest,
         healing_context=_context(_payload()),

@@ -199,7 +199,7 @@ class _Journey:
                 INSERT INTO environment_revisions (
                     project_id, environment_id, revision_id, revision, body_json, content_hash,
                     actor_id, created_at
-                ) VALUES (?, 'env-rx77', ?, 1, '{}', 'env-hash', 'actor', '2026-11-06T00:00:00+00:00')
+                ) VALUES (?, 'env-rx77', ?, 1, '{"target_kind":"android","package":"com.example.app"}', 'env-hash', 'actor', '2026-11-06T00:00:00+00:00')
                 """,
                 (self.project_id, self.environment_id),
             )

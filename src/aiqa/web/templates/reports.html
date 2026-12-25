@@ -12,6 +12,26 @@
     <label>purpose <input name="purpose" value="{{ purpose }}"></label>
     <label>include_trial <input name="include_trial" value="{{ include_trial }}"></label>
   </form>
+  <section class="panel">
+    <h2>선택한 수행의 품질</h2>
+    <p>첫 시도 {{ quality.initial }}건 · 추가 시도 {{ quality.retry }}건</p>
+    <p>동일 조건에서 통과와 실패가 섞인 케이스
+    {% if quality.comparable %}{{ quality.unstable }} / {{ quality.comparable }} ({{ quality.unstable_pct }}%){% else %}비교할 반복 기록 없음{% endif %}</p>
+    <p>대상만 재탐색 {{ quality.located }}건 · 복구 적용 {{ quality.healed }}건 · 적용 후 전체 검사 통과 {{ quality.verified }}건</p>
+    {% if quality.groups %}
+    <h3>반복된 실패 원인</h3>
+    <table><thead><tr><th>케이스 버전</th><th>검사</th><th>원인 제안</th><th>건수</th></tr></thead>
+    <tbody>{% for group in quality.groups %}<tr><td>{{ group.version }}</td><td>{{ group.check or '실행 단계' }}</td><td>{{ group.reason }}</td><td>{{ group.count }}</td></tr>{% endfor %}</tbody></table>
+    {% endif %}
+    {% if quality.models %}
+    <h3>모델별 응답과 비용</h3>
+    <p>응답 성공은 HTTP 2xx 기준입니다. 한 항목의 같은 역할에 모델이 여럿이면 비용을 임의로 나누지 않습니다.</p>
+    {% for model in quality.models %}
+    <article><h4>{{ model.name }} · {{ model.role }}</h4>
+    <p>응답 성공 {{ model.success }}/{{ model.calls }} · 평균 응답 {% if model.ms is not none %}{{ model.ms }}ms{% else %}미측정{% endif %} · 시간 누락 {{ model.missing_ms }}회</p>
+    <p>확인 비용 {% for currency, amount in model.known.items() %}{{ amount }} {{ currency }} {% else %}미집계{% endfor %}{% if model.estimated %}(추정 포함){% endif %} · 비용 미확정 {{ model.missing }}개 항목</p></article>
+    {% endfor %}{% endif %}
+  </section>
   <ul>
     {% for item in items %}
     <li><a href="/ui/projects/{{ project_id }}/executions/{{ item.execution_id }}/report?purpose={{ purpose }}&amp;include_trial={{ include_trial }}">{{ item.name }}</a></li>

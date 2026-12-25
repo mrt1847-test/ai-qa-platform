@@ -546,7 +546,8 @@ def _place_active_artifacts(
                         continue
                 lines = roles["log"].body.splitlines()
                 dispositions[identity] = "unknown"
-                if b"failure=loading_timeout" in lines or b"failure=replay_rejected" in lines:
+                if (b"failure=loading_timeout" in lines or b"failure=replay_rejected" in lines
+                        or identity.endswith('-lookup') and b'failure=layout_shift' in lines):
                     dispositions[identity] = "lookup_failed"
                 elif b"failure=after_loading_timeout" in lines:
                     dispositions[identity] = "acknowledged"

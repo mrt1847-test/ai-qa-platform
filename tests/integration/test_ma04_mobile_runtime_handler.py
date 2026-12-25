@@ -341,7 +341,7 @@ def test_recorded_resource_survives_sealing_and_off_trial(android_engine_job, tm
     recording_handler.context.live_capture = lambda: capture(35)
     with client:
         saved = recording_handler.handle(job)
-        assert saved.outcome == 'completed' and len(sent) == 1
+        assert saved.outcome == 'completed' and len(sent) == 1, recording_handler.stopped_reason
         runtime = WorkerRuntime(client, WorkerRuntimeConfig('fixture-boot',frozenset({'recording'})), recording_handler)
         assert runtime._submit_finish(job, saved) is not None
     store = f['app'].state.open_store()

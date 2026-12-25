@@ -223,13 +223,13 @@ def persist_replay_check_results(connection, finish):
             (str(finish.project_id), str(finish.attempt_id), item['action_id'], check['id'], result['status'], method,
              check['expected'], _xml_observation(connection, finish, source, item, check, refs),
              result['reason'], json.dumps(refs, separators=(',', ':')), result['observed_at']))
-    statuses = []
+    statuses, reasons = {}, {}
     for check_id, (check, phase, step_id) in source.checks().items():
         row = connection.execute("""SELECT action_id,status,method,expected_snapshot,reason,observed_at,
             sanitized_observed,artifact_refs FROM check_results WHERE project_id=? AND attempt_id=? AND check_id=?""",
             (str(finish.project_id), str(finish.attempt_id), check_id)).fetchone()
         if row is None:
-            statuses.append('unknown')
+            statuses[check_id] = 'unknown'
             continue
         action, status, method, expected, reason, observed, basis, stored_refs = row
         item = dict(result=dict(check_id=check_id, status=status, method=_policy(source), expected_snapshot=expected, sanitized_observed='', reason=reason, observed_at=observed, latch=''), phase=phase, step_id=step_id, context_hash=source.context['context_hash'], case_version_id=source.context['case_version_id'], source_hash=source.context['content_hash'], kind=check['kind'], action_id=action)
@@ -245,9 +245,10 @@ def persist_replay_check_results(connection, finish):
                         or not supports_visual_pass(basis, expected, check['kind'], frame[1], action, check_id)):
                     raise ValueError('visual success lacks matching evidence')
         except (ValueError, RecursionError):
-            statuses.append('unknown')
+            statuses[check_id] = 'unknown'
         else:
-            statuses.append(status)
-    if 'violated' in statuses:
-        return 'FAIL'
-    return 'PASS' if statuses and all(status == 'satisfied' for status in statuses) else 'INCONCLUSIVE'
+            statuses[check_id] = status
+            reasons[check_id] = reason
+    from aiqa.domain.check_expressions import cart_facts, verdict
+    return verdict(source.context.get('check_expression'), statuses,
+                   cart_facts(source.binding, source.checks(), reasons), reasons=reasons)

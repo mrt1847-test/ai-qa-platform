@@ -521,3 +521,50 @@ def _round(value: float | None) -> float | None:
 def _scope(actor: Actor, project_id: UUID) -> None:
     if actor.project_scope != project_id:
         raise ReportRejected("project scope does not match")
+
+
+def quality_summary(tx, actor, project_id, items):
+    """Aggregate only executions already authorized by the report filters."""
+    from aiqa.domain.analytics import summarize_quality
+    _scope(actor, project_id)
+    rows, checks, calls, costs = [], [], [], []
+    definitions = {}
+    for offset in range(0, len(items), 200):
+        ids = [str(item.execution_id) for item in items[offset:offset+200]]
+        scope = ' WHERE i.project_id=? AND i.execution_id IN (' + ','.join('?' for _ in ids) + ')'
+        params = (str(project_id), *ids)
+        base = """ FROM case_runs i
+            LEFT JOIN jobs j ON j.project_id=i.project_id AND j.case_run_id=i.case_run_id
+            LEFT JOIN attempts a ON a.project_id=j.project_id AND a.job_id=j.job_id """
+        rows.extend(tx.connection.execute("""SELECT i.case_run_id,i.case_id,i.case_version_id,i.purpose,
+            f.core_result,j.limits,a.attempt_id,a.generation,o.override_id,t.response_body""" + base + """
+            LEFT JOIN item_finalizations f ON f.project_id=i.project_id AND f.case_run_id=i.case_run_id
+            LEFT JOIN runtime_overrides o ON o.project_id=a.project_id AND o.attempt_id=a.attempt_id
+                   AND o.case_run_id=i.case_run_id
+            LEFT JOIN attempt_finish_requests t ON t.project_id=a.project_id AND t.attempt_id=a.attempt_id
+            """ + scope, params).fetchall())
+        checks.extend(tx.connection.execute("SELECT a.attempt_id,c.check_id,c.status,c.reason" + base + """
+            JOIN check_results c ON c.project_id=a.project_id AND c.attempt_id=a.attempt_id
+            """ + scope, params).fetchall())
+        calls.extend(tx.connection.execute("""SELECT i.case_run_id,a.attempt_id,
+            COALESCE(m.role,'unknown'),r.status_code,r.created_at,r.completed_at,r.response_json""" + base + """
+            JOIN model_request_receipts r ON r.project_id=a.project_id AND r.attempt_id=a.attempt_id
+            LEFT JOIN model_call_facts m ON m.project_id=r.project_id AND m.call_id=r.call_id
+                  AND m.attempt_id=a.attempt_id """ + scope + ' AND r.charged=1', params).fetchall())
+        calls.extend(tx.connection.execute("""SELECT i.case_run_id,a.attempt_id,m.role,NULL,NULL,NULL,NULL"""
+            + base + """JOIN model_call_facts m ON m.project_id=a.project_id AND m.attempt_id=a.attempt_id
+            LEFT JOIN model_request_receipts r ON r.project_id=m.project_id AND r.call_id=m.call_id
+            """ + scope + " AND r.call_id IS NULL AND m.measurement_status<>'not_used'",params).fetchall())
+        if any(row[8] for row in rows):
+            import json
+            for version, body in tx.connection.execute("""SELECT DISTINCT i.case_version_id,v.definition_json
+                FROM case_runs i JOIN case_versions v ON v.project_id=i.project_id AND v.case_id=i.case_id
+                  AND v.version_id=i.case_version_id
+                JOIN runtime_overrides o ON o.project_id=i.project_id AND o.case_run_id=i.case_run_id
+                """ + scope, params).fetchall():
+                definitions[version] = json.loads(body)
+        for table in ('item_usage_facts','usage_adjustments'):
+            costs.extend(tx.connection.execute(f"""SELECT i.case_run_id,u.role,u.measurement_status,u.amount,u.currency
+                FROM case_runs i JOIN {table} u ON u.project_id=i.project_id AND u.case_run_id=i.case_run_id
+                """ + scope, params).fetchall())
+    return summarize_quality(rows,checks,calls,costs,definitions)

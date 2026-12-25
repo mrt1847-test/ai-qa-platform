@@ -9,14 +9,18 @@ from aiqa.healing.service import reserve_healing_episode
 from aiqa.store.healing import HealingRejected
 from aiqa.worker.control import RunControl
 from aiqa.worker.healing_pin import resolve_claim_healing_pin
-from aiqa.contracts.healing import HealingTrigger
+from aiqa.contracts.healing import HealingTrigger, claimed_action_id
 
 
-def reserve_claimed_healing(connection, worker, *, project_id, job_id, attempt_id, action_id, reason, request_key, now):
+def reserve_claimed_healing(connection, worker, *, project_id, job_id, attempt_id, action_id, reason, request_key, now,
+                            max_seconds=30, max_calls=2):
     """Reserve from the current regression claim. Client episode id and allowed are ignored."""
 
     if project_id not in worker.permitted_projects or "regression" not in worker.permitted_purposes:
         raise HealingRejected("worker cannot use this lease")
+    if (type(max_seconds) is not int or not 1 <= max_seconds <= 30
+            or type(max_calls) is not int or not 1 <= max_calls <= 2):
+        raise HealingRejected("invalid recovery cap")
     if type(request_key) is not str or request_key.strip() == "":
         raise HealingRejected("request key is missing")
     job = connection.execute(
@@ -80,9 +84,13 @@ def reserve_claimed_healing(connection, worker, *, project_id, job_id, attempt_i
         raise HealingRejected("product violation blocks healing")
     package = UUID(str(limits["replay_package_id"]))
     remaining = int((expires - now.astimezone(timezone.utc)).total_seconds())
+    from dataclasses import replace
+    caps = dict(pin.policy.effective_limits)
+    caps["max_model_calls_per_item"] = min(caps["max_model_calls_per_item"], max_calls)
+    policy = replace(pin.policy, effective_limits=caps)
     trigger = HealingTrigger(
-        UUID(str(job[3])), attempt_id, package, request_key.strip(), reason, pin.policy,
-        int(pin.policy.effective_limits["timeout_seconds"]), remaining, pin.policy.binding_revision,
+        UUID(str(job[3])), attempt_id, package, request_key.strip(), reason, policy,
+        min(max_seconds, int(pin.policy.effective_limits["timeout_seconds"])), remaining, pin.policy.binding_revision,
         False, action_id,
     )
     return reserve_healing_episode(trigger, RunControl(connection, project_id, job_id, "before_lookup"))
@@ -95,10 +103,10 @@ def reserve_claimed_healing_http(store, worker, payload):
         project_id = UUID(str(payload.get("project_id")))
         job_id = UUID(str(payload.get("job_id")))
         attempt_id = UUID(str(payload.get("attempt_id")))
-        action_id = UUID(str(payload.get("action_id")))
+        action_id = claimed_action_id(payload.get('action_id'), attempt_id)
         reason = payload.get("reason")
         request_key = payload.get("request_key")
-        if type(reason) is not str or type(request_key) is not str:
+        if type(reason) is not str or type(request_key) is not str or len(request_key) > 128:
             raise ValueError
     except (TypeError, ValueError):
         return 422, {"eligible": False, "reason": "healing request invalid"}
@@ -107,6 +115,7 @@ def reserve_claimed_healing_http(store, worker, payload):
             receipt = reserve_claimed_healing(
                 connection, worker, project_id=project_id, job_id=job_id, attempt_id=attempt_id,
                 action_id=action_id, reason=reason, request_key=request_key, now=datetime.now(timezone.utc),
+                max_seconds=payload.get('max_seconds', 30), max_calls=payload.get('max_calls', 2),
             )
     except HealingRejected as exc:
         return 403, {"eligible": False, "reason": str(exc)}

@@ -46,6 +46,18 @@ def test_saved_source_is_approved_then_the_same_package_replays_without_actor_ai
 
 
 def run_package_journey(recorded, tmp_path, monkeypatch, offset):
+    approval = approve_package(recorded, monkeypatch, offset)
+    if approval is None:
+        return
+    version, approval_id, package_id, package_hash = approval
+    r = recorded
+    from aiqa.replay.packages import resolve_claim_package_pin
+    with r["store"].transaction() as c:
+        pin = resolve_claim_package_pin(c, str(r["project"]), package_id=package_id, package_hash=package_hash, purpose="trial")
+    _replay_approved(tmp_path, r, pin, package_id, package_hash)
+
+
+def approve_package(recorded, monkeypatch, offset):
     r = recorded
     issued = datetime(2026, 11, 19, tzinfo=timezone.utc)
     moment = issued
@@ -104,9 +116,10 @@ def run_package_journey(recorded, tmp_path, monkeypatch, offset):
         after = c.execute("SELECT body_hash FROM replay_packages WHERE package_id=?", (package_id,)).fetchone()[0]
         event = c.execute("SELECT event_kind, case_version_id FROM approval_events WHERE approval_id=?", (str(receipt.approval_id),)).fetchone()
     assert pointer == str(receipt.approval_id) and event == ("approved", version) and after == before == package_hash
-    from aiqa.replay.packages import resolve_claim_package_pin
-    with r["store"].transaction() as c:
-        pin = resolve_claim_package_pin(c, str(r["project"]), package_id=package_id, package_hash=package_hash, purpose="trial")
+    return version, pointer, package_id, package_hash
+
+
+def _replay_approved(tmp_path, r, pin, package_id, package_hash):
     handler, calls = _replay(tmp_path, digest=package_hash)
     frame = _observation(geometry=_geometry(physical=(1000, 2000), model=(500, 1000)))
     handler.context.step_observations = tuple((frame, frame) for _ in range(5))
@@ -116,3 +129,30 @@ def run_package_journey(recorded, tmp_path, monkeypatch, offset):
     assert result.actions == len(calls) == 5 and handler.stopped_reason == ""
     assert handler.authoring_calls_seen == handler.healer_calls == handler.verifier_calls == 0
     assert handler.package_digest_after == package_hash
+
+
+def test_new_expected_value_cannot_reuse_an_approved_trial(recorded,tmp_path,monkeypatch):
+    from aiqa.domain.versions import StepEditCommand,apply_step_edit,bind_case_store,_stored_definition
+    from aiqa.recording.review_manifest import _trial
+    from aiqa.recording.check_bindings import load_check_binding_context
+    r = recorded
+    run_package_journey(r,tmp_path,monkeypatch,-1)
+    def snapshot(c):
+        return tuple(c.execute("""SELECT a.approval_id,a.version_hash,p.body_hash,v.version_id
+            FROM automation_cases x JOIN approval_events a ON x.current_approval_id=a.approval_id
+            JOIN case_versions v ON v.version_id=a.case_version_id
+            JOIN replay_packages p ON p.package_id=v.replay_package_id WHERE x.case_id=?""",(r['case'],)).fetchone())
+    with r['store'].read_transaction() as c:
+        approved = snapshot(c)
+        trial = c.execute("SELECT case_run_id FROM case_runs WHERE case_version_id=?",(approved[-1],)).fetchone()[0]
+        assert _trial(c,r['project'],r['case'],approved[-1],trial)
+    with bind_case_store(r['store']):
+        case = UUID(r['case'])
+        head = _stored_definition(r['actor'],case)[1]
+        draft,_ = apply_step_edit(r['actor'],case,StepEditCommand(
+            'change_expected',check_id='c1',expected='keyboard',expected_head=head))
+    with r['store'].read_transaction() as c:
+        assert snapshot(c)==approved
+        assert not _trial(c,r['project'],r['case'],draft.id,trial)
+        assert load_check_binding_context(c,r['project'],r['recording'])['logical_steps'][0]['checks'][0]['expected_preview']=='mouse'
+        assert draft.replay_package_id is None

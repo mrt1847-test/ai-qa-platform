@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import sqlite3
 from dataclasses import dataclass, replace
 from datetime import datetime, timezone
@@ -861,7 +862,7 @@ def _one_entry(connection: sqlite3.Connection, project_id: UUID, raw: dict[str, 
         raise SuiteRejected("approval is required")
     version = connection.execute(
         """
-        SELECT 1 FROM case_versions
+        SELECT settings_json FROM case_versions
         WHERE project_id = ? AND case_id = ? AND version_id = ?
         """,
         (str(project_id), str(case_id), str(version_id)),
@@ -884,6 +885,15 @@ def _one_entry(connection: sqlite3.Connection, project_id: UUID, raw: dict[str, 
         ).fetchone()
         if stored_environment is None:
             raise SuiteRejected("environment was not found")
+    settings = json.loads(version[0])
+    dataset_id = settings.get("data_revision_id") or settings.get("dataset_version_id")
+    if dataset_id:
+        from aiqa.domain.datasets import execution_data_pin
+        try:
+            execution_data_pin(connection, project_id, case_id, settings, environment, dataset_id,
+                               None if data_name.strip() == "default" else data_name.strip())
+        except (ValueError, TypeError, KeyError, AttributeError, OverflowError) as exc:
+            raise SuiteRejected("dataset row is not available for this environment") from exc
     if resource != "":
         stored_resource = connection.execute(
             """

@@ -25,13 +25,12 @@ from contextlib import ExitStack
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, Protocol
-from urllib.parse import urlsplit
+from urllib.parse import urljoin, urlsplit
 from uuid import uuid4
 
 from aiqa.contracts.actions import CaptureGeometry, Observation
 from aiqa.replay.ipc import TypedAction
 from aiqa.worker.local_page import (
-    _find_by_id,
     _png_from_digest,
     _render,
     _TreeBuilder,
@@ -49,10 +48,40 @@ _ORIGIN_EXPR = "/*aiqa:origin*/location.origin"
 # Real-browser action script. Arguments arrive only as one JSON array literal.
 _ACTION_JS = (
     "(function(a){var t=a[0],s=a[1],v=a[2];"
+    "if(location.origin!==a[3])return 'cross-origin was refused';"
     "if(t==='scroll'){var n=/^\\d+$/.test(v.trim())?parseInt(v.trim(),10):100;"
     "window.__aiqaScroll=(window.__aiqaScroll||0)+n;window.scrollBy(0,n);"
     "document.body.setAttribute('data-scroll-y',String(window.__aiqaScroll));return 'ok';}"
-    "var el=document.querySelector(s);if(!el){return 'element was not found';}"
+    """
+    const roots=[document], matches=[];
+    let frames=false;
+    for(const root of roots){
+      matches.push(...root.querySelectorAll(s));
+      if(matches.length>1)return 'ambiguous element';
+      frames=frames||!!root.querySelector('iframe,frame');
+      for(const host of root.querySelectorAll('*'))if(host.shadowRoot)roots.push(host.shadowRoot);
+    }
+    if(!matches.length)return frames?'frame target unsupported':'element was not found';
+    const el=matches[0];
+    if(el.matches('iframe,frame'))return 'frame target unsupported';
+    if(el.matches(':disabled')||el.closest('[inert],[aria-disabled=true]'))return 'element disabled';
+    if(!el.checkVisibility({opacityProperty:true,visibilityProperty:true})||
+       el.closest('[hidden],[aria-hidden=true]'))return 'element hidden';
+    if(t==='fill' && (el.readOnly || el.matches('input[type=password],input[type=file]')))return 'fill refused';
+    const link=el.closest('a[href]');
+    if(link && (link.origin!==location.origin||link.target && link.target!=='_self'))
+      return 'cross-origin was refused';
+    const r=el.getBoundingClientRect();
+    if(r.width<=0||r.height<=0)return 'element hidden';
+    const x=r.left+r.width/2, y=r.top+r.height/2;
+    let hit=document.elementFromPoint(x,y);
+    while(hit && hit.shadowRoot){
+      const child=hit.shadowRoot.elementFromPoint(x,y);
+      if(!child||child===hit)break;
+      hit=child;
+    }
+    if(!hit||!el.contains(hit))return 'element covered';
+    """
     "if(t==='click'){var c=parseInt(el.getAttribute('data-clicked')||'0',10)+1;"
     "el.setAttribute('data-clicked',String(c));el.click();return 'ok';}"
     "if(t==='fill'){if(el.tagName!=='INPUT'&&el.tagName!=='TEXTAREA'){return 'fill requires an input';}"
@@ -115,8 +144,8 @@ def _png_size(png: bytes) -> tuple[int, int]:
     return width, height
 
 
-def _action_expression(action_type: str, selector: str, value: str) -> str:
-    args = json.dumps([action_type, selector, value], ensure_ascii=True)
+def _action_expression(action_type: str, selector: str, value: str, origin: str) -> str:
+    args = json.dumps([action_type, selector, value, origin], ensure_ascii=True)
     token = base64.b64encode(args.encode("utf-8")).decode("ascii")
     return f"{_ACTION_MARK}{token}*/{_ACTION_JS}({args})"
 
@@ -181,7 +210,9 @@ class FakeCdpTransport:
             end = expression.find("*/")
             try:
                 raw = base64.b64decode(expression[len(_ACTION_MARK) : end])
-                action_type, selector, value = json.loads(raw.decode("utf-8"))
+                action_type, selector, value, expected = json.loads(raw.decode("utf-8"))
+                if expected != _origin_of(self._location):
+                    raise BrowserSessionRejected("cross-origin was refused")
             except (ValueError, TypeError):
                 raise BrowserSessionRejected("action expression is invalid") from None
             return {"result": {"type": "string", "value": self._act(action_type, selector, value)}}
@@ -196,9 +227,33 @@ class FakeCdpTransport:
             body.scroll_y = self._scroll
             return "ok"
         match = _SELECTOR.fullmatch(selector.strip())
-        node = _find_by_id(self._root, match.group(1)) if match else None
-        if node is None:
+        candidates, pending = [], [self._root]
+        while pending:
+            current = pending.pop()
+            if match and current.attrs.get("id") == match.group(1):
+                candidates.append(current)
+            if current.tag not in {"iframe", "frame"}:
+                pending.extend(current.children)
+        if not candidates:
             return "element was not found"
+        if len(candidates) != 1:
+            return "ambiguous element"
+        node = candidates[0]
+        if node.tag in {"iframe", "frame"}:
+            return "frame target unsupported"
+        if action_type == "fill" and ("readonly" in node.attrs or node.attrs.get("type") in {"password", "file"}):
+            return "fill refused"
+        current = node
+        while current:
+            attrs = current.attrs
+            if ({"disabled", "hidden", "inert"}.intersection(attrs)
+                    or attrs.get("aria-disabled") == "true" or attrs.get("aria-hidden") == "true"):
+                return "element unavailable"
+            if current.tag == "a" and "href" in attrs:
+                if (_origin_of(urljoin(self._location, attrs["href"])) != self._origin
+                        or attrs.get("target") not in (None, "", "_self")):
+                    return "cross-origin was refused"
+            current = current.parent
         if action_type == "click":
             node.clicked += 1
             node.attrs["data-clicked"] = str(node.clicked)
@@ -375,6 +430,12 @@ class ChromeCdpTransport:
         _stop_process(self._process)
         shutil.rmtree(self._profile, ignore_errors=True)
 
+    def set_viewport(self, viewport: dict[str, int]) -> None:
+        self._raw_call("Emulation.setDeviceMetricsOverride", {
+            "width": viewport["width"], "height": viewport["height"],
+            "deviceScaleFactor": 1, "mobile": viewport["width"] <= 600,
+        })
+
     def _raw_call(self, method: str, params: dict[str, Any] | None = None) -> dict[str, Any]:
         self._next_id += 1
         wanted = self._next_id
@@ -459,6 +520,7 @@ class TrustedBrowserSession:
     def __init__(self, *, origin: str, transport: CdpTransport) -> None:
         self._origin = origin
         self._transport = transport
+        self.element_wait_seconds = 2.0
         self._closed = False
         self.action_log: list[str] = []
 
@@ -498,15 +560,24 @@ class TrustedBrowserSession:
         origin: str,
         html: str | None = None,
         chrome_path: Path | None = None,
+        viewport: dict[str, int] | None = None,
     ) -> "TrustedBrowserSession":
         """Open a real headless browser context that serves ``html`` for ``origin``."""
 
         if type(origin) is not str or not origin.startswith("https://"):
             raise BrowserSessionRejected("page origin must be https")
+        if viewport is not None and (type(viewport) is not dict or set(viewport) != {"width", "height"}
+                or any(type(v) is not int or not 1 <= v <= 4096 for v in viewport.values())):
+            raise BrowserSessionRejected("viewport unsupported")
         body = html if html is not None else default_fixture_html(origin)
         transport = ChromeCdpTransport.launch(origin=origin, html=body, chrome_path=chrome_path)
         try:
-            return cls.open(origin=origin, html=body, transport=transport)
+            if viewport is not None:
+                transport.set_viewport(viewport)
+            page = cls.open(origin=origin, html=body, transport=transport)
+            page.fresh_session = lambda: cls.open_chrome(
+                origin=origin, html=body, chrome_path=chrome_path, viewport=viewport)
+            return page
         except BaseException:
             transport.close()
             raise
@@ -524,7 +595,7 @@ class TrustedBrowserSession:
             "closed": self._closed,
         }
 
-    def apply(self, action: TypedAction) -> None:
+    def apply(self, action: TypedAction, *, checkpoint=None, wait_seconds=None) -> None:
         self._require_open()
         if action.type not in _SESSION_ACTIONS:
             raise BrowserSessionRejected("unsupported action")
@@ -532,9 +603,29 @@ class TrustedBrowserSession:
         if action.type != "scroll" and _SELECTOR.fullmatch(selector) is None:
             raise BrowserSessionRejected("selector is outside browser allowlist")
         value = action.value if type(action.value) is str else ""
-        result = self._call("Runtime.evaluate", {"expression": _action_expression(action.type, selector, value),
-                                                  "returnByValue": True})
-        outcome = _value_of(result)
+        self._require_origin()
+        expression = _action_expression(action.type, selector, value, self._origin)
+        delay = self.element_wait_seconds if wait_seconds is None else wait_seconds
+        if type(delay) not in (int, float) or not 0 < delay <= 30:
+            raise BrowserSessionRejected("invalid element wait")
+        deadline = time.monotonic() + delay
+        while True:
+            if checkpoint is not None and checkpoint() is not True:
+                raise BrowserSessionRejected("control blocked")
+            if time.monotonic() >= deadline:
+                raise BrowserSessionRejected("element wait expired")
+            outcome = _value_of(self._call("Runtime.evaluate", {"expression": expression, "returnByValue": True}))
+            # Only these outcomes guarantee no event was dispatched by this command.
+            if outcome not in ("element was not found", "element hidden", "element disabled"):
+                break
+            remaining = deadline - time.monotonic()
+            if remaining <= 0 or not isinstance(self._transport, ChromeCdpTransport):
+                break
+            time.sleep(min(remaining, 0.05))
+            if time.monotonic() >= deadline:
+                break
+        if outcome == "cross-origin was refused":
+            self.close()
         if outcome != "ok":
             raise BrowserSessionRejected(outcome if isinstance(outcome, str) and outcome else "action failed")
         self._require_origin()
@@ -568,8 +659,9 @@ class TrustedBrowserSession:
     def as_runner(self) -> BrowserRunner:
         """BrowserRunner for TrustedWebDriver. Returns no browser handles."""
 
-        def runner(action: TypedAction) -> None:
-            self.apply(action)
+        def runner(action: TypedAction, *, checkpoint=None, wait_seconds=None) -> None:
+            self.apply(action, checkpoint=checkpoint, wait_seconds=wait_seconds)
+        runner.supports_checkpoint = True
 
         return runner
 

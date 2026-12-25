@@ -52,18 +52,22 @@ def _claim(**extra):
 
 
 def _enable(monkeypatch, enabled=True):
-    monkeypatch.setattr("aiqa.worker.healing_pin.resolve_claim_healing_pin", lambda snapshot: type("Pin", (), {"enabled":enabled,"policy":None,"binding":{"role":"healing"}})())
+    monkeypatch.setattr("aiqa.worker.healing_pin.resolve_claim_healing_pin", lambda snapshot: type("Pin", (), {"enabled":enabled,"policy":type("Policy", (), {"effective_enabled":True,"effective_limits":{"max_episodes_per_item":1,"max_model_calls_per_item":1,"max_seconds":10}})(),"binding":{"role":"healing"}})())
 
 
 class Client:
     def __init__(self, reason, calls=1):
         self.reason = reason
         self.calls = calls
+        self.requests = []
     def lookup(self, **kwargs):
         return self.reason
     def reserve(self, **kwargs):
-        return type("Receipt", (), {"eligible":self.calls>0,"reserved_calls":self.calls})()
+        self.requests.append("reserve")
+        return type("Receipt", (), {"eligible":self.calls>0,"reserved_calls":self.calls,
+                                    "reserved_seconds":5,"episode_id":uuid4(),"replayed":False})()
     def proposal(self, **kwargs):
+        self.requests.append("proposal")
         candidate = TargetCandidate("button","Save","bar","com.example:id/save","Save","main","#save","tap","","ok",(1,1),"typed")
         return HealingProposal("button","Save","bar","com.example:id/save","Save","main","#save","tap","","ok",candidate,True)
 
@@ -90,6 +94,7 @@ def test_assertion_failure_and_tight_action_cap_do_not_dispatch(tmp_path, monkey
     _enable(monkeypatch)
     denied = _handler(tmp_path, client=Client("text_mismatch"))
     denied_result = denied.handle(_claim())
+    assert not denied.context.healing_client.requests
     assert denied_result.actions == 0 and denied.stopped_reason == "replay_rejected" and denied.healer_calls == 0
     capped = _handler(tmp_path, client=Client(None))
     capped_result = capped.handle(_claim(limits={"max_actions":1,"max_model_calls":0,"timeout_seconds":30}))
@@ -102,3 +107,19 @@ def test_trial_forces_healing_off_even_when_the_pin_is_on(tmp_path, monkeypatch)
     result = handler.handle(_claim(purpose="trial"))
     assert result.outcome == "completed" and result.actions == 2
     assert handler.healer_calls == handler.actor_ai_calls == 0
+
+
+def test_web_does_not_request_a_proposal_without_an_eligible_reservation(tmp_path, monkeypatch):
+    _enable(monkeypatch)
+    for i, calls in enumerate([0, 2]):
+        client = Client("layout_shift", calls)
+        handler = _handler(tmp_path / str(i), client=client)
+        result = handler.handle(_claim())
+        assert client.requests == ["reserve"]
+        assert result.actions == 0 and handler.healer_calls == 0
+
+
+def test_web_missing_dataset_row_stops_before_dispatch(tmp_path):
+    handler = _handler(tmp_path)
+    result = handler.handle(_claim(limits={"dataset_version_id": str(uuid4())}))
+    assert result.actions == 0 and handler.stopped_reason == "case_context_invalid"

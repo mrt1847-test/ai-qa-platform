@@ -285,6 +285,7 @@ class ServerModelGateway:
         observation=None,
         provider_pin=None,
         mobile_context=None,
+        episode_policy: AttemptModelPolicy | None = None,
     ) -> ModelRequestReceipt:
         fingerprint = _fingerprint(request, project_id, item_id)
         if mobile_context is not None:
@@ -313,10 +314,10 @@ class ServerModelGateway:
                     prior[1].generation,
                 )
             if store is None:
-                receipt = self._admit(worker, request, project_id, item_id, actor_id, before_provider=before_provider, observation=observation, provider_pin=provider_pin, mobile_context=mobile_context)
+                receipt = self._admit(worker, request, project_id, item_id, actor_id, before_provider=before_provider, observation=observation, provider_pin=provider_pin, mobile_context=mobile_context, episode_policy=episode_policy)
             else:
                 with bind_secret_store(store):  # type: ignore[arg-type]
-                    receipt = self._admit(worker, request, project_id, item_id, actor_id, before_provider=before_provider, observation=observation, provider_pin=provider_pin, mobile_context=mobile_context)
+                    receipt = self._admit(worker, request, project_id, item_id, actor_id, before_provider=before_provider, observation=observation, provider_pin=provider_pin, mobile_context=mobile_context, episode_policy=episode_policy)
             self._receipts[idempotency_key] = (fingerprint, receipt)
             self._attempt_receipts.setdefault((project_id, item_id), []).append(receipt)
             return receipt
@@ -377,7 +378,7 @@ class ServerModelGateway:
         project_id: UUID,
         item_id: str,
         actor_id: UUID,
-        *, before_provider=None, observation=None, provider_pin=None, mobile_context=None,
+        *, before_provider=None, observation=None, provider_pin=None, mobile_context=None, episode_policy=None,
     ) -> ModelRequestReceipt:
         provider=self.provider if provider_pin is None else provider_pin
         if provider_pin is not None and self.provider is not provider_pin:
@@ -386,7 +387,15 @@ class ServerModelGateway:
             raise ModelRequestDenied("project")
         if request.purpose not in worker.permitted_purposes:
             raise ModelRequestDenied("forged_purpose")
+        # A server-authorized one-shot recovery shares the attempt ledger but never
+        # registers a reusable role on the generic worker model endpoint.
         policy = self._policies.get((project_id, item_id))
+        if episode_policy is not None:
+            if (request.role != "healing" or request.purpose != "regression"
+                    or episode_policy.project_id != project_id or episode_policy.item_id != item_id
+                    or before_provider is None or provider_pin is None or observation is None):
+                raise ModelRequestDenied("invalid_episode")
+            policy = episode_policy
         if policy is None:
             raise ModelRequestDenied("policy", status=404)
         if request.purpose != policy.purpose:

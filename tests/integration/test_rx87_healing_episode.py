@@ -139,3 +139,73 @@ def test_existing_violation_stays_failed_and_blocks_the_episode(admitted_healing
         assert db.execute("SELECT status, expected_snapshot FROM check_results").fetchone() == ("violated", "mouse")
         assert db.execute("SELECT COUNT(*) FROM healing_episodes").fetchone()[0] == 0
         assert db.execute("SELECT current_approval_id FROM automation_cases WHERE project_id=?", (f["project"],)).fetchall() == approval
+
+
+def test_registered_worker_reserves_only_same_attempt_unsent_replay(admitted_healing):
+    import asyncio
+    import httpx
+    import pytest
+    from aiqa.api.auth import bound_auth_store, enroll_worker
+    from aiqa.config import WorkerClientSettings
+    from aiqa.store.models import Actor
+    from aiqa.worker.http_client import WorkerHttpClient, WorkerHttpError
+    from aiqa.worker.healing_episode import ClaimedEpisode
+
+    f = admitted_healing
+    store = f["app"].state.open_store()
+    try:
+        with bound_auth_store(store):
+            token = enroll_worker(Actor(uuid4(), UUID(f["project"]), True), "worker-w2002", "regression")
+    finally:
+        store.close()
+
+    async def post(path, payload, headers):
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=f["app"]),
+                                     base_url="http://127.0.0.1") as client:
+            return await client.post(path, json=payload, headers=headers)
+
+    auth = {"Authorization": "Bearer " + token}
+    response = asyncio.run(post("/api/v1/worker/claims", {"project_id": f["project"], "boot_id": "fixture-boot",
+        "now": datetime.now(timezone.utc).isoformat()}, {**auth, "Idempotency-Key": "claim-locator"}))
+    assert response.status_code == 200, response.text
+    claim = response.json()
+    attempt = claim["attempt_id"]
+    action = f"replay-{attempt}-2"
+    with sqlite3.connect(f["database"]) as db:
+        case, version = db.execute("SELECT case_id, case_version_id FROM case_runs WHERE case_run_id="
+                                  "(SELECT case_run_id FROM jobs WHERE job_id=?)", (claim["job_id"],)).fetchone()
+        from aiqa.store.evidence import _ensure_recording_action
+        for identity, state in [(action, "lookup_failed"), (f"replay-{attempt}-1", "observed")]:
+            _ensure_recording_action(db, project_id=f["project"], attempt_id=attempt, action_id=identity,
+                                     case_id=case, case_version_id=version, disposition=state)
+
+    def serve(request):
+        assert request.url.path == "/api/v1/worker/healing-episodes"
+        assert request.extensions["timeout"]["read"] <= 2
+        result = asyncio.run(post(request.url.path, json.loads(request.content),
+                                {"Authorization": request.headers["Authorization"],
+                                 "Idempotency-Key": request.headers["Idempotency-Key"]}))
+        return httpx.Response(result.status_code, content=result.content)
+
+    args = dict(reason="target_not_found", timeout=2.0, max_calls=1)
+    transport = httpx.MockTransport(serve)
+    with WorkerHttpClient(WorkerClientSettings("https://management.test", "bad"), transport=transport) as bad:
+        with pytest.raises(WorkerHttpError) as denied:
+            ClaimedEpisode(bad, claim).reserve(action_id=action, **args)
+        assert denied.value.status_code == 401
+    with WorkerHttpClient(WorkerClientSettings("https://management.test", token), transport=transport) as http:
+        with pytest.raises(ValueError):
+            ClaimedEpisode(http, claim).reserve(action_id=f"replay-{uuid4()}-2", **args)
+        with pytest.raises(WorkerHttpError) as missing:
+            ClaimedEpisode(http, claim).reserve(action_id=f"replay-{attempt}-3", **args)
+        assert missing.value.status_code == 403
+        assert not ClaimedEpisode(http, claim).reserve(action_id=f"replay-{attempt}-1", **args).eligible
+        client = ClaimedEpisode(http, claim)
+        grant = client.reserve(action_id=action, **args)
+        assert grant.eligible and grant.episode_id and grant.reserved_seconds == 2 and grant.reserved_calls == 1
+        with pytest.raises(ValueError):
+            client.reserve(action_id=action, **args)
+        duplicate = ClaimedEpisode(http, claim).reserve(action_id=action, **args)
+        assert not duplicate.eligible and duplicate.replayed and not duplicate.episode_id
+    with sqlite3.connect(f["database"]) as db:
+        assert db.execute("SELECT action_id FROM healing_reservations").fetchall() == [(action,)]

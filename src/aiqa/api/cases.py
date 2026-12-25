@@ -100,6 +100,8 @@ from aiqa.domain.versions import (
     save_case_revision,
 )
 from aiqa.domain.versions import StepEditCommand, apply_step_edit
+from aiqa.domain.projects import MembershipDenied
+from aiqa.domain.step_templates import apply_template, template_library
 from aiqa.store.models import CaseListQuery, CaseProposalInput, CaseView, CloneCaseInput
 from aiqa.store.database import migrate_store
 from aiqa.store.models import SecretRef
@@ -351,7 +353,7 @@ def _definition(payload: dict[str, object]) -> CaseDefinition:
         raise ValueError("invalid definition")
     if type(preconditions) is not list or type(variables) is not dict or type(secret_refs) is not dict:
         raise ValueError("invalid definition")
-    return CaseDefinition(
+    definition = CaseDefinition(
         raw_text=raw_text,
         objective=objective,
         preconditions=tuple(str(item) for item in preconditions),
@@ -359,11 +361,15 @@ def _definition(payload: dict[str, object]) -> CaseDefinition:
         secret_refs=_secret_refs(secret_refs),
         steps=tuple(_step(item) for item in steps_raw),
         final_expected=tuple(_check(item) for item in final_raw),
+        check_expression=payload.get("check_expression"),
         path_policy=PathPolicy(
             must_use=tuple(str(item) for item in policy.get("must_use", [])),
             forbidden=tuple(str(item) for item in policy.get("forbidden", [])),
         ),
     )
+    from aiqa.domain.check_expressions import expression_fields
+    expression_fields(definition)
+    return definition
 
 
 def _step(payload: object) -> StepSpec:
@@ -462,6 +468,7 @@ def _public_definition(value: object) -> dict[str, object]:
         "variables": value.get("variables", {}),
         "secret_refs": public_refs,
         "steps": value.get("steps", []),
+        **({"check_expression": value["check_expression"]} if "check_expression" in value else {}),
         "final_expected": value.get("final_expected", []),
         "path_policy": value.get("path_policy", {}),
     }
@@ -1595,11 +1602,13 @@ async def case_steps_page(project_id: str, case_id: str, request: Request) -> HT
             return _case_screen(request, project, query, (), "forbidden")
     if loaded is None:
         return HTMLResponse(status_code=404, content="케이스를 찾지 못했습니다.")
-    head, steps = loaded
+    head, steps, final_checks = loaded
     context = _case_context(request, project, query, (), "ready", None)
     context["case_id"] = str(parsed)
     context["head"] = "" if head is None else str(head)
     context["steps"] = steps
+    context["checks"] = [(f"{i}단계", check) for i,step in enumerate(steps,1) for check in step.expected]
+    context["checks"].extend(("최종 검증",check) for check in final_checks)
     context["proposal_text"] = proposal
     context["proposals"] = proposals
     return render_template(request, "case_steps.html", context)
@@ -1608,6 +1617,20 @@ async def case_steps_page(project_id: str, case_id: str, request: Request) -> HT
 @pages.post("/ui/projects/{project_id}/cases/{case_id}/steps")
 async def case_steps_save(project_id: str, case_id: str, request: Request) -> JSONResponse:
     return await _step_edit(project_id, case_id, request, page=True)
+
+
+@router.get("/projects/{project_id}/cases/{case_id}/step-templates")
+def get_step_templates(project_id: UUID, case_id: UUID, request: Request) -> JSONResponse:
+    with _bound(request):
+        try:
+            actor = authorize_page(request, project_id)
+            query = request.query_params
+            result = template_library(actor, case_id, query.get("template_id"), int(query.get("revision","0")))
+        except MembershipDenied:
+            return _error(403, "permission", "procedure access denied", {})
+        except _CATALOG_ERRORS as exc:
+            return _catalog_response(exc)
+    return JSONResponse(content=result, headers={"Cache-Control":"no-store"})
 
 
 @router.post("/projects/{project_id}/cases/{case_id}/step-edits")
@@ -1634,6 +1657,7 @@ async def _step_edit(project_id: str, case_id: str, request: Request, page: bool
             expected=str(payload.get("expected", "")),
             direction=str(payload.get("direction", "down")),
             variable=str(payload.get("variable", "")),
+            check_id=str(payload.get("check_id", "")),
             expected_head=_optional_uuid(payload.get("expected_head")),
         )
     except ValueError:
@@ -1641,7 +1665,20 @@ async def _step_edit(project_id: str, case_id: str, request: Request, page: bool
     with _bound(request):
         try:
             actor = authorize_browser(request, project, "case")
+            if command.action == "change_expected":
+                if (set(payload) != {"action","expected","check_id","expected_head"} or
+                        type(payload["expected"]) is not str or type(payload["check_id"]) is not str):
+                    raise ValueError("invalid expectation edit")
+                from aiqa.api.oidc_login import assert_route_capability
+                from aiqa.domain.versions import _bound_store
+                with _bound_store().read_transaction() as c:
+                    assert_route_capability(c,actor,project,"edit_expectations")
+            if command.action in ("publish_template", "insert_template", "update_template"):
+                result = apply_template(actor, parsed, payload, request.headers["idempotency-key"])
+                return JSONResponse(status_code=200 if result["replayed"] else 201, content=result)
             view, step_ids = apply_step_edit(actor, parsed, command)
+        except MembershipDenied:
+            return _error(403, "permission", "procedure edit denied", {})
         except StaleHead:
             return _error(409, "conflict", "draft head changed", {})
         except ValueError:
@@ -1653,7 +1690,7 @@ async def _step_edit(project_id: str, case_id: str, request: Request, page: bool
     return JSONResponse(status_code=201, content=content)
 
 
-def _stored_steps(actor: object, case_id: UUID) -> tuple[UUID | None, tuple[object, ...]] | None:
+def _stored_steps(actor: object, case_id: UUID) -> tuple[UUID | None, tuple, tuple] | None:
     from aiqa.domain.versions import _stored_definition
     from aiqa.store.models import Actor
 
@@ -1663,9 +1700,9 @@ def _stored_steps(actor: object, case_id: UUID) -> tuple[UUID | None, tuple[obje
         return None
     loaded = _stored_definition(actor, case_id)
     if loaded is None:
-        return None, ()
+        return None, (), ()
     definition, head = loaded[:2]
-    return head, definition.steps
+    return head, definition.steps, definition.final_expected
 
 
 def _project_of_case(case_id: UUID) -> UUID | None:

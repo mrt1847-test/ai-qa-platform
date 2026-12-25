@@ -2,8 +2,15 @@
   <input id="expected-head" type="hidden" value="{{ draft.version_id or '' }}">
   <section class="panel"><h2>테스트 내용</h2><label>자연어 <textarea name="raw_text" rows="4" placeholder="G마켓에서 ‘노트북’을 검색해 줘.">{{ snapshot.definition.raw_text or snapshot.definition.objective }}</textarea></label><label>사전조건 (선택) <textarea name="preconditions" rows="2">{{ snapshot.definition.preconditions|join('\n') }}</textarea></label></section>
   <section class="panel"><div class="section-heading"><h2>Assertion</h2><input type="button" class="secondary" id="add-final-check" value="Assertion 추가"></div><div id="definition-final-checks"></div></section>
+  <details class="panel" id="formula-options"{% if snapshot.definition.check_expression %} open{% endif %}>
+    <summary>복합 검증 조건</summary>
+    <label>검증식 <input type="text" name="check_expression" autocomplete="off" maxlength="1024" placeholder="OR(C1, AND(C2, NOT(C3)))" aria-describedby="formula-help"></label>
+    <p class="hint" id="formula-help">Android 녹화본에서 사용할 수 있습니다. 각 검증 옆의 C 번호를 사용하세요. 식 안의 검증은 식의 결과로 판단하며, 식 밖의 검증은 모두 필수입니다. 비워 두면 전체가 필수입니다. NOT은 텍스트·상태의 실제 불일치가 확인돼야 통과합니다. AI의 불일치 판정만으로는 통과하지 않습니다.</p>
+    <p class="hint">같은 상품의 할인 전 판매가, 장바구니 단가, 수량, 합계 순으로 CART_KRW(C1,C2,C3,C4)를 입력하면 수량 2와 합계를 검사합니다. 원화 금액에 원 또는 ₩ 표시를 포함하고 녹화본에 상품과 각 필드를 연결하세요.</p>
+  </details>
   <details class="panel"><summary>세부 설정</summary>
-  <section><div class="section-heading"><h2>입력 변수</h2><input type="button" class="secondary" id="add-variable" value="변수 추가"></div><div class="table-scroll"><table><caption class="sr-only">검증에 사용할 변수</caption><thead><tr><th scope="col">이름</th><th scope="col">값 종류</th><th scope="col">값</th><th scope="col">동작</th></tr></thead><tbody id="definition-variables"></tbody></table></div></section>
+  <section><div class="section-heading"><h2>입력 변수</h2><input type="button" class="secondary" id="add-variable" value="변수 추가"></div>
+    <p class="hint">반복 입력은 설정에서 테스트 데이터를 고정한 뒤 변수 이름을 <code>row_input_2_product_id</code>처럼 입력하세요. 숫자는 녹화된 동작 순서(1부터), 뒤는 데이터 열 이름입니다. 변수 값에는 해당 단계의 녹화 원문을 넣으세요. 텍스트 입력 한 단계에만 적용되며 계정과 비밀값은 사용할 수 없습니다.</p><div class="table-scroll"><table><caption class="sr-only">검증에 사용할 변수</caption><thead><tr><th scope="col">이름</th><th scope="col">값 종류</th><th scope="col">값</th><th scope="col">동작</th></tr></thead><tbody id="definition-variables"></tbody></table></div></section>
   <section><div class="section-heading"><h2>계정 참조</h2><input type="button" class="secondary" id="add-secret-reference" value="참조 추가"></div><div id="definition-secret-refs"></div></section>
   <section class="panel"><div class="section-heading"><h2>수행 의도와 단계별 검증</h2><input type="button" class="secondary" id="add-definition-step" value="단계 추가"></div><p class="hint" id="recorded-step-hint" hidden>녹화된 절차의 수정·재배치는 단계 탭에서 새 버전으로 진행합니다. 여기서는 기존 연결을 유지합니다.</p><div id="definition-steps"></div></section>
   <section class="panel"><h2>필수·금지 경로</h2><div class="form-grid"><label>필수 경로 <textarea name="must_use" rows="3">{{ snapshot.definition.path_policy.must_use|join('\n') }}</textarea></label><label>금지 경로 <textarea name="forbidden" rows="3">{{ snapshot.definition.path_policy.forbidden|join('\n') }}</textarea></label></div></section>

@@ -102,7 +102,7 @@ def visual_job(ux_app, monkeypatch, request):
         seed_presence(c, project, 'visual-worker')
         c.execute("INSERT INTO resource_inventory VALUES(?,'ready','','','[]','','2026-11-17')", (resource,))
         c.execute("INSERT INTO environments(project_id,environment_id,name,next_revision,latest_revision_id) VALUES(?,'visual-env','Local',2,?)", (project,environment))
-        c.execute("INSERT INTO environment_revisions(project_id,environment_id,revision_id,revision,body_json,content_hash,actor_id,created_at) VALUES(?,'visual-env',?,1,'{}','env-hash','actor','2026-11-17T00:00:00+00:00')", (project,environment))
+        c.execute("INSERT INTO environment_revisions(project_id,environment_id,revision_id,revision,body_json,content_hash,actor_id,created_at) VALUES(?,'visual-env',?,1,'{\"target_kind\":\"android\",\"package\":\"com.example.app\"}','env-hash','actor','2026-11-17T00:00:00+00:00')", (project,environment))
     async def start():
         async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app),base_url='http://127.0.0.1') as client:
             headers = await session(client, project)

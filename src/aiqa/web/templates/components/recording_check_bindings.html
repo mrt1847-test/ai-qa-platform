@@ -1,5 +1,6 @@
 <details class="panel" id="recording-check-bindings-panel">
 <summary>Assertion 세부 설정</summary>
+{% if case_id %}<p>녹화한 시점과 검증 대상은 여기서 연결합니다. 기대 문구를 바꾸려면 <a href="/ui/projects/{{ project_id }}/cases/{{ case_id }}/steps#expectations">최신 초안의 기대 조건 수정</a>에서 저장한 뒤 다시 녹화하세요.</p>{% endif %}
 {% if check_binding_context %}
 <p class="hint">새 후보에 검증 시점과 대상을 저장합니다. 시범 실행 결과와 녹화본을 검토하고 승인하면 정식 테스트에 적용됩니다. 기존 승인본은 그때까지 유지됩니다.</p>
 <form id="recording-check-bindings" action="/api/v1/projects/{{ project_id }}/recordings/{{ recording_id }}/check-bindings" data-recording-url="/ui/projects/{{ project_id }}/recordings/{{ recording_id }}" data-review-url="/ui/projects/{{ project_id }}/cases/{{ case_id }}/review" novalidate>
@@ -25,7 +26,7 @@
   <p class="hint">표시할 상품의 코드와 앱 리소스 ID를 입력하세요. 앱이 준비 상태를 ready로 제공해야 합니다. 이미지 검사는 앱이 실제 렌더링 결과를 loaded 또는 error로 제공하는 경우에만 사용할 수 있습니다.</p>
   <label>검증 항목<select data-product="field">
     <option value="">상품 범위 사용 안 함</option>
-    {% for key,label in [('name','상품명'),('price','가격'),('image','이미지 렌더링')] %}
+    {% for key,label in [('name','상품명'),('price','가격'),('quantity','수량'),('image','이미지 렌더링')] %}
     {% if key != 'image' or check.expected_preview == 'loaded' %}
     <option value="{{ key }}" {% if product.field == key %}selected{% endif %}>{{ label }}</option>
     {% endif %}

@@ -8,6 +8,41 @@
   function changed(){form.dispatchEvent(new Event('input',{bubbles:true}));}
   function button(text,fn){var n=element('input',{type:'button',value:text,class:'quiet'});n.addEventListener('click',fn);return n;}
   function input(tag,name,label,value,onInput){var wrap=element('label',{},label),n=element(tag,{name:name});n.value=value;wrap.appendChild(n);n.addEventListener('input',function(){onInput(n.value);});return {wrap:wrap,node:n};}
+  // Assign once per editing session so that deleting or reordering a check cannot retarget a formula.
+  var checkKeys=[], formula=form.elements.namedItem('check_expression');
+  function keyFor(id){
+    if(!checkKeys.includes(id))checkKeys.push(id);
+    return 'C'+(checkKeys.indexOf(id)+1);
+  }
+  function renderExpression(node){
+    return typeof node==='string'?keyFor(node):node.op+'('+node.args.map(renderExpression).join(', ')+')';
+  }
+  function parseExpression(text,definition){
+    var tokens=text.toUpperCase().match(/[A-Z_]+[0-9]*|[^\s]/g)||[], pos=0, operands=new Set();
+    var live=new Set(definition.steps.flatMap(function(s){return s.expected;}).concat(definition.final_expected).map(function(c){return c.id;}));
+    function fail(){throw new Error('검증 번호와 괄호, 연산자별 항목 수를 확인하세요.');}
+    function readNode(depth){
+      if(depth>12||pos>=tokens.length)fail();
+      var op=tokens[pos++],args=[];
+      if(depth&&/^C[1-9][0-9]*$/.test(op)){
+        var key=checkKeys[Number(op.slice(1))-1];
+        if(!live.has(key))fail();
+        operands.add(key);
+        return key;
+      }
+      if(!['AND','OR','NOT','CART_KRW'].includes(op)||tokens[pos++]!=='(')fail();
+      args.push(readNode(depth+1));
+      while(tokens[pos]===','){pos++;args.push(readNode(depth+1));}
+      if(tokens[pos++]!==')'||args.length>64)fail();
+      if(op==='CART_KRW'){
+        if(depth||args.length!==4||new Set(args).size!==4||args.some(function(a){return typeof a!=='string';}))fail();
+      }else if(op==='NOT'?args.length!==1:args.length<2)fail();
+      return {op:op,args:args};
+    }
+    var root=readNode(0);
+    if(pos!==tokens.length||operands.size>64)fail();
+    return {version:1,operands:Array.from(operands),root:root};
+  }
   function drawVariables(){
     var root=document.getElementById('definition-variables');root.replaceChildren();
     variableRows.forEach(function(row,i){
@@ -35,7 +70,7 @@
   }
   function drawChecks(root,checks,prefix,readOnly){
     root.replaceChildren();checks.forEach(function(check,index){
-      var line=element('div',{class:'check-row'}),field=input('textarea',prefix+'.'+index+'.expected','Assertion '+(index+1),check.expected,function(v){check.expected=v;});field.node.rows=2;field.node.readOnly=readOnly;line.appendChild(field.wrap);
+      var line=element('div',{class:'check-row'}),field=input('textarea',prefix+'.'+index+'.expected','Assertion '+(index+1),check.expected,function(v){check.expected=v;});field.node.rows=2;field.node.readOnly=readOnly;line.appendChild(element('small',{},keyFor(check.id)));line.appendChild(field.wrap);
       if(check.kind==='text'||check.kind==='visual'){
         var mode=element('select',{name:prefix+'.'+index+'.kind','aria-label':'Assertion '+(index+1)+' 검증 방식'});
         [['text','화면 텍스트·상태 비교'],['visual','화면 의미 검증']].forEach(function(pair){mode.appendChild(element('option',{value:pair[0]},pair[1]));});
@@ -60,6 +95,10 @@
   }
   function read(){
     var body=model.serialize(),definition=body.definition,fields={};
+    if(formula.value.trim()){
+      try{definition.check_expression=parseExpression(formula.value,definition);}
+      catch(error){fields.check_expression=[error.message];}
+    }else delete definition.check_expression;
     definition.raw_text=form.elements.raw_text.value;definition.objective=definition.raw_text;
     [['preconditions',definition.preconditions],['must_use',definition.path_policy.must_use],['forbidden',definition.path_policy.forbidden]].forEach(function(pair){var raw=form.elements.namedItem(pair[0]).value;if(raw!==pair[1].join('\n')){var lines=raw.split('\n').map(function(s){return s.trim();}).filter(Boolean);if(pair[0]==='preconditions')definition.preconditions=lines;else definition.path_policy[pair[0]]=lines;}});
     var temporary=window.aiqaDefinitionModel(body);temporary.data.definition.variables={};
@@ -69,6 +108,7 @@
     return body;
   }
   drawVariables();drawSecrets();drawSteps();drawChecks(document.getElementById('definition-final-checks'),model.data.definition.final_expected,'final_expected',false);
+  if(model.data.definition.check_expression)formula.value=renderExpression(model.data.definition.check_expression.root);
   document.getElementById('recorded-step-hint').hidden=!locked;document.getElementById('add-definition-step').disabled=locked;
   document.getElementById('add-variable').addEventListener('click',function(){variableRows.push({name:'variable'+(variableRows.length+1),kind:'string',value:''});drawVariables();changed();});
   document.getElementById('add-secret-reference').addEventListener('click',function(){secretRows.push({name:'secret'+(secretRows.length+1),ref:null});drawSecrets();changed();});

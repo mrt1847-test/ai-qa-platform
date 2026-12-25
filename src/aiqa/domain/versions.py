@@ -64,6 +64,7 @@ class StepEditCommand:
     direction: str = "down"
     variable: str = ""
     expected_head: UUID | None = None
+    check_id: str = ""
 
 
 class CaseNotFound(Exception):
@@ -463,13 +464,18 @@ def apply_step_edit(actor: Actor, case_id: UUID, command: StepEditCommand) -> tu
     definition, head, settings, recorded_steps = loaded
     if command.expected_head != head:
         raise StaleHead("draft head changed")
-    edited = _edit_definition(definition, command)
+    if command.action == 'change_expected':
+        from aiqa.recording.check_bindings import edit_draft_expectation
+        edited = edit_draft_expectation(definition, command.check_id, command.expected)
+        recorded_steps = ()
+    else:
+        edited = _edit_definition(definition, command)
     view = save_case_revision(
         actor,
         case_id,
         CaseRevisionInput(
             definition=edited, settings=settings, recorded_steps=recorded_steps,
-            parent_version_id=head, reason="step",
+            parent_version_id=head, reason="check_edit" if command.action == "change_expected" else "step",
         ),
         head,
     )
@@ -537,6 +543,7 @@ def _edit_definition(definition: CaseDefinition, command: StepEditCommand) -> Ca
         steps=tuple(steps),
         final_expected=definition.final_expected,
         path_policy=definition.path_policy,
+        check_expression=definition.check_expression,
     )
 
 
@@ -635,6 +642,7 @@ def definition_from_document(payload: dict[str, object]) -> CaseDefinition:
         secret_refs=_secret_refs_from_body(secret_raw),
         steps=tuple(_step_from_body(item) for item in steps_raw),
         final_expected=tuple(_check_from_body(item) for item in final_raw),
+        check_expression=payload.get("check_expression"),
         path_policy=PathPolicy(
             must_use=tuple(str(item) for item in policy.get("must_use", [])),
             forbidden=tuple(str(item) for item in policy.get("forbidden", [])),
@@ -743,8 +751,10 @@ def _bound_store() -> Store:
         raise RuntimeError("case store is not bound") from exc
 
 def verification_digest(definition: CaseDefinition) -> str:
+    from aiqa.domain.check_expressions import expression_fields
     _reject_values(definition.variables)
     document = {
+        **expression_fields(definition),
         "final_expected": [check_document(check) for check in definition.final_expected],
         "objective": definition.objective,
         "path_policy": {
@@ -828,8 +838,10 @@ def persist_projection(connection: sqlite3.Connection, version_id: str, definiti
 
 
 def _content_document(definition: CaseDefinition) -> dict[str, object]:
+    from aiqa.domain.check_expressions import expression_fields
     _reject_values(definition.variables)
     return {
+        **expression_fields(definition),
         "final_expected": [check_document(check) for check in definition.final_expected],
         "objective": definition.objective,
         "path_policy": {

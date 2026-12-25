@@ -232,3 +232,16 @@ def test_preview_and_job_keep_the_same_element_wait(visual_job):
     with f['store'].transaction() as c:
         waits = [json.loads(text).get('element_wait_seconds') for text, in c.execute("SELECT limits FROM jobs WHERE purpose='trial'")]
         assert 7 in waits
+
+
+def test_recovery_counts_only_finalized_complete_results():
+    from aiqa.healing.proposals import recovery_stage
+    from aiqa.contracts.diagnostics import validate_diagnostics, read_diagnostics
+    assert recovery_stage(False, 'same_target', 'PASS', True) == 'located'
+    assert recovery_stage(True, 'same_target', 'FAIL', True) == 'applied'
+    assert recovery_stage(True, 'same_target', 'PASS', False) == 'applied'
+    assert recovery_stage(True, 'same_target', 'PASS', True) == 'verified'
+    assert recovery_stage(False, 'target_not_proven', None, False) == 'rejected'
+    with pytest.raises(ValueError):
+        validate_diagnostics({'recovery':'raw exception'})
+    assert not read_diagnostics('{"diagnostics":{"stop":"private"}}')

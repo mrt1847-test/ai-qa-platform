@@ -1,5 +1,6 @@
 """Stored source is reviewed and approved, then the same package replays with no actor AI."""
 import json
+from datetime import datetime, timezone
 from uuid import UUID, uuid4
 from aiqa.domain.approvals import ApprovalInput, approve_case, bind_approval_store
 from aiqa.recording.check_bindings import save_check_bindings
@@ -18,8 +19,9 @@ def _artifact(c, project, owner_kind, owner, attempt, action, role, job):
     )
     c.execute(
         """INSERT INTO artifact_objects(project_id,artifact_id,object_key,content_hash,byte_length,media_type,owner_id,status,acked,custody,stored_at,owner_kind,attempt_id,action_id,role,job_id,generation)
-           VALUES(?,?,?,?,4,'image/png',?,'ready',1,'stored','2026-11-19T00:00:00+00:00',?,?,?,?,?,1)""",
-        (str(project), artifact, artifact, digest, owner, owner_kind, attempt, action, role, job),
+           VALUES(?,?,?,?,4,'image/png',?,'ready',1,'stored',?,?,?,?,?,?,1)""",
+        (str(project), artifact, artifact, digest, owner, datetime.now(timezone.utc).isoformat(),
+         owner_kind, attempt, action, role, job),
     )
     return artifact, digest
 

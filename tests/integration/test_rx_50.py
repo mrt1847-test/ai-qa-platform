@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 import sqlite3
+from datetime import datetime, timezone
 from pathlib import Path
 from uuid import UUID, uuid4
 
@@ -296,11 +297,12 @@ def _seed_artifact(connection: object, project_id: UUID, recording_id: UUID, art
             project_id, artifact_id, object_key, content_hash, byte_length, media_type,
             owner_id, status, acked, custody, stored_at,
             owner_kind, attempt_id, action_id, check_id, role, job_id, generation
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, 'ready', 1, 'stored', '2026-11-05T00:00:00+00:00',
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, 'ready', 1, 'stored', ?,
             'REC', ?, NULL, NULL, 'source', ?, 1)
         """,
         (str(project_id), str(artifact_id), str(artifact_id),
          'hash-rx50' if source_mapping is None else 'sha256:'+hashlib.sha256(source_mapping.encode('utf-8')).hexdigest(),
          4 if source_mapping is None else len(source_mapping.encode('utf-8')),
-         'image/png' if source_mapping is None else 'text/plain',str(recording_id),attempt_id,job_id),
+         'image/png' if source_mapping is None else 'text/plain', str(recording_id),
+         datetime.now(timezone.utc).isoformat(), attempt_id, job_id),
     )

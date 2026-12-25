@@ -52,7 +52,20 @@
     queue=result.catch(function () {});
     return result;
   };
-  window.aiqaOpenProject=function (project,url) {return sessionFor(project).then(function () {window.location.assign(url);});};
+  window.aiqaOpenProject=function (project,url) {
+    // A hosted page GET verifies the cookie and membership again on the server.
+    // Only API calls need the CSRF token. Local project bootstrap stays unchanged.
+    var prefix='/ui/projects/'+project+'/';
+    if (window.location.pathname && window.location.pathname.startsWith(prefix) &&
+        document.querySelector && document.querySelector('meta[name="aiqa-login"]')) {
+      var target=new URL(url,window.location.origin);
+      if (target.origin===window.location.origin && target.pathname.startsWith(prefix)) {
+        window.location.assign(url);
+        return Promise.resolve();
+      }
+    }
+    return sessionFor(project).then(function () {window.location.assign(url);});
+  };
   document.addEventListener('click',function (event) {
     var link=event.target.closest && event.target.closest('a[href]');
     if (!link || event.ctrlKey || event.metaKey || event.shiftKey || event.defaultPrevented) return;

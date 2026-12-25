@@ -13,7 +13,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from starlette.templating import Jinja2Templates
 
 _PACKAGE = "aiqa.web"
-_UI_ASSET_VERSION = "20261225-worker-refresh"
+_UI_ASSET_VERSION = "20261226-hosted-navigation"
 _templates: Jinja2Templates | None = None
 
 

@@ -157,6 +157,12 @@ def authorize_page(request: Request, project_id: UUID) -> Actor:
     """Read a page session. A navigation does not send a mutation token."""
 
     settings = _settings(request)
+    if settings.supabase_login and request.method == 'GET':
+        actor = getattr(request.state, 'hosted_page_actor', None)
+        if actor is not None:
+            if actor.project_scope != project_id:
+                raise ProjectHidden("project was not found")
+            return actor
     if settings.profile == PROFILE_LOCAL and request.url.hostname not in {"127.0.0.1", "localhost"}:
         raise OriginRejected("origin is not loopback")
     session_id = request.cookies.get("aiqa_session")

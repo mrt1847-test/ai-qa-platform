@@ -98,7 +98,10 @@ def create_app(
 
     def open_configured_store():
         borrowed = current_mutation_store()
-        return borrowed if borrowed is not None else open_store(storage_config)
+        if borrowed is not None:
+            return borrowed
+        pool = getattr(application.state, 'postgres_pool', None)
+        return open_store(storage_config, pool=pool) if pool else open_store(storage_config)
 
     application.state.open_store = open_configured_store
     install_https_boundary(application)

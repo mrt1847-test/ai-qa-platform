@@ -4,8 +4,8 @@ import secrets
 from datetime import datetime, timedelta, timezone
 from uuid import UUID, uuid4
 
-from aiqa.domain.projects import MembershipDenied, require_project_capability
-from aiqa.store.models import Actor, BrowserSession, Transaction
+from aiqa.domain.projects import CAPABILITY_ROLES, MembershipDenied
+from aiqa.store.models import Actor, BrowserSession
 
 
 def issue_session(connection, actor, origin, instant, *, ttl=8 * 3600) -> BrowserSession:
@@ -24,7 +24,7 @@ def issue_session(connection, actor, origin, instant, *, ttl=8 * 3600) -> Browse
 
 def start_supabase_session(connection, issuer, subject, origin, project_id, expires):
     # Identity and role must already exist. Never link by email or create an admin on sign-in.
-    sql = """SELECT i.actor_id, m.project_id FROM oidc_identities i
+    sql = """SELECT i.actor_id, m.project_id, m.role FROM oidc_identities i
              JOIN project_memberships m ON m.actor_id = i.actor_id
              JOIN projects p ON p.project_id = m.project_id
              WHERE i.issuer = ? AND i.subject = ? AND m.revoked_at IS NULL"""
@@ -36,10 +36,9 @@ def start_supabase_session(connection, issuer, subject, origin, project_id, expi
                              tuple(args)).fetchone()
     now = datetime.now(timezone.utc)
     ttl = int((expires - now).total_seconds())
-    if not row or ttl < 1:
+    if not row or row[2] not in CAPABILITY_ROLES['project_view'] or ttl < 1:
         raise MembershipDenied('No active membership')
     actor = Actor(UUID(str(row[0])), UUID(str(row[1])), False)
-    require_project_capability(Transaction(connection), actor, actor.project_scope, 'project_view')
     return issue_session(connection, actor, origin, now, ttl=ttl)
 
 
@@ -53,19 +52,20 @@ def session_project(request, issuer):
         return None
     store = request.app.state.open_store()
     try:
-        with store.transaction() as connection:
-            row = connection.execute(
-                """SELECT s.actor_id, s.project_scope, s.expires_at FROM browser_sessions s
-                   JOIN oidc_identities i ON i.actor_id = s.actor_id
-                   WHERE s.session_id = ? AND s.origin = ? AND i.issuer = ? AND s.is_local_owner = 0""",
-                (sid, request.app.state.settings.public_origin, issuer),
-            ).fetchone()
-            if not row or datetime.fromisoformat(str(row[2])) <= datetime.now(timezone.utc):
-                return None
-            actor = Actor(UUID(str(row[0])), UUID(str(row[1])), False)
-            require_project_capability(Transaction(connection), actor, actor.project_scope, 'project_view')
-            return actor.project_scope
-    except MembershipDenied:
-        return None
+        row = store._connection.execute(
+            """SELECT s.actor_id, s.project_scope, s.expires_at, m.role FROM browser_sessions s
+               JOIN oidc_identities i ON i.actor_id = s.actor_id
+               JOIN project_memberships m ON m.actor_id=s.actor_id AND m.project_id=s.project_scope
+               WHERE s.session_id=? AND s.origin=? AND i.issuer=? AND s.is_local_owner=0
+                 AND m.revoked_at IS NULL""",
+            (sid, request.app.state.settings.public_origin, issuer),
+        ).fetchone()
+        if (not row or row[3] not in CAPABILITY_ROLES['project_view']
+                or datetime.fromisoformat(str(row[2])) <= datetime.now(timezone.utc)):
+            return None
+        actor = Actor(UUID(str(row[0])), UUID(str(row[1])), False)
+        if request.method == 'GET':
+            request.state.hosted_page_actor = actor
+        return actor.project_scope
     finally:
         store.close()

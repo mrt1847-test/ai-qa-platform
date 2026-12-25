@@ -748,7 +748,7 @@ async def case_bulk_page(project_id: str, request: Request) -> JSONResponse:
 
 
 @pages.get("/ui/projects/{project_id}/cases", response_class=HTMLResponse)
-async def case_list_page(project_id: str, request: Request) -> HTMLResponse:
+def case_list_page(project_id: str, request: Request) -> HTMLResponse:
     project = _uuid(project_id)
     if isinstance(project, JSONResponse):
         return HTMLResponse(status_code=404, content="프로젝트를 찾지 못했습니다.")
@@ -2198,7 +2198,7 @@ async def _case_document(case_id: str, request: Request, versions_only: bool) ->
 
 
 @router.get("/projects/{project_id}/cases")
-async def get_cases(project_id: str, request: Request) -> JSONResponse:
+def get_cases(project_id: str, request: Request) -> JSONResponse:
     project = _uuid(project_id)
     if isinstance(project, JSONResponse):
         return _error(404, "not_found", "case was not found", {})

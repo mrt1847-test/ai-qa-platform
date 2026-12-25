@@ -74,7 +74,7 @@ def install_taxonomy(application: FastAPI) -> None:
 
 
 @router.get("/projects/{project_id}/overview")
-async def get_overview(project_id: str, request: Request) -> JSONResponse:
+def get_overview(project_id: str, request: Request) -> JSONResponse:
     try:
         parsed = UUID(project_id)
     except ValueError:
@@ -87,8 +87,8 @@ async def get_overview(project_id: str, request: Request) -> JSONResponse:
 
 
 @pages.get("/ui/projects/{project_id}/overview", response_class=HTMLResponse)
-async def overview_page(project_id: str, request: Request) -> HTMLResponse:
-    return await _overview_screen(project_id, request, "overview")
+def overview_page(project_id: str, request: Request) -> HTMLResponse:
+    return _overview_screen(project_id, request, "overview")
 
 
 @pages.get("/ui/projects/{project_id}/recordings/new", response_class=HTMLResponse)
@@ -101,18 +101,17 @@ async def recording_step_page(project_id: str, request: Request) -> HTMLResponse
 
 
 @pages.get("/ui/projects/{project_id}/bundles", response_class=HTMLResponse)
-async def bundle_page(project_id: str, request: Request) -> HTMLResponse:
-    return await _overview_screen(project_id, request, "bundles")
+def bundle_page(project_id: str, request: Request) -> HTMLResponse:
+    return _overview_screen(project_id, request, "bundles")
 
 
 def _visible_projects(request, archived, query):
     scope = getattr(request.state, 'hosted_project', None)
-    items = list_projects(archived, query)
-    return items if scope is None else tuple(item for item in items if item.project_id == scope)
+    return list_projects(archived, query, scope=scope)
 
 
 @router.get("/projects")
-async def get_projects(request: Request) -> JSONResponse:
+def get_projects(request: Request) -> JSONResponse:
     archived = request.query_params.get("archived") == "true"
     query = request.query_params.get("q", "")
     if type(query) is not str:
@@ -133,7 +132,7 @@ async def post_restore(project_id: str, request: Request) -> JSONResponse:
 
 
 @pages.get("/ui/projects", response_class=HTMLResponse)
-async def project_page(request: Request) -> HTMLResponse:
+def project_page(request: Request) -> HTMLResponse:
     archived = request.query_params.get("archived") == "true"
     query = request.query_params.get("q", "")
     if type(query) is not str:
@@ -346,7 +345,7 @@ def _overview_json(overview: ProjectOverview) -> dict[str, object]:
     }
 
 
-async def _overview_screen(project_id: str, request: Request, step: str) -> HTMLResponse:
+def _overview_screen(project_id: str, request: Request, step: str) -> HTMLResponse:
     try:
         parsed = UUID(project_id)
     except ValueError:

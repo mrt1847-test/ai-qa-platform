@@ -31,6 +31,9 @@ def create_hosted_app():
                                           'hosted-api:' + str(uuid4()))
             application.state.hosted_schema_revision = revision.id
             application.state.hosted_reconciliation = report
+            if store.config.database_backend == 'postgres':
+                from aiqa.store.postgres import HostedPool
+                application.state.postgres_pool = HostedPool(store.config, revision)
         except Exception:
             artifact_root = getattr(application.state, 'artifact_root', None)
             if callable(getattr(artifact_root, 'close', None)):
@@ -42,6 +45,10 @@ def create_hosted_app():
         try:
             yield
         finally:
+            pool = getattr(application.state, 'postgres_pool', None)
+            if pool is not None:
+                application.state.postgres_pool = None
+                pool.close()
             artifact_root = getattr(application.state, 'artifact_root', None)
             if callable(getattr(artifact_root, 'close', None)):
                 artifact_root.close()

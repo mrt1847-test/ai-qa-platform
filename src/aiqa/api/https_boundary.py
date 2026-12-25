@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import logging
 import re
+from time import perf_counter
 from ipaddress import ip_address, ip_network
 
 from fastapi import FastAPI, Request
@@ -25,6 +27,24 @@ class HostedHttpsBoundaryMiddleware(BaseHTTPMiddleware):
         if not isinstance(settings, AppSettings) or settings.profile != PROFILE_HOSTED:
             return await call_next(request)
 
+        started = perf_counter()
+        status = 500
+        try:
+            response = await self._dispatch_hosted(request, call_next, settings)
+            status = response.status_code
+            elapsed = (perf_counter() - started) * 1000
+            response.headers.append('Server-Timing', f'app;dur={elapsed:.1f}')
+            return response
+        finally:
+            # Route templates only. Never log raw paths, query strings, or headers.
+            if request.scope['path'].startswith('/ui/'):
+                route = getattr(request.scope.get('route'), 'path', 'unmatched')
+                logging.getLogger('uvicorn.error').info(
+                    'page route=%s status=%d duration_ms=%.1f',
+                    route, status, (perf_counter() - started) * 1000,
+                )
+
+    async def _dispatch_hosted(self, request, call_next, settings):
         client_host = request.client.host if request.client is not None else None
         forwarded = _has_forwarded(request)
         trusted = client_host is not None and is_trusted_proxy(client_host, settings.trusted_proxies)

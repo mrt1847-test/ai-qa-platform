@@ -15,23 +15,21 @@ def project_navigation(request, context):
         with bound_auth_store(store):
             authorize_page(request, project)
         row = store._connection.execute(
-            "SELECT name FROM projects WHERE project_id=?", (str(project),)
+            """SELECT p.name, (SELECT count(*) FROM automation_cases c
+                              WHERE c.project_id=p.project_id AND c.archived_at IS NULL)
+               FROM projects p WHERE p.project_id=?""", (str(project),)
         ).fetchone()
         if row is None:
             return None
         path = request.url.path
         base = f"/ui/projects/{project}"
         section = _section_for_path(path)
-        total = store._connection.execute(
-            "SELECT count(*) FROM automation_cases WHERE project_id=? AND archived_at IS NULL",
-            (str(project),),
-        ).fetchone()[0]
         return {
             "id": str(project),
             "name": str(row[0]),
             "section": section,
             "base": base,
-            "case_total": int(total),
+            "case_total": int(row[1]),
             "search": request.query_params.get("q", ""),
             "links": [
                 {"key": "overview", "label": "프로젝트 개요", "href": f"{base}/overview"},

@@ -116,36 +116,40 @@ def create_project(actor: Actor, project: ProjectCreate) -> ProjectView:
     )
 
 
-def list_projects(archived: bool, query: str) -> tuple[ProjectView, ...]:
-    """Active projects by default. A search matches the name or the key."""
+_PROJECT_VIEW = """
+    SELECT p.project_id, p.name, p.key, p.description, p.target, p.archived_at,
+           COALESCE(clock.commit_seq, 0),
+           (SELECT a.audit_id FROM project_audits a WHERE a.project_id=p.project_id
+            ORDER BY a.commit_seq DESC LIMIT 1),
+           (SELECT COUNT(*) FROM automation_cases c WHERE c.project_id=p.project_id
+            AND c.archived_at IS NULL),
+           (SELECT COUNT(*) FROM reviews r WHERE r.project_id=p.project_id),
+           (SELECT COUNT(*) FROM jobs j WHERE j.project_id=p.project_id
+            AND j.purpose IN ('trial', 'regression'))
+    FROM projects p LEFT JOIN project_commit_clock clock ON clock.project_id=p.project_id
+"""
 
-    store = _bound_store()
+
+def list_projects(archived: bool, query: str, *, scope: UUID | None = None) -> tuple[ProjectView, ...]:
+    """Filter before projecting counts, with one snapshot for all visible projects."""
     needle = f"%{_plain(query)}%"
-    flag = 1 if archived else 0
-    with store.transaction() as connection:
-        rows = connection.execute(
-            """
-            SELECT project_id
-            FROM projects
-            WHERE ((? = 0 AND archived_at IS NULL) OR (? = 1 AND archived_at IS NOT NULL))
-              AND (? = '' OR name LIKE ? OR key LIKE ?)
-            ORDER BY name, key
-            """,
-            (flag, flag, query, needle, needle),
-        ).fetchall()
-        return tuple(_project_view(connection, UUID(str(row[0]))) for row in rows)
+    sql = _PROJECT_VIEW + """
+        WHERE ((? = 0 AND p.archived_at IS NULL) OR (? = 1 AND p.archived_at IS NOT NULL))
+          AND (? = '' OR p.name LIKE ? OR p.key LIKE ?)
+    """
+    args = [int(archived), int(archived), query, needle, needle]
+    if scope is not None:
+        sql += " AND p.project_id=?"
+        args.append(str(scope))
+    rows = _bound_store()._connection.execute(sql + " ORDER BY p.name, p.key", args).fetchall()
+    return tuple(_project_view(row) for row in rows)
 
 
 def get_project(project_id: UUID) -> ProjectView | None:
-    store = _bound_store()
-    with store.transaction() as connection:
-        row = connection.execute(
-            "SELECT project_id FROM projects WHERE project_id = ?",
-            (str(project_id),),
-        ).fetchone()
-        if row is None:
-            return None
-        return _project_view(connection, project_id)
+    row = _bound_store()._connection.execute(
+        _PROJECT_VIEW + " WHERE p.project_id=?", (str(project_id),)
+    ).fetchone()
+    return None if row is None else _project_view(row)
 
 
 def archive_project(actor: Actor, project_id: UUID) -> ProjectView:
@@ -318,7 +322,10 @@ def _set_archive(actor: Actor, project_id: UUID, archived: bool) -> ProjectView:
                 """,
                 (str(project_id), str(audit_id), commit_seq, str(actor.actor_id), action, moment),
             )
-            return _project_view(connection, project_id, audit_id, commit_seq)
+            updated = connection.execute(
+                _PROJECT_VIEW + " WHERE p.project_id=?", (str(project_id),)
+            ).fetchone()
+            return _project_view(updated)
     except sqlite3.IntegrityError as exc:
         raise ProjectConflict("project archive was rejected") from exc
 
@@ -339,66 +346,19 @@ def _work_is_active(connection: sqlite3.Connection, project_id: UUID) -> bool:
     return row is not None
 
 
-def _project_view(
-    connection: sqlite3.Connection,
-    project_id: UUID,
-    audit_id: UUID | None = None,
-    commit_seq: int | None = None,
-) -> ProjectView:
-    row = connection.execute(
-        """
-        SELECT name, key, description, target, archived_at
-        FROM projects WHERE project_id = ?
-        """,
-        (str(project_id),),
-    ).fetchone()
-    if row is None:
-        raise ProjectScopeDenied("project is missing")
-    if commit_seq is None:
-        clock = connection.execute(
-            "SELECT commit_seq FROM project_commit_clock WHERE project_id = ?",
-            (str(project_id),),
-        ).fetchone()
-        commit_seq = 0 if clock is None else int(clock[0])
-    if audit_id is None:
-        latest = connection.execute(
-            """
-            SELECT audit_id FROM project_audits
-            WHERE project_id = ? ORDER BY commit_seq DESC LIMIT 1
-            """,
-            (str(project_id),),
-        ).fetchone()
-        audit_id = uuid4() if latest is None else UUID(str(latest[0]))
-    cases = connection.execute(
-        """
-        SELECT COUNT(*) FROM automation_cases
-        WHERE project_id = ? AND archived_at IS NULL
-        """,
-        (str(project_id),),
-    ).fetchone()
-    reviews = connection.execute(
-        "SELECT COUNT(*) FROM reviews WHERE project_id = ?",
-        (str(project_id),),
-    ).fetchone()
-    runs = connection.execute(
-        """
-        SELECT COUNT(*) FROM jobs
-        WHERE project_id = ? AND purpose IN ('trial', 'regression')
-        """,
-        (str(project_id),),
-    ).fetchone()
+def _project_view(row) -> ProjectView:
     return ProjectView(
-        project_id=project_id,
-        name=str(row[0]),
-        key=str(row[1]),
-        description=str(row[2]),
-        target=str(row[3]),
-        commit_seq=commit_seq,
-        audit_id=audit_id,
-        archived_at=None if row[4] is None else str(row[4]),
-        case_count=0 if cases is None else int(cases[0]),
-        review_count=0 if reviews is None else int(reviews[0]),
-        run_count=0 if runs is None else int(runs[0]),
+        project_id=UUID(str(row[0])),
+        name=str(row[1]),
+        key=str(row[2]),
+        description=str(row[3]),
+        target=str(row[4]),
+        archived_at=None if row[5] is None else str(row[5]),
+        commit_seq=int(row[6]),
+        audit_id=uuid4() if row[7] is None else UUID(str(row[7])),
+        case_count=int(row[8]),
+        review_count=int(row[9]),
+        run_count=int(row[10]),
     )
 
 

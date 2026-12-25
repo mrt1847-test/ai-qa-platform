@@ -156,13 +156,13 @@ class Store:
         """
 
 
-def open_store(config: StorageConfig) -> Store:
+def open_store(config: StorageConfig, *, pool=None) -> Store:
     if config.database_backend == 'postgres':
         from aiqa.store.postgres import connect_postgres
 
-        connection = connect_postgres(config)
         config.spool_dir.mkdir(parents=True, exist_ok=True)
         getattr(config.artifacts_dir, 'cache_dir', config.artifacts_dir).mkdir(parents=True, exist_ok=True)
+        connection = pool.acquire(config) if pool is not None else connect_postgres(config)
         return Store(config, connection)
     if config.database_backend != 'sqlite':
         raise StorageError('database backend is invalid')
@@ -181,6 +181,11 @@ def open_store(config: StorageConfig) -> Store:
 
 def migrate_store(store: Store) -> SchemaRevision:
     if store.config.database_backend == 'postgres':
+        # Only the hosted entry point installs a pool after a successful migration.
+        # Standalone admin/CLI callers still perform full schema and guard checks.
+        pool = getattr(store._connection, 'pool', None)
+        if pool is not None:
+            return pool.revision
         from aiqa.store.postgres import migrate_postgres
 
         return SchemaRevision(migrate_postgres(store))

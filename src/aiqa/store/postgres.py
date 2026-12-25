@@ -63,23 +63,26 @@ def _validated_url(url):
         return None
 
 
-def connect_postgres(config):
+def _connection_options(config):
     url = _validated_url(config.database_url)
     if url is None or not _SCHEMA.fullmatch(config.database_schema):
         raise StorageError('valid AIQA_DATABASE_URL and private database schema are required')
+    kwargs = {'autocommit': True, 'connect_timeout': 10, 'prepare_threshold': None}
+    if 'sslmode=' not in url:
+        kwargs['sslmode'] = 'require'
+    return url, kwargs
+
+
+def connect_postgres(config):
+    url, kwargs = _connection_options(config)
     try:
         import psycopg
     except ImportError:
         raise StorageError('install the hosted extra for Postgres support') from None
     raw = None
     try:
-        kwargs = {'autocommit': True, 'connect_timeout': 10, 'prepare_threshold': None}
-        if 'sslmode=' not in url:
-            kwargs['sslmode'] = 'require'
         raw = psycopg.connect(url, **kwargs)
-        raw.execute('SET search_path TO "' + config.database_schema + '", pg_catalog')
-        raw.execute("SET lock_timeout='10s'")
-        raw.execute("SET statement_timeout='60s'")
+        _configure(raw, config.database_schema)
     except psycopg.Error:
         if raw is not None:
             raw.close()
@@ -88,11 +91,51 @@ def connect_postgres(config):
     return PostgresConnection(raw)
 
 
+def _configure(raw, schema):
+    # No query parameters. psycopg sends these constant session settings together.
+    raw.execute(f'SET search_path TO "{schema}", pg_catalog; '
+                "SET lock_timeout='10s'; SET statement_timeout='60s'")
+
+
+class HostedPool:
+    """One bounded pool per validated hosted lifespan, never shared across apps."""
+
+    def __init__(self, config, revision):
+        from psycopg_pool import ConnectionPool
+
+        url, kwargs = _connection_options(config)
+        self.revision = revision
+        self.config = config
+        self._pool = ConnectionPool(
+            url, kwargs=kwargs, min_size=0, max_size=4, max_waiting=16,
+            timeout=10, max_idle=120, open=False, name='aiqa-hosted',
+            configure=lambda raw: _configure(raw, config.database_schema),
+            check=ConnectionPool.check_connection,
+        )
+        self._pool.open()
+
+    def acquire(self, config):
+        import psycopg
+        if config is not self.config:
+            raise StorageError('Postgres pool configuration mismatch')
+        try:
+            return PostgresConnection(self._pool.getconn(), self)
+        except psycopg.Error:
+            raise StorageError('Postgres connection is unavailable') from None
+
+    def release(self, raw):
+        self._pool.putconn(raw)
+
+    def close(self):
+        self._pool.close()
+
+
 class PostgresConnection:
     dialect = 'postgres'
 
-    def __init__(self, raw):
+    def __init__(self, raw, pool=None):
         self.raw = raw
+        self.pool = pool
         self._statement = 0
 
     @property
@@ -133,7 +176,11 @@ class PostgresConnection:
         return result
 
     def close(self):
-        self.raw.close()
+        if self.pool is None:
+            self.raw.close()
+        elif self.raw is not None:
+            raw, self.raw = self.raw, None
+            self.pool.release(raw)
 
     def executemany(self, sql, rows):
         import psycopg

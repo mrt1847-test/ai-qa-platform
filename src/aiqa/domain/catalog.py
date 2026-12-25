@@ -313,6 +313,11 @@ def list_cases(query: CaseListQuery) -> CursorPage:
     if query.limit < 1 or query.limit > 100:
         raise ValueError("invalid limit")
     order = _SORTS[query.sort]
+    postgres = _bound_store().config.database_backend == "postgres"
+    if query.sort == "recent" and postgres:
+        # Numeric ascending key shared by the cursor comparisons and ORDER BY.
+        # Never-run cases sort last, including for pre-epoch timestamps.
+        order = "COALESCE(-EXTRACT(EPOCH FROM recent.last_run), 'Infinity'::numeric)"
     clauses, params = _case_scope(query)
     if query.unfiled:
         clauses.append("automation_cases.folder_id IS NULL")
@@ -352,8 +357,9 @@ def list_cases(query: CaseListQuery) -> CursorPage:
     total = int(connection.execute(f"SELECT COUNT(*) FROM automation_cases WHERE {scope_where}", params).fetchone()[0])
     source = "automation_cases"
     if query.sort == "recent":
-        source += """ LEFT JOIN (
-            SELECT project_id, case_id, MAX(requested_at) AS last_run FROM case_runs
+        timestamp = "CAST(requested_at AS timestamptz)" if postgres else "requested_at"
+        source += f""" LEFT JOIN (
+            SELECT project_id, case_id, MAX({timestamp}) AS last_run FROM case_runs
             WHERE project_id=? GROUP BY project_id, case_id
         ) recent ON recent.project_id=automation_cases.project_id AND recent.case_id=automation_cases.case_id"""
         params.insert(0, str(query.project_id))
@@ -400,10 +406,11 @@ def list_cases(query: CaseListQuery) -> CursorPage:
     projections = {}
     if visible:
         ids = tuple(str(row[0]) for row in visible)
+        run_time = "CAST(r.requested_at AS timestamptz)" if postgres else "r.requested_at"
         details = connection.execute(f"""
             WITH latest_run AS (
                 SELECT r.case_id, r.requested_at, f.core_result,
-                       ROW_NUMBER() OVER (PARTITION BY r.case_id ORDER BY r.requested_at DESC, r.case_run_id DESC) AS position
+                       ROW_NUMBER() OVER (PARTITION BY r.case_id ORDER BY {run_time} DESC, r.case_run_id DESC) AS position
                 FROM case_runs r LEFT JOIN item_finalizations f
                   ON f.project_id = r.project_id AND f.case_run_id = r.case_run_id
                 WHERE r.project_id = ? AND r.case_id IN ({','.join('?' for _ in ids)})
@@ -627,122 +634,48 @@ def _row(item, projection=None) -> CaseListRow:
 
 
 def project_overview(project_id: UUID) -> ProjectOverview | None:
-    """Count unfinished work from the project tables. An empty project stays at zero."""
-
-    with _bound_store().transaction() as connection:
-        found = connection.execute(
-            "SELECT 1 FROM projects WHERE project_id = ?",
-            (str(project_id),),
-        ).fetchone()
-        if found is None:
-            return None
-        key = str(project_id)
-        scope = connection.execute(
-            """
-            SELECT automation_cases.name
-            FROM case_versions
-            JOIN automation_cases
-              ON automation_cases.project_id = case_versions.project_id
-             AND automation_cases.case_id = case_versions.case_id
-            WHERE case_versions.project_id = ?
-            ORDER BY case_versions.created_at DESC, case_versions.version_id DESC
-            LIMIT 1
-            """,
-            (key,),
-        ).fetchone()
-        result = connection.execute(
-            """
-            SELECT status FROM jobs
-            WHERE project_id = ? AND status IN ('completed', 'error', 'cancelled', 'lost')
-            ORDER BY rowid DESC
-            LIMIT 1
-            """,
-            (key,),
-        ).fetchone()
-        base = f"/ui/projects/{project_id}"
-        return ProjectOverview(
-            project_id=project_id,
-            incomplete_recordings=_count(
-                connection,
-                """
-                SELECT COUNT(*) FROM recordings
-                WHERE project_id = ? AND (completion_status = 'open' OR stop_status = 'running')
-                """,
-                key,
-            ),
-            reviews_waiting=_count(
-                connection,
-                """
-                SELECT COUNT(*) FROM reviews
-                WHERE project_id = ?
-                  AND NOT EXISTS (
-                    SELECT 1 FROM approval_events
-                    WHERE approval_events.project_id = reviews.project_id
-                      AND approval_events.review_id = reviews.review_id
-                  )
-                """,
-                key,
-            ),
-            unclassified_failures=_count(
-                connection,
-                """
-                SELECT COUNT(*) FROM recordings
-                WHERE project_id = ? AND completion_status = 'error'
-                """,
-                key,
-            ),
-            running_runs=_count(
-                connection,
-                """
-                SELECT COUNT(*) FROM jobs
-                WHERE project_id = ?
-                  AND status IN ('preparing', 'running', 'finalizing', 'cancel_requested')
-                """,
-                key,
-            ),
-            queued_runs=_count(
-                connection,
-                "SELECT COUNT(*) FROM jobs WHERE project_id = ? AND status = 'queued'",
-                key,
-            ),
-            blocked_environments=_count(
-                connection,
-                """
-                SELECT COUNT(*) FROM environments
-                WHERE project_id = ? AND latest_revision_id IS NULL
-                """,
-                key,
-            ),
-            draft_cases=_count(
-                connection,
-                """
-                SELECT COUNT(*) FROM automation_cases
-                WHERE project_id = ? AND archived_at IS NULL
-                  AND latest_draft_version_id IS NOT NULL
-                  AND current_approval_id IS NULL
-                """,
-                key,
-            ),
-            approved_cases=_count(
-                connection,
-                """
-                SELECT COUNT(*) FROM automation_cases
-                WHERE project_id = ? AND archived_at IS NULL
-                  AND current_approval_id IS NOT NULL
-                """,
-                key,
-            ),
-            recent_scope=None if scope is None else str(scope[0]),
-            recent_result=None if result is None else str(result[0]),
-            new_recording_href=f"{base}/recordings/new",
-            saved_cases_href=f"{base}/cases",
-            bundle_href=f"{base}/bundles",
-        )
-
-
-def _count(connection: sqlite3.Connection, sql: str, project_id: str) -> int:
-    row = connection.execute(sql, (project_id,)).fetchone()
-    return 0 if row is None else int(row[0])
+    """Read all cards from a single statement snapshot without a writer lock."""
+    row = _bound_store()._connection.execute(
+        """
+        SELECT
+          (SELECT COUNT(*) FROM recordings r WHERE r.project_id=p.project_id
+             AND (r.completion_status='open' OR r.stop_status='running')),
+          (SELECT COUNT(*) FROM reviews r WHERE r.project_id=p.project_id
+             AND NOT EXISTS (SELECT 1 FROM approval_events a
+                             WHERE a.project_id=r.project_id AND a.review_id=r.review_id)),
+          (SELECT COUNT(*) FROM recordings r WHERE r.project_id=p.project_id
+             AND r.completion_status='error'),
+          (SELECT COUNT(*) FROM jobs j WHERE j.project_id=p.project_id
+             AND j.status IN ('preparing','running','finalizing','cancel_requested')),
+          (SELECT COUNT(*) FROM jobs j WHERE j.project_id=p.project_id AND j.status='queued'),
+          (SELECT COUNT(*) FROM environments e WHERE e.project_id=p.project_id
+             AND e.latest_revision_id IS NULL),
+          (SELECT COUNT(*) FROM automation_cases c WHERE c.project_id=p.project_id
+             AND c.archived_at IS NULL AND c.latest_draft_version_id IS NOT NULL
+             AND c.current_approval_id IS NULL),
+          (SELECT COUNT(*) FROM automation_cases c WHERE c.project_id=p.project_id
+             AND c.archived_at IS NULL AND c.current_approval_id IS NOT NULL),
+          (SELECT c.name FROM case_versions v JOIN automation_cases c
+             ON c.project_id=v.project_id AND c.case_id=v.case_id
+             WHERE v.project_id=p.project_id ORDER BY v.created_at DESC, v.version_id DESC LIMIT 1),
+          (SELECT j.status FROM jobs j WHERE j.project_id=p.project_id
+             AND j.status IN ('completed','error','cancelled','lost') ORDER BY j.rowid DESC LIMIT 1)
+        FROM projects p WHERE p.project_id=?
+        """, (str(project_id),)
+    ).fetchone()
+    if row is None:
+        return None
+    base = f"/ui/projects/{project_id}"
+    return ProjectOverview(
+        project_id=project_id,
+        incomplete_recordings=row[0], reviews_waiting=row[1],
+        unclassified_failures=row[2], running_runs=row[3], queued_runs=row[4],
+        blocked_environments=row[5], draft_cases=row[6], approved_cases=row[7],
+        recent_scope=row[8], recent_result=row[9],
+        new_recording_href=f"{base}/recordings/new",
+        saved_cases_href=f"{base}/cases",
+        bundle_href=f"{base}/bundles",
+    )
 
 
 def _require_actor() -> Actor:

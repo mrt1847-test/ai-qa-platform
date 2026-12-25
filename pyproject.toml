@@ -16,7 +16,7 @@ dependencies = [
 [project.optional-dependencies]
 mobile-agent = ["Pillow>=11,<13", "httpx"]
 android-video = ["httpx", "imageio-ffmpeg>=0.6,<1"]
-hosted = ["psycopg[binary]>=3.2,<4", "httpx", "PyJWT[crypto]>=2.10,<3", "Pillow>=11,<13"]
+hosted = ["psycopg[binary]>=3.2,<4", "psycopg-pool>=3.2,<4", "httpx", "PyJWT[crypto]>=2.10,<3", "Pillow>=11,<13"]
 dev = [
     "Pillow>=11,<13",
     "pytest",

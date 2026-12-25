@@ -1,5 +1,14 @@
 # AI QA 플랫폼 작업 진행표 v0.8
 
+> **2026-12-25 회귀 품질 계획**  [설계와 수용 범위](docs/superpowers/plans/2026-12-25-qa-reliability.md) · [실행 큐](NEXT_ACTION.md) · [12월 25일 실패 비교](docs/validation/tasks/REGRESSION_BASELINE_2026-12-25.md). 새 카드는 계획 단계다. 기존 제품·실환경 완료 수와 분리하며, 현재 순서와 차단 해소는 실행 큐에서 관리한다.
+
+| 작업 묶음 | 계획 상태와 완료 증거 |
+|---|---|
+| [필수 회귀](docs/managed-pc/QUALITY_BASELINE.md) | QR-01~09. 테스트 ID별 원인과 정상화 결과, 필수 모음 통과 기록 |
+| [판정과 측정](docs/managed-pc/QUALITY_ASSERTIONS.md) | QA-01~07, QB-01~03. 근거 없는 PASS 차단, 결함군 결과와 판정 가능 비율. QB-04 실측은 별도 |
+| [재생과 동적 UI](docs/managed-pc/QUALITY_REPLAY.md) | QP-01~09. 실제 입력·재전송·모델 호출 수, 중단 근거와 승인본 불변 확인 |
+| [실무 생산성](docs/managed-pc/QUALITY_PRODUCTIVITY.md) | QS-01~05, QM·QD·QF·QW 각 01~02. 버전 영향과 선택 반영, 데이터 격리·분류·Web 결과 |
+
 > **개인 개발 배포**  `master`에 [Fly.io GitHub 배포 설정](docs/managed-pc/FLY_GITHUB_SETUP.md)을 추가했다. 초기 프록시 확인과 로그인 서버를 분리했다. 유휴 정지와 요청 시 시작을 설정했으며 실제 계정 수용은 [HS-4](docs/validation/tasks/HS-4.md)에서 추적한다.
 
 > **2026-12-25 로그인**  [HS-4](docs/validation/tasks/HS-4.md)에 Supabase 이메일 로그인과 첫 관리자 등록을 반영했다. 모의 인증과 임시 PostgreSQL에서 확인했다. 실제 Fly 배포와 운영 계정 확인은 [준비 체크리스트](docs/managed-pc/HOSTED_SETUP_CHECKLIST.md)를 따른다.

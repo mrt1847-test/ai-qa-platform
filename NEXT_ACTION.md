@@ -2,28 +2,45 @@
 
 Updated: **2026-12-25 (Asia/Seoul)** — [Fly.io · Supabase · 워커 PC](docs/superpowers/specs/2026-11-20-render-supabase-worker-design.md)가 현재 배치다. 웹·API는 유휴 시 멈추고 요청 시 시작하는 개발용 Fly.io 머신 한 대, 이메일 로그인과 데이터, 녹화 파일은 Supabase, Android 에뮬레이터는 워커 PC 한 대다. 접속은 브라우저만 하고 집 IP는 열지 않는다. 상용 기기 팜은 나중 선택이다.
 
-실행 PC offline에도 서버에 commit/ACK된 녹화 조회·검토·승인은 가능하다. 재녹화·trial·정식/묶음·재실행·기기 진단은 불가하며 재연결 후 사용자가 명시 실행한다. 필수 증거/기존 OFF trial/승인 불변성은 유지한다. [정상 진입점 보완](docs/managed-pc/ENTRY_COMPLETION_TASKS.md) RX-63~71의 기존 증거는 보존한다. QA 결과·워커 정리·실제 driver의 남은 연결은 [RX-72~78](docs/managed-pc/RESULTS_AND_NATIVE_TASKS.md)에서 먼저 구현한다.
+실행 PC offline에도 서버에 commit/ACK된 녹화 조회·검토·승인은 가능하다. 재녹화·trial·정식/묶음·재실행·기기 진단은 불가하며 재연결 후 사용자가 명시 실행한다. 필수 증거/기존 OFF trial/승인 불변성은 유지한다. [정상 진입점 보완](docs/managed-pc/ENTRY_COMPLETION_TASKS.md) RX-63~71의 기존 증거는 보존한다. QA 결과·워커 정리·실제 driver의 기존 인계는 [RX-72~78](docs/managed-pc/RESULTS_AND_NATIVE_TASKS.md)에 보존한다.
 
 기존 W 완료126/163·상위6/33, AD-01·UX-01~03 완료(4/7), RX-01~20·RX-28·RX-30~86·RX-91~99 완료는 보존한다. 현재 PC HTTPS/AVD 녹화·모의 HTTPS operational·목표 고정·Android 다스텝·타임라인·재생 패키지·claim 고정 시범/회귀·시범 승인·묶음 회귀·Check/제한 healing·자연어 구조화·Android 설치 앱 조회·명시 설치/초기화·모델 연결 검사·운영 브라우저 OIDC 로그인·Web guest 실행 연결·복수 워커 물리 자원 임대·Web 녹화/승인 패키지 재생 공통 계약·앱 조회/설치 워커 등록·구조화 모델 binding·TrustedWebDriver 로컬 실행 포트·브라우저 접수→승인본 회귀·실행 finish→ITEM QA·워커 cleanup 임대 반환·APK 영속 저장·ADB 설치 driver·실 브라우저 CDP 포트·QA·자원 복귀 여정·W11/W12 launcher 회귀까지 확인했다. 이 수는 새 분리 배치의 완료율이 아니다. 문서 수정으로 제품 완료를 추가하지 않는다. 실행 순서는 이 파일만 관리한다. 기능 구현과 실환경 수용을 별도 트랙으로 추적한다.
 
 ## Current
 
-**HS-4 GitHub 배포와 Supabase 로그인 확인**. `cae2b2c` 배포에서 설정 누락으로 서버가 종료됐다. [개인 개발용 GitHub 배포 절차](docs/managed-pc/FLY_GITHUB_SETUP.md)로 최신 `master` 배포 → 화면과 로그의 확인 번호 대조 → 여섯 설정 등록 → 첫 관리자 등록 → 로그인·로그아웃과 유휴 정지·재시작을 확인한다. 기존 앱을 사용한다. 프록시 주소를 임의로 신뢰하지 않는다.
+**QR-01 · Windows 대용량 XML 테스트의 setup·teardown 오류 해소** · `not_started` · 직접 선행 없음. [QR-01 절](docs/managed-pc/QUALITY_BASELINE.md#qr-01)과 [C00](docs/execution/CONTRACTS.md)만 읽고 시작한다. 짧은 매개변수 ID로 실제 대용량 입력과 오류 정제 검사를 모두 실행한다. 인계는 `docs/validation/tasks/QR-01.md`에 남긴다. 다음은 QA-01이다.
 
-완료 코드와 제약은 [HS-2 Postgres](docs/validation/tasks/HS-2.md), [HS-3 private Storage](docs/validation/tasks/HS-3.md), [HS-4 Fly/Supabase Auth](docs/validation/tasks/HS-4.md), [HS-5 outbound worker](docs/validation/tasks/HS-5.md), [HS-6 합성 여정](docs/validation/tasks/HS-6.md)에 있다. HS-2는 실제 임시 Postgres 29개, HS-3/키 참조 집중 77개, JS 60개를 확인했다. 새 설정의 실배포, 실계정 로그인 및 다른 네트워크·PC 전원 종료 수용은 별도 확인한다. 코드/fixture 완료를 이 수용으로 바꾸지 않는다. 기존 로컬 DB 이관·구매·배포를 자동 수행하지 않는다.
+[회귀 신뢰성·Step 재사용 계획](docs/superpowers/plans/2026-12-25-qa-reliability.md)의 카드는 모두 계획 상태로 시작한다. [12/25 비교](docs/validation/tasks/REGRESSION_BASELINE_2026-12-25.md)는 1,899 통과·148 실패·2 오류·18 건너뜀이다. 150건 모두 이전 커밋에서도 같은 ID로 재현됐으며 원인 전수 분류는 남아 있다. 12/21의 138건과 합산하지 않는다.
 
 ## Next
 
-| 순서 | 카드 | 구현 목표 | 직접 선행 |
-|---|---|---|---|
-| 1 | HS-5 실제 접속 | 현재 PC의 SDK/AVD와 목적별 enrollment로 배포된 Fly 서버에 등록 | HS-4 실제 서버·admin |
-| 2 | HS-6 실제 여정 | 밖 브라우저 로그인→AI 녹화 저장→사람 승인→AI0 재생→PC OFF 검토 | HS-5 실제 접속, 명시 모델·대상 설정 |
+앞에서부터 **직접 선행이 충족된 첫 미완료 카드 하나**를 고른다. 같은 행에서는 왼쪽부터 확인하고 일부가 막혀도 뒤의 독립 카드를 계속 찾는다. 범위·직접 선행·체크 상태는 링크의 해당 ID가 원본이다. 완료된 ID는 이 표에서 제거한다.
 
-HS-2/3은 코드 완료, HS-4/5는 배포 준비 코드 완료, HS-6은 합성 계약 검사 완료다. 실제 수용은 각 인계에 별도 상태로 유지한다. 계정 대기 중 같은 fixture를 반복하거나 이미 작성한 backend/entry를 재구현하지 않는다. 새로 확인한 구현 결함은 범위·완료 기준을 가진 독립 카드로 편성한다.
+| 순서 | 카드 | 목표 |
+|---|---|---|
+| 1 | [QA-01](docs/managed-pc/QUALITY_ASSERTIONS.md#qa) | AI가 근거 없이 만족을 반환하는 경로를 서버와 최종 ITEM까지 재현·차단 |
+| 2 | [QR-02](docs/managed-pc/QUALITY_BASELINE.md#qr-02) | 기존 실패·오류 대장과 새 회귀 비교 |
+| 3 | [QB-01 → QB-02](docs/managed-pc/QUALITY_ASSERTIONS.md#qb) | 정상·결함·미확정 기준 자료와 오판 보고서 |
+| 4 | [QA-02 → QA-03 → QA-04 → QA-05](docs/managed-pc/QUALITY_ASSERTIONS.md#qa) | 근거·구조·동일 상품·사람 판정 비교 |
+| 5 | [QR-03~08](docs/managed-pc/QUALITY_BASELINE.md) | 경로·보존 시계·증적·격리·UI·필수 회귀 CI |
+| 6 | [QP-01~07](docs/managed-pc/QUALITY_REPLAY.md) | 승인 대상 재생과 동적 화면 대기 |
+| 7 | [QB-03](docs/managed-pc/QUALITY_ASSERTIONS.md#qb) · [QR-09](docs/managed-pc/QUALITY_BASELINE.md) | 반복 보고서와 회귀 복구 마감. 미달이면 원인별 후속 편성 |
+| 8 | [QS-01~05](docs/managed-pc/QUALITY_PRODUCTIVITY.md#qs) | 공통 Step 버전·영향 조회·선택 갱신과 검증 편집 |
+| 9 | [QM-01~02](docs/managed-pc/QUALITY_PRODUCTIVITY.md#qm) · [QD-01~02](docs/managed-pc/QUALITY_PRODUCTIVITY.md#qd) | 증적·재생 모듈 분리와 입력 데이터 관리 |
+| 10 | [QA-06~07](docs/managed-pc/QUALITY_ASSERTIONS.md#qa) · [QP-08~09](docs/managed-pc/QUALITY_REPLAY.md) | 복합 조건과 제한 치유 |
+| 11 | [QF-01~02](docs/managed-pc/QUALITY_PRODUCTIVITY.md#qf) · [QW-01~02](docs/managed-pc/QUALITY_PRODUCTIVITY.md#qw) | 원인·통계·Web 자동화 경계 |
 
-새 독립 구현 결함은 운영 키·독립 서버·VM 없이 로컬 fixture로 해결한다. 위 HS 배포 준비 코드는 이미 작성되어 있으며 실제 배포 확인만 계정 준비를 기다린다. trial의 healing과 기본 healing은 OFF다. 실제 모델 수용을 구현 완료로 대신하지 않는다. RX-29 비용 계측은 양 플랫폼 최종 수용 뒤에 진행한다.
+## 실환경 수용 대기
 
-전체 회귀의 기존 실패와 후속은 [검사 기준선](docs/validation/tasks/REGRESSION_BASELINE_2026-11-09.md)을 따른다. 2026-11-17 import reload 간섭3개는 순서 회귀로 해소했고 기존6개는 남아 있다. 2026-11-27 전체 결과는 1982 passed/23 failed/1 skipped이며, 실패23개 전부를 작업 시작 커밋에서 직접 재현했다. 기존6개 외 UI 문구·기존 시나리오 판정 등17개가 포함된다. 이들은 해결되거나 외부 환경 대기로 바뀐 것이 아니다. 최종 실행 범위는 [hosted 구현 계획 ledger](docs/superpowers/plans/2026-11-25-hosted-runtime.md)를 따른다. 전체 첫 실행과 후속 검사 결과를 합산해 전체 green으로 표시하지 않는다. 실패를 숨기거나 안전 gate를 완화하지 않는다. 독립 구현은 진행한다.
+로컬 수정과 검증 범위를 유지한다. 아래 작업은 이번 계획 작성으로 실행·승인되지 않았다. [HS-2 Postgres](docs/validation/tasks/HS-2.md)·[HS-3 Storage](docs/validation/tasks/HS-3.md) 코드와 기존 합성 증거를 보존한다.
+
+| 카드 | 남은 확인 | 직접 선행 |
+|---|---|---|
+| [HS-4](docs/validation/tasks/HS-4.md) | 사용자 로그인 보고가 있다. [Fly 설정](docs/managed-pc/FLY_GITHUB_SETUP.md)을 초기화하지 않고 적용 버전·권한·로그아웃·유휴 정지 후 재시작과 [응답 시간](docs/managed-pc/HOSTED_PAGE_PERFORMANCE.md)을 확인 | 실환경 작업 범위와 접근 가능 상태 |
+| [HS-5](docs/validation/tasks/HS-5.md) | 등록 PC의 SDK/AVD와 목적별 enrollment로 접속 | HS-4 실제 서버·관리자 |
+| [HS-6](docs/validation/tasks/HS-6.md) | 외부 브라우저→AI 녹화→비공개 파일 저장·재조회→OFF 시범→사람 승인→AI0 재생→PC OFF 검토 | HS-5 실제 접속, 허용 모델·대상 |
+| [QB-04](docs/managed-pc/QUALITY_ASSERTIONS.md#qb) | 표준 TC 50개×20회 이상 재생과 별도 독립 결함 표본 평가 | QB-03, 해당 플랫폼 수용, 허용 범위·비용 한도 |
+| RX-29 | 월 3,000건 비용·처리량 환산 | 기존 양 플랫폼 최종 수용 조건 유지 |
 
 ## 외부 대기와 재사용
 
@@ -31,7 +48,7 @@ HS-2/3은 코드 완료, HS-4/5는 배포 준비 코드 완료, HS-6은 합성 �
 
 | 대상 | 상태·재개 조건 | 막히는 범위 |
 |---|---|---|
-| 독립 관리 서버 | 집 Windows 공개는 사용하지 않는다. HS-1~6 준비 코드/합성 경로 완료. 현재는 HS-4 실제 설정이며 [준비 체크리스트](docs/managed-pc/HOSTED_SETUP_CHECKLIST.md)를 따른다. 이전 [RX-21](docs/validation/tasks/RX-21.md) 기록은 보존 | Fly.io·Supabase Auth 실제 배포 수용 |
+| 독립 관리 서버 | 집 Windows 공개는 사용하지 않는다. HS-1~6 준비 코드/합성 경로 완료. HS-4 실제 수용 시 [준비 체크리스트](docs/managed-pc/HOSTED_SETUP_CHECKLIST.md)를 따른다. 이전 [RX-21](docs/validation/tasks/RX-21.md) 기록은 보존 | Fly.io·Supabase Auth 실제 배포 수용 |
 | Android·모델 키 | [AD-01](docs/validation/tasks/AD-01.md)·[RX-44](docs/validation/tasks/RX-44.md)·[RX-45](docs/validation/tasks/RX-45.md)·[RX-46](docs/validation/tasks/RX-46.md) 완료. **운영 모델 키**·독립 호스트 확인 시 RX-23 | 운영 키를 쓰는 Android 녹화·재생 최종 수용 |
 | Web VM | 지원 VM·테스트 대상 준비 후 [RX-22](docs/validation/tasks/RX-22.md)/[RX-24](docs/managed-pc/ACCEPTANCE_TASKS.md#rx-24). RX-42·RX-60·RX-61 fixture 완료 | Web 실환경 및 양쪽 전원 종료 수용 |
 | 장애·경합 검증 | 다른 접속 PC, 승인된 전원/통신 단절, 추가 워커와 공유 테스트 자원 준비 시 RX-25~27. RX-62 fixture 완료 | 실제 전원 종료·불명 행동·두 워커 수용 |
@@ -43,7 +60,7 @@ HS-2/3은 코드 완료, HS-4/5는 배포 준비 코드 완료, HS-6은 합성 �
 
 1. 현재 범위에서 해결할 결함은 해결한다. 외부 조건이면 ID·원인·재개 조건·영향·인계를 기록하고 소유 색인에 blocked를 남긴다.
 2. Next에서 **미완료·blocked 아님·직접 선행 전부 complete+인계 보유·알려진 unavailable 환경 없음**인 구현 후보로 Current를 바꾼다. 완료로 가장하거나 진짜 선행/보안/QA gate를 지우지 않는다.
-3. 후보가 없으면 TASK_INDEX(기존 W)·DEV_FOLLOW_UP_INDEX(AD/UX)·PC_EXECUTION_INDEX(전환)·[IMPLEMENTATION_TASKS](docs/managed-pc/IMPLEMENTATION_TASKS.json)(RX)를 ID로 합쳐 요약만 조회한다. RX 색인의 feature_implementation을 먼저 선택한다. release_acceptance가 blocked여도 구현 후보를 유지한다. 기존 W/AD는 [구현 경계](docs/managed-pc/RUNTIME_BOUNDARIES.md)의 매핑을 따르며 CLOUD_TASK_INDEX의 future_optional_provider는 자동 선택하지 않는다.
+3. 위 네 품질 카드 문서의 미완료·추가 원인 카드를 먼저 확인한다. 후보가 없으면 TASK_INDEX(기존 W)·DEV_FOLLOW_UP_INDEX(AD/UX)·PC_EXECUTION_INDEX(전환)·[IMPLEMENTATION_TASKS](docs/managed-pc/IMPLEMENTATION_TASKS.json)(RX)를 ID로 합쳐 요약만 조회한다. RX 색인의 feature_implementation을 먼저 선택한다. release_acceptance가 blocked여도 구현 후보를 유지한다. 기존 W/AD는 [구현 경계](docs/managed-pc/RUNTIME_BOUNDARIES.md)의 매핑을 따르며 CLOUD_TASK_INDEX의 future_optional_provider는 자동 선택하지 않는다.
 4. 후보도 없으면 [정상 경로 보완 카드](docs/managed-pc/ENTRY_COMPLETION_TASKS.md)의 완료 인계가 일반 브라우저/API/worker 진입점까지 확인했는지 대조한다. 제품 요청에서 fixture 기본값·미등록 handler·무동작 성공·증거 없는 완료가 보이면 구현 결함으로 카드에 남긴다. 확인한 기능 공백이 없을 때 재개 조건을 보고한다. 새 근거/환경 변화가 있을 때만 차단을 재평가한다. 고객 접속 PC 설치나 상용 provider 가입을 우회 필수 조건으로 만들지 않는다.
 
 ## 매 실행의 최소 입력과 종료

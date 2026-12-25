@@ -1,0 +1,165 @@
+# 2026-12-25 로컬 회귀 비교 목록
+
+Windows에서 성능 수정 도중 실행한 전체 검사와 수정 전 `093c331` 복사본의 비교다. 이 파일은 계획의 조사 입력이며 이후 코드의 전체 검사 결과를 대신하지 않는다.
+
+| 실행 | 통과 | 실패 | 오류 | 건너뜀 |
+|---|---:|---:|---:|---:|
+| 전체, Python 3.11, pytest -n 8 --dist loadfile -q --tb=short | 1,899 | 148 | 2 | 18 |
+| 수정 전, 위 실행에서 실패·오류가 나온 57개 파일만 -n 5 --dist loadfile | 270 | 148 | 2 | 0 |
+
+실패·오류 식별자 150건이 양쪽에서 일치했다. 같은 원인이라는 판정은 보류한다. XML 대용량 인자 한 개에서 setup과 teardown 오류가 각각 발생했다. 해당 입력은 길이와 식별값으로 축약했다. 환경 변수 길이 오류는 테스트 본문 진입 여부와 구분한다. 로컬 PostgreSQL 집중 검사 수는 합산하지 않는다.
+
+[12월 21일 별도 실행](ANDROID_RECORDING_FRAME_GUARD.md)의 138건과 실행 조건이 달라 증감으로 해석하지 않는다. [복구 카드](../../managed-pc/QUALITY_BASELINE.md)에서 현재 브랜치와 비교하고 이 목록은 보존한다.
+
+## 실패와 오류 식별자
+
+- FAILED `tests/acceptance/test_bootstrap_page.py::test_w00_03`
+- FAILED `tests/acceptance/test_bootstrap_startup.py::test_w00_04`
+- FAILED `tests/acceptance/test_managed_pc_availability_ui.py::test_resource_response_and_environment_show_server_connection_state`
+- FAILED `tests/acceptance/test_managed_pc_review.py::test_review_and_approval_without_execution_pc[True]`
+- FAILED `tests/acceptance/test_rx_49.py::test_rx_49_timeline_order_selection_offline_and_cross_project`
+- FAILED `tests/acceptance/test_rx_52.py::test_rx_52_trial_review_approve_offline_and_rejects`
+- FAILED `tests/acceptance/test_rx_53.py::test_rx_53_suite_regression_pins_and_schedule`
+- FAILED `tests/acceptance/test_rx_55.py::test_rx_55_structure_propose_compare_accept`
+- FAILED `tests/acceptance/test_rx_56.py::test_rx_56_installed_apps_probe_and_wizard`
+- FAILED `tests/acceptance/test_rx_57.py::test_rx_57_app_install_api_and_ui`
+- FAILED `tests/acceptance/test_rx_58.py::test_rx_58_model_check_modes_and_settings`
+- FAILED `tests/acceptance/test_rx_59.py::test_rx_59_browser_oidc_roundtrip_and_rejects`
+- FAILED `tests/acceptance/test_rx_67.py::test_rx_67_step_ack_timeline_retransmit_and_prefix`
+- FAILED `tests/acceptance/test_rx_71.py::test_rx_71_browser_recording_trial_approve_suite_regression`
+- FAILED `tests/acceptance/test_rx_77.py::test_rx_77_browser_contract_journey_results_and_resource_reuse`
+- FAILED `tests/acceptance/test_rx_78.py::test_rx_78_launcher_without_enrollment_reports_unregistered`
+- FAILED `tests/acceptance/test_rx_78.py::test_rx_78_launcher_worker_connects_with_enrolled_token`
+- FAILED `tests/acceptance/test_ux_project_search.py::test_catalog_page_links_preserve_supported_limit_and_archived_scope`
+- FAILED `tests/acceptance/test_w10.py::test_w10_03`
+- FAILED `tests/acceptance/test_w10.py::test_w10_09`
+- FAILED `tests/acceptance/test_w11.py::test_w11_01`
+- FAILED `tests/acceptance/test_w11.py::test_w11_03`
+- FAILED `tests/acceptance/test_w12.py::test_w12_01`
+- FAILED `tests/acceptance/test_w20.py::test_w20_01`
+- FAILED `tests/acceptance/test_w20.py::test_w20_03`
+- FAILED `tests/acceptance/test_w31.py::test_w31_06`
+- FAILED `tests/integration/test_ma03b_recording_endpoint.py::test_unknown_native_log_disables_cached_action_without_a_second_send`
+- FAILED `tests/integration/test_ma04_engine_authority.py::test_real_inventory_browser_start_and_runtime_claim_preserve_selected_pc`
+- FAILED `tests/integration/test_ma04_mobile_engine_admission.py::test_actual_worker_runtime_cycle_uses_original_main_and_stores_unapproved_version`
+- FAILED `tests/integration/test_ma04_mobile_runtime_handler.py::test_child_teardown_failure_keeps_prior_native_and_server_ack`
+- FAILED `tests/integration/test_ma04_mobile_runtime_handler.py::test_denied_model_boundary_retains_already_acked_before_artifact`
+- FAILED `tests/integration/test_ma04_mobile_runtime_handler.py::test_failure_does_not_export_previous_preparation_owner_ids`
+- FAILED `tests/integration/test_ma04_mobile_runtime_handler.py::test_final_native_gate_denial_preserves_preparation_without_click`
+- FAILED `tests/integration/test_ma04_mobile_runtime_handler.py::test_finished_recording_stays_reviewable_after_the_worker_is_offline`
+- FAILED `tests/integration/test_ma04_mobile_runtime_handler.py::test_handler_second_model_uses_server_history_and_journal_ack`
+- FAILED `tests/integration/test_ma04_mobile_runtime_handler.py::test_handler_to_normal_finish_saves_unapproved_source_with_all_evidence`
+- FAILED `tests/integration/test_ma04_mobile_runtime_handler.py::test_same_attempt_cannot_prepare_again_even_with_new_handler`
+- FAILED `tests/integration/test_ma04_mobile_runtime_handler.py::test_stored_package_replays_sealed_pixels_without_rewriting`
+- FAILED `tests/integration/test_ma05_action_detail.py::test_command_detail_requires_matching_saved_model_receipt[frame_missing]`
+- FAILED `tests/integration/test_ma05_action_detail.py::test_command_detail_requires_matching_saved_model_receipt[invalid_plan]`
+- FAILED `tests/integration/test_ma05_action_detail.py::test_command_detail_requires_matching_saved_model_receipt[native_mismatch]`
+- FAILED `tests/integration/test_ma05_action_detail.py::test_command_detail_requires_matching_saved_model_receipt[owner_item]`
+- FAILED `tests/integration/test_ma05_action_detail.py::test_command_detail_requires_matching_saved_model_receipt[protocol_import]`
+- FAILED `tests/integration/test_ma05_action_detail.py::test_command_detail_requires_matching_saved_model_receipt[protocol_unavailable]`
+- FAILED `tests/integration/test_ma05_action_detail.py::test_command_detail_requires_matching_saved_model_receipt[receipt_missing]`
+- FAILED `tests/integration/test_ma05_action_detail.py::test_command_detail_requires_matching_saved_model_receipt[roles_missing]`
+- FAILED `tests/integration/test_ma05_action_detail.py::test_selected_original_action_explains_saved_command_and_coordinates[key]`
+- FAILED `tests/integration/test_ma05_action_detail.py::test_selected_original_action_explains_saved_command_and_coordinates[swipe]`
+- FAILED `tests/integration/test_ma05_action_detail.py::test_selected_original_action_explains_saved_command_and_coordinates[text]`
+- FAILED `tests/integration/test_ma05_action_detail.py::test_selected_original_action_explains_saved_command_and_coordinates[unknown]`
+- FAILED `tests/integration/test_ma05_authoring_failure.py::test_authoring_diagnostic_is_readable_when_execution_pc_is_offline`
+- FAILED `tests/integration/test_ma05_authoring_failure.py::test_authoring_diagnostic_lost_ack_reuses_frozen_packet`
+- FAILED `tests/integration/test_ma05_authoring_failure.py::test_authoring_diagnostic_rejects_unbound_or_extra_facts[before_hash]`
+- FAILED `tests/integration/test_ma05_authoring_failure.py::test_authoring_diagnostic_rejects_unbound_or_extra_facts[call]`
+- FAILED `tests/integration/test_ma05_authoring_failure.py::test_authoring_diagnostic_rejects_unbound_or_extra_facts[count]`
+- FAILED `tests/integration/test_ma05_authoring_failure.py::test_authoring_diagnostic_rejects_unbound_or_extra_facts[duplicate]`
+- FAILED `tests/integration/test_ma05_authoring_failure.py::test_authoring_diagnostic_rejects_unbound_or_extra_facts[extra]`
+- FAILED `tests/integration/test_ma05_authoring_failure.py::test_authoring_diagnostic_rejects_unbound_or_extra_facts[native]`
+- FAILED `tests/integration/test_ma05_authoring_failure.py::test_authoring_diagnostic_rejects_unbound_or_extra_facts[owner]`
+- FAILED `tests/integration/test_ma05_authoring_failure.py::test_authoring_diagnostic_rejects_unbound_or_extra_facts[stage]`
+- FAILED `tests/integration/test_ma05_authoring_failure.py::test_before_model_failure_diagnostic_also_blocks_fresh_model_call`
+- FAILED `tests/integration/test_ma05_authoring_failure.py::test_diagnostic_consumes_cached_reply_without_reexecuting_action[lost]`
+- FAILED `tests/integration/test_ma05_authoring_failure.py::test_diagnostic_consumes_cached_reply_without_reexecuting_action[receipt]`
+- FAILED `tests/integration/test_ma05_authoring_failure.py::test_diagnostic_consumes_cached_reply_without_reexecuting_action[truncated]`
+- FAILED `tests/integration/test_ma05_authoring_failure.py::test_pre_turn_authoring_failure_stores_bound_diagnostic_without_native[fence]`
+- FAILED `tests/integration/test_ma05_authoring_failure.py::test_pre_turn_authoring_failure_stores_bound_diagnostic_without_native[lost]`
+- FAILED `tests/integration/test_ma05_authoring_failure.py::test_pre_turn_authoring_failure_stores_bound_diagnostic_without_native[provider]`
+- FAILED `tests/integration/test_ma05_authoring_failure.py::test_pre_turn_authoring_failure_stores_bound_diagnostic_without_native[receipt]`
+- FAILED `tests/integration/test_ma05_authoring_failure.py::test_pre_turn_authoring_failure_stores_bound_diagnostic_without_native[truncated]`
+- FAILED `tests/integration/test_ma05_failure_evidence.py::test_failure_log_lost_ack_recovers_only_same_packet_after_finish`
+- FAILED `tests/integration/test_ma05_failure_evidence.py::test_frame_drift_is_known_not_sent_and_never_unknown`
+- FAILED `tests/integration/test_ma05_failure_evidence.py::test_model_before_is_only_planned_until_verified_turn_evidence`
+- FAILED `tests/integration/test_ma05_failure_evidence.py::test_native_ack_then_after_capture_failure_saves_known_fact_with_no_after`
+- FAILED `tests/integration/test_ma05_failure_evidence.py::test_native_timeout_saves_unknown_log_without_retry_or_source`
+- FAILED `tests/integration/test_ma05_failure_evidence.py::test_observed_packet_requires_exact_pair_and_same_geometry[after_geometry]`
+- FAILED `tests/integration/test_ma05_failure_evidence.py::test_observed_packet_requires_exact_pair_and_same_geometry[duplicate_events]`
+- FAILED `tests/integration/test_ma05_failure_evidence.py::test_observed_packet_requires_exact_pair_and_same_geometry[event_hash]`
+- FAILED `tests/integration/test_ma05_failure_evidence.py::test_observed_packet_requires_exact_pair_and_same_geometry[wrong_action]`
+- FAILED `tests/integration/test_ma05_failure_evidence.py::test_observed_packet_requires_exact_pair_and_same_geometry[wrong_image]`
+- FAILED `tests/integration/test_ma05_failure_evidence.py::test_observed_packet_requires_exact_pair_and_same_geometry[wrong_phase]`
+- FAILED `tests/integration/test_ma05_failure_evidence.py::test_repeated_ack_journal_failure_cannot_erase_pending_cursor_recovery`
+- FAILED `tests/integration/test_ma05_failure_evidence.py::test_same_call_role_cannot_change_under_new_key[before]`
+- FAILED `tests/integration/test_ma05_failure_evidence.py::test_same_call_role_cannot_change_under_new_key[log]`
+- FAILED `tests/integration/test_ma05_failure_evidence.py::test_server_rejects_unbound_or_malformed_failure_fact[before_hash]`
+- FAILED `tests/integration/test_ma05_failure_evidence.py::test_server_rejects_unbound_or_malformed_failure_fact[call]`
+- FAILED `tests/integration/test_ma05_failure_evidence.py::test_server_rejects_unbound_or_malformed_failure_fact[count]`
+- FAILED `tests/integration/test_ma05_failure_evidence.py::test_server_rejects_unbound_or_malformed_failure_fact[duplicate]`
+- FAILED `tests/integration/test_ma05_failure_evidence.py::test_server_rejects_unbound_or_malformed_failure_fact[events]`
+- FAILED `tests/integration/test_ma05_failure_evidence.py::test_server_rejects_unbound_or_malformed_failure_fact[extra]`
+- FAILED `tests/integration/test_ma05_failure_evidence.py::test_server_rejects_unbound_or_malformed_failure_fact[native]`
+- FAILED `tests/integration/test_ma05_failure_evidence.py::test_server_rejects_unbound_or_malformed_failure_fact[native_number_type]`
+- FAILED `tests/integration/test_ma05_failure_evidence.py::test_server_rejects_unbound_or_malformed_failure_fact[owner]`
+- FAILED `tests/integration/test_ma05_failure_evidence.py::test_server_rejects_unbound_or_malformed_failure_fact[reason_type]`
+- FAILED `tests/integration/test_ma05_failure_evidence.py::test_unconfirmed_observed_packet_defers_finish_and_recovers_without_execution[external_receipt]`
+- FAILED `tests/integration/test_ma05_failure_evidence.py::test_unconfirmed_observed_packet_defers_finish_and_recovers_without_execution[loop]`
+- FAILED `tests/integration/test_ma05_failure_evidence.py::test_unconfirmed_observed_packet_defers_finish_and_recovers_without_execution[manual]`
+- FAILED `tests/integration/test_ma05_failure_evidence.py::test_unknown_timeline_and_sanitized_log_readable_without_execution_pc`
+- FAILED `tests/integration/test_ma05_failure_evidence.py::test_visible_ack_after_uncertain_journal_rename_uses_saved_cursor`
+- FAILED `tests/integration/test_ma05_failure_state.py::test_failed_recording_and_acked_screenshot_remain_readable_pc_offline`
+- FAILED `tests/integration/test_ma05_failure_state.py::test_failed_worker_finish_stops_and_saves_only_incomplete_recording[cancelled-interrupted]`
+- FAILED `tests/integration/test_ma05_failure_state.py::test_failed_worker_finish_stops_and_saves_only_incomplete_recording[crash-error]`
+- FAILED `tests/integration/test_ma05_failure_state.py::test_failed_worker_finish_stops_and_saves_only_incomplete_recording[error-error]`
+- FAILED `tests/integration/test_ma05_failure_state.py::test_failed_worker_finish_stops_and_saves_only_incomplete_recording[interrupted-interrupted]`
+- FAILED `tests/integration/test_ma05_failure_state.py::test_failed_worker_finish_stops_and_saves_only_incomplete_recording[lost-interrupted]`
+- FAILED `tests/integration/test_ma05_failure_state.py::test_failure_finish_receipt_replay_is_immutable_and_new_key_cannot_promote`
+- FAILED `tests/integration/test_ma05_recording_review_ui.py::test_failed_recording_never_opens_another_candidate_and_rerecord_pins_own_input`
+- FAILED `tests/integration/test_ma05_recording_review_ui.py::test_missing_or_corrupt_source_file_blocks_received_summary[corrupt]`
+- FAILED `tests/integration/test_ma05_recording_review_ui.py::test_missing_or_corrupt_source_file_blocks_received_summary[missing]`
+- FAILED `tests/integration/test_ma05_timeline_display.py::test_original_timeline_uses_saved_action_and_delivery_labels[known-\ud0ed \uc804\ub2ec-\uae30\uae30 \uc804\ub2ec \ud655\uc778]`
+- FAILED `tests/integration/test_ma05_timeline_display.py::test_original_timeline_uses_saved_action_and_delivery_labels[model-AI \ub3d9\uc791 \uc900\ube44-\ub3d9\uc791 \uc0dd\uc131 \uc911\ub2e8]`
+- FAILED `tests/integration/test_ma05_timeline_display.py::test_original_timeline_uses_saved_action_and_delivery_labels[normal-\ud0ed \uae30\ub85d-\ud654\uba74\xb7\ub85c\uadf8 \uc218\uc2e0]`
+- FAILED `tests/integration/test_ma05_timeline_display.py::test_original_timeline_uses_saved_action_and_delivery_labels[not_sent-\ud0ed \uc900\ube44-\uc804\ub2ec \uc804 \uc911\ub2e8]`
+- FAILED `tests/integration/test_ma05_timeline_display.py::test_original_timeline_uses_saved_action_and_delivery_labels[unknown-\ud0ed \uc694\uccad-\uc804\ub2ec \uacb0\uacfc \ud655\uc778 \ubd88\uac00]`
+- FAILED `tests/integration/test_managed_pc_admission.py::test_completed_rerun_receipt_is_readable_after_resource_goes_offline`
+- FAILED `tests/integration/test_mobile_recording_hierarchy.py::test_animation_on_same_button_keeps_original_point_and_xml_local`
+- FAILED `tests/integration/test_mobile_recording_hierarchy.py::test_no_resource_id_still_blocks_changed_pixels`
+- FAILED `tests/integration/test_mobile_recording_hierarchy.py::test_same_pixels_but_different_button_blocks_the_original_tap`
+- FAILED `tests/integration/test_mobile_recording_hierarchy.py::test_transient_read_retries_only_the_observation_and_keeps_pixel_fallback`
+- FAILED `tests/integration/test_mobile_recording_hierarchy.py::test_untrusted_capture_stops_before_model_or_tap[broken_xml]`
+- FAILED `tests/integration/test_mobile_recording_hierarchy.py::test_untrusted_capture_stops_before_model_or_tap[foreign_app]`
+- FAILED `tests/integration/test_rx87_check_coverage.py::test_invalid_final_timestamp_preserves_prior_evidence_without_escaping`
+- FAILED `tests/integration/test_rx87_target_prepare.py::test_real_api_prep_keeps_prefix_and_gesture_artifact_ownership`
+- FAILED `tests/integration/test_rx94_healing_claim.py::test_same_configuration_rerun_keeps_on_pins_and_stored_receipt`
+- FAILED `tests/integration/test_rx_18.py::test_download_requires_project_capability_without_worker`
+- FAILED `tests/integration/test_rx_19.py::test_windows_credential_backend_roundtrip`
+- FAILED `tests/integration/test_rx_45.py::test_rx_45_wrong_address_and_wrong_ca`
+- FAILED `tests/integration/test_rx_46.py::test_rx_46_operational_mock_https_authoring_and_approved_replay`
+- FAILED `tests/integration/test_rx_54.py::test_rx_54_android_handler_off_and_actor_zero`
+- FAILED `tests/integration/test_rx_54.py::test_rx_54_web_handler_off_budget_on_timeout`
+- FAILED `tests/integration/test_rx_72.py::test_rx_72_finish_writes_item_results_and_advances`
+- FAILED `tests/integration/test_rx_76.py::test_rx_76_live_headless_browser_mutates_real_dom_and_screenshot`
+- FAILED `tests/integration/test_w01.py::test_w01_02`
+- FAILED `tests/integration/test_w04.py::test_w04_04`
+- FAILED `tests/integration/test_w05.py::test_w05_05`
+- FAILED `tests/integration/test_w07.py::test_w07_01`
+- FAILED `tests/integration/test_w08.py::test_w08_03`
+- FAILED `tests/integration/test_w09.py::test_w09_03`
+- FAILED `tests/integration/test_w14.py::test_w14_03`
+- FAILED `tests/integration/test_w14.py::test_w14_04`
+- FAILED `tests/integration/test_w16.py::test_w16_01`
+- FAILED `tests/integration/test_w16.py::test_w16_03`
+- FAILED `tests/integration/test_w16.py::test_w16_05`
+- FAILED `tests/integration/test_w16.py::test_w16_06`
+- FAILED `tests/integration/test_w16.py::test_w16_08`
+- FAILED `tests/integration/test_w19.py::test_w19_01`
+- FAILED `tests/integration/test_w25.py::test_w25_01`
+- FAILED `tests/integration/test_w30.py::test_w30_02`
+- ERROR `tests/unit/test_android_hierarchy.py::test_invalid_or_excessive_xml_has_a_fixed_nonsensitive_error[긴 입력 1048577자, 7dc988e5] setup`
+- ERROR `tests/unit/test_android_hierarchy.py::test_invalid_or_excessive_xml_has_a_fixed_nonsensitive_error[긴 입력 1048577자, 7dc988e5] teardown`
+- FAILED `tests/unit/test_bootstrap.py::test_w00_01`

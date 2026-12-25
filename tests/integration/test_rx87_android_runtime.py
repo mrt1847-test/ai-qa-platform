@@ -127,6 +127,8 @@ def test_guard_counts_each_gesture_once_and_resets_for_new_attempt(job,tmp_path)
     job['snapshot']['policy_ref']=job['snapshot']['limits']['policy_ref']
     from test_rx_48 import _observation
     calls=[];handler=handler_for(tmp_path,job,calls)
+    # Count gestures independently of CI disk speed. Separate gate tests advance the clock.
+    handler.context.mono_seconds=100.0
     handler.context.fixture_responses=('click(100,200)',)*30+('finish()',)
     handler.context.step_observations=tuple((_observation(),_observation()) for _ in range(31))
     for _ in range(2):

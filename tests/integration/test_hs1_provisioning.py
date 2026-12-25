@@ -19,7 +19,8 @@ from tests.integration.test_hs1_hosted_secrets import hosted_settings
 def deployment(tmp_path, monkeypatch):
     from aiqa.security.environment_secrets import EnvironmentSecretBackend
     settings = hosted_settings(tmp_path)
-    con = sqlite3.connect(':memory:', isolation_level=None)
+    # Sequential ASGI requests share one in-memory fixture across FastAPI worker threads.
+    con = sqlite3.connect(':memory:', isolation_level=None, check_same_thread=False)
     con.execute('PRAGMA foreign_keys=ON')
     store = Store(StorageConfig.from_settings(settings), con)
     migrate_store(store)

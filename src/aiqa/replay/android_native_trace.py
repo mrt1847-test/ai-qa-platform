@@ -12,7 +12,7 @@ COMPILER = 'android-native-plan-v2'
 LOCK = 'android-native-lock-v2'
 _FIELDS = frozenset(asdict(TypedAndroidAction('tap')))
 _EVENT_FIELDS = frozenset(('kind','action','intent','target','action_id','line','geometry','native'))
-_OPTIONAL_EVENT_FIELDS = frozenset(('readiness','post_wait_seconds'))
+_OPTIONAL_EVENT_FIELDS = frozenset(('readiness','post_wait_seconds','target_binding','wait_limit_seconds','scroll'))
 
 
 @dataclass(frozen=True, slots=True)
@@ -25,6 +25,9 @@ class NativeStep:
     action: TypedAndroidAction
     readiness: dict | None = None
     post_wait_seconds: float = 0.0
+    target_binding: dict | None = None
+    wait_limit_seconds: int | None = None
+    scroll: bool = False
 
 
 def _action(raw, width, height, rotation):
@@ -51,7 +54,7 @@ def _describe(action):
     raise PlanRejected('native action unsupported')
 
 
-def native_event(action, observation, *, action_id, line, readiness=None, post_wait_seconds=0.0):
+def native_event(action, observation, *, action_id, line, readiness=None, post_wait_seconds=0.0, target_binding=None, wait_limit_seconds=None, scroll=False):
     geo=observation.geometry
     if geo is None:raise PlanRejected('native geometry missing')
     if (type(post_wait_seconds) not in (int,float) or not math.isfinite(post_wait_seconds)
@@ -64,6 +67,9 @@ def native_event(action, observation, *, action_id, line, readiness=None, post_w
                     'rotation':geo.rotation,'content_bounds':bounds},'native':asdict(action)}
     if readiness is not None:event['readiness']=readiness
     if post_wait_seconds != 0:event['post_wait_seconds']=post_wait_seconds
+    if scroll:event['scroll']=scroll
+    if wait_limit_seconds is not None:event['wait_limit_seconds']=wait_limit_seconds
+    if target_binding is not None:event['target_binding']=target_binding
     _step(event,line)
     return event
 
@@ -97,7 +103,19 @@ def _step(item, index):
     post_wait=item.get('post_wait_seconds',0.0)
     if type(post_wait) not in (int,float) or not math.isfinite(post_wait) or not 0<=post_wait<=30:
         raise PlanRejected('native post wait invalid')
-    return NativeStep(identity,index,width,height,rotation,action,readiness,float(post_wait))
+    binding = None
+    if 'target_binding' in item:
+        from aiqa.replay.android_binding import validate_binding
+        if readiness is None:
+            raise PlanRejected('recorded target has no visual reference')
+        binding = validate_binding(item['target_binding'], action, width, height, rotation)
+    wait_limit = item.get('wait_limit_seconds')
+    if 'wait_limit_seconds' in item and (type(wait_limit) is not int or not 1 <= wait_limit <= 30):
+        raise PlanRejected('native wait limit invalid')
+    if 'scroll' in item and (item['scroll'] is not True or action.kind != 'swipe' or readiness is None):
+        raise PlanRejected('native scroll requires a recorded swipe')
+    return NativeStep(identity,index,width,height,rotation,action,readiness,float(post_wait),binding,wait_limit,
+                      item.get('scroll',False))
 
 
 def is_native_trace(raw):

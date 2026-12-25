@@ -490,7 +490,7 @@ def preview_rerun(
                 UUID(resource),
                 None,
                 _optional_uuid(approval),
-                limits={**{key: parent_limits[key] for key in ("timeout_seconds", "max_actions", "max_model_calls", "budget", "currency") if key in parent_limits}, **wait},
+                limits={**_rerun_limits(parent_limits), **wait},
             )
         )
     label = normalized_release_label(_limit_text(chosen[0][5], "release_label")) if any(item.healing_resolution for item in resolved) else ""
@@ -657,6 +657,8 @@ def _insert_rerun(
         limits = {
             **base_limits,
             **item.limits,
+            "reset_policy": item.reset_policy,
+            "verifier_method": item.verifier_method,
             "approval_id": "" if item.approval_id is None else str(item.approval_id),
             "configuration_changed": changed,
             "environment_revision_id": str(item.environment_revision_id),
@@ -701,6 +703,12 @@ def _insert_rerun(
     )
 
 
+def _rerun_limits(limits: dict[str, object]) -> dict[str, object]:
+    """Expose the same frozen execution caps on first admission and on receipt replay."""
+    keys = ("timeout_seconds", "max_actions", "max_model_calls", "budget", "currency")
+    return {**{key: limits[key] for key in keys if key in limits}, **_wait_override(limits)}
+
+
 def _stored_rerun_preview(tx: Transaction, project_id: UUID, execution_id: str) -> ExecutionPreview:
     rows = tx.connection.execute(
         """
@@ -732,9 +740,11 @@ def _stored_rerun_preview(tx: Transaction, project_id: UUID, execution_id: str) 
             UUID(_limit_text(row[4], "resource_id")),
             _optional_uuid(_limit_text(row[4], "dataset_version_id")) if _limit_flag(row[4], "self_healing_enabled") else None,
             _optional_uuid(_limit_text(row[4], "approval_id")),
-            _wait_override(json.loads(str(row[4]))),
+            _rerun_limits(json.loads(str(row[4]))),
             json.loads(str(row[4])).get("healing_resolution", {}),
             json.loads(str(row[4])).get("healing_binding"),
+            reset_policy=_limit_text(row[4], "reset_policy"),
+            verifier_method=_limit_text(row[4], "verifier_method"),
         )
         for row in rows
     )

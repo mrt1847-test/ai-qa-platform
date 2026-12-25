@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import asyncio
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from uuid import uuid4
 
@@ -92,7 +92,7 @@ async def _download_flow(tmp_path: Path) -> None:
     with bound_auth_store(store):
         token = enroll_worker(actor, "worker-rx18", "recording")
     recording_id = _fixture_recording_job(store, actor, "worker-rx18", "rx18-job")
-    now = datetime(2026, 11, 3, 18, 0, tzinfo=timezone.utc)
+    now = datetime.now(timezone.utc)
     worker = WorkerScope("worker-rx18", (project.project_id,), ("recording",))
     with bind_claim_store(store):
         claimed = claim_job(worker, now)
@@ -141,7 +141,7 @@ async def _download_flow(tmp_path: Path) -> None:
                 "hash",
                 str(viewer_id),
                 str(project.project_id),
-                "2026-12-01T00:00:00+00:00",
+                (datetime.now(timezone.utc) + timedelta(days=1)).isoformat(),
             ),
         )
         connection.execute(
@@ -156,7 +156,7 @@ async def _download_flow(tmp_path: Path) -> None:
                 "hash",
                 str(uuid4()),
                 str(other.project_id),
-                "2026-12-01T00:00:00+00:00",
+                (datetime.now(timezone.utc) + timedelta(days=1)).isoformat(),
             ),
         )
     store.close()
@@ -218,7 +218,7 @@ def _fixture_recording_job(store, actor, worker_id, key):
     from aiqa.domain.versions import bind_case_store, create_case, save_case_revision
     from aiqa.store.queue import enqueue_job
 
-    now = datetime(2026, 11, 3, 18, 0, tzinfo=timezone.utc)
+    now = datetime.now(timezone.utc)
     with bind_case_store(store):
         case = create_case(actor, "Evidence fixture", None)
         version = save_case_revision(

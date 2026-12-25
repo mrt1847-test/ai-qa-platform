@@ -80,7 +80,35 @@ def test_real_postgres_project_case_constraints_and_statement_recovery(pg_store)
             con.execute('INSERT INTO projects(project_id,key,name,description,target,created_at,actor_id,actor_is_local_owner) VALUES(?,?,?,?,?,?,?,?)',
                         (str(uuid4()), 'pg', 'duplicate', '', 'web', 'now', str(actor.actor_id), 1))
         assert con.execute('SELECT count(*) FROM projects').fetchone()[0] == 1
-    assert migrate_store(store).id == '0054_execution_exclusions'
+    assert migrate_store(store).id == '0056_step_templates'
+
+
+def test_upgrade_check_reviews_preserves_0054_data(pg_store, monkeypatch):
+    from aiqa.store import postgres_schema as schema
+    from aiqa.store.postgres import _BASE_0054
+    config = replace(pg_store.config, database_schema='aiqa_test_' + uuid4().hex)
+    store = open_store(config)
+    statements = [s for s in schema.schema_statements() if 'check_reviews' not in s and 'step_template_' not in s]
+    old = schema.load_manifest()
+    old.update(migration_head='0054_execution_exclusions', source_sha256=_BASE_0054[0],
+               rendered_sha256=_BASE_0054[1], triggers=[t for t in old['triggers'] if 'check_reviews' not in t and 'step_template_' not in t])
+    try:
+        with monkeypatch.context() as patch:
+            patch.setattr(schema, 'schema_statements', lambda: statements)
+            patch.setattr(schema, 'load_manifest', lambda: old)
+            assert migrate_store(store).id == '0054_execution_exclusions'
+        with store.transaction() as c:
+            c.execute("INSERT INTO project_rows(project_id,name) VALUES('before','retained')")
+        for _ in range(2):
+            assert migrate_store(store).id == '0056_step_templates'
+        with store.transaction() as c:
+            assert c.execute("SELECT name FROM project_rows WHERE project_id='before'").fetchone()[0] == 'retained'
+            assert c.execute("SELECT COUNT(*) FROM check_reviews").fetchone()[0] == 0
+            assert c.execute("SELECT COUNT(*) FROM step_template_versions").fetchone()[0] == 0
+    finally:
+        assert config.database_schema.startswith('aiqa_test_')
+        store._connection.raw.execute('DROP SCHEMA "' + config.database_schema + '" CASCADE')
+        store.close()
 
 
 def test_real_postgres_rollback_and_writer_serialization(pg_store):

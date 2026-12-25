@@ -717,7 +717,7 @@ def _artifact_ids_from_hashes(raw: str) -> tuple[str, ...]:
 def _require_native_source(connection, project_id, spec, mapping):
     digest='sha256:'+android_mapping_digest(mapping)
     for artifact_id in spec.artifact_ids:
-        row=connection.execute("""SELECT 1 FROM artifact_objects o
+        row=connection.execute("""SELECT o.attempt_id FROM artifact_objects o
             JOIN attempts a ON a.project_id=o.project_id AND a.attempt_id=o.attempt_id
               AND a.job_id=o.job_id AND a.generation=o.generation
             JOIN jobs j ON j.project_id=a.project_id AND j.job_id=a.job_id
@@ -725,7 +725,19 @@ def _require_native_source(connection, project_id, spec, mapping):
               AND o.role='source' AND o.media_type='text/plain' AND o.content_hash=? AND o.byte_length=?
               AND o.status='ready' AND o.acked=1 AND j.purpose='recording' AND j.recording_id=?""",
             (str(project_id),artifact_id,str(spec.recording_id),digest,len(mapping.encode('utf-8')),str(spec.recording_id))).fetchone()
-        if row is not None:return
+        if row is not None:
+            from aiqa.replay.android_native_trace import parse_native_trace
+            for step in parse_native_trace(mapping):
+                if not step.target_binding:
+                    continue
+                before = connection.execute("""SELECT content_hash FROM artifact_objects
+                    WHERE project_id=? AND owner_kind='REC' AND owner_id=? AND attempt_id=?
+                      AND action_id=? AND role='before' AND media_type='image/png'
+                      AND status='ready' AND acked=1 LIMIT 2""",
+                    (str(project_id), str(spec.recording_id), row[0], step.action_id)).fetchall()
+                if len(before) != 1 or before[0][0] != step.target_binding['image']:
+                    raise PreflightRejected('recorded target has no matching source frame')
+            return
     raise PreflightRejected('acknowledged native source differs or is missing')
 
 

@@ -71,3 +71,37 @@ def require_guarded_frame(reference,current,action,reference_hierarchy='',curren
             return {'kind':'resource_id','target':expected}
     require_frame_pixels(reference,current,action)
     return {'kind':'pixels'}
+
+
+def recorded_tap_binding(reference, current, action, package):
+    """Record only the same, unique tap on both sides of the recording guard."""
+    if action.kind != 'tap' or not package:
+        return None
+    from hashlib import sha256
+    from aiqa.replay.android_binding import inspect_tap, seal
+    original = inspect_tap(reference, package, action=action)
+    if original is None:
+        return None
+    if current.geometry != reference.geometry or inspect_tap(current, package, action=action) != original:
+        raise FrameDrift('recorded target context changed')
+    geo = reference.geometry
+    original.update(schema='android-tap-v1', image='sha256:' + sha256(reference.png).hexdigest())
+    original['seal'] = seal(original, action, geo.physical_width, geo.physical_height, geo.rotation)
+    return original
+
+
+def recorded_scroll(before, fresh, action, package):
+    """Only label a swipe as scrolling when the same scrollable container owns it."""
+    if not package or action.kind != 'swipe':
+        return False
+    from aiqa.replay.android_binding import box, contains
+    from aiqa.environments.android_hierarchy_xml import read_hierarchy_xml
+    def candidates(frame):
+        if not frame.dom.lstrip().startswith('<'):
+            return []
+        root = read_hierarchy_xml(frame.dom.encode(), rotation=frame.geometry.rotation)
+        return [(n.get('class'),n.get('resource-id'),box(n)) for n in root.iter('node')
+                if n.get('package') == package and n.get('scrollable') == 'true'
+                and contains(box(n),action.x,action.y) and contains(box(n),action.x2,action.y2)]
+    owners = candidates(before)
+    return len(owners) == 1 and owners == candidates(fresh)

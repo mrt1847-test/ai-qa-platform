@@ -88,3 +88,55 @@ def _matches(raw: str, binding: TargetBinding) -> int:
         if item.get("resource_id") == binding.resource_id and item.get("text") == binding.text and item.get("context") == binding.context:
             count += 1
     return count
+
+
+class TargetMismatch(ValueError):
+    """A structural mismatch never authorizes a pixel fallback or another input."""
+
+
+def resolve_bound_tap(step, frame, package):
+    from dataclasses import replace
+    from aiqa.replay.android_binding import inspect_tap, geometry, box, contains, screen_state
+    from aiqa.environments.android_hierarchy_xml import read_hierarchy_xml
+    from aiqa.replay.readiness import target_patch_matches
+
+    pin = step.target_binding
+    geo = frame.geometry
+    if not frame.capture_ok or not geo or (geo.physical_width, geo.physical_height, geo.rotation) != (
+            step.width, step.height, step.rotation) or geometry(frame) != pin['geometry']:
+        raise TargetMismatch('geometry_changed')
+    if package != pin['package']:
+        raise TargetMismatch('target_app_changed')
+    state = screen_state(frame, package, closing=pin['resource'])
+    if state == 'loading':
+        return None
+    if state != 'ready':
+        raise TargetMismatch(state)
+    nodes = list(read_hierarchy_xml(frame.dom.encode(), rotation=geo.rotation).iter('node'))
+    key = package + ':id/' + pin['resource']
+    matches = [n for n in nodes if n.get('resource-id') == key]
+    if len(matches) > 1:
+        raise TargetMismatch('target_ambiguous')
+    if not matches:
+        return None
+    current = inspect_tap(frame, package, resource=pin['resource'])
+    if not current:
+        raise TargetMismatch('target_unavailable')
+    if any(current[k] != pin[k] for k in ('role','context','mode')):
+        raise TargetMismatch('target_context_changed')
+    x, y, right, bottom = pin['bounds']
+    nx, ny, nr, nb = current['bounds']
+    dx, dy = nx-x, ny-y
+    if (nr-right, nb-bottom) != (dx, dy) or (dx or dy) and pin['mode'] != 'element':
+        raise TargetMismatch('fixed_target_changed')
+    action = replace(step.action, x=step.action.x + dx, y=step.action.y + dy)
+    if not contains(current['bounds'], action.x, action.y):
+        raise TargetMismatch('target_outside_bounds')
+    for n in nodes:
+        if n is matches[0] or n.get('visible-to-user') == 'false':
+            continue
+        if contains(box(n), action.x, action.y) and (
+                n.get('clickable') == 'true' or n.get('package') != package
+                or n.get('class','').endswith(('Dialog', 'PopupWindow'))):
+            raise TargetMismatch('target_occluded')
+    return action if target_patch_matches(frame, step.readiness, dx, dy) else None

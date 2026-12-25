@@ -39,6 +39,19 @@ def save(c,r,**changes):
     return save_check_bindings(c,r['actor'],r['project'],r['recording'],**args)
 
 
+def test_product_scope_is_saved_on_the_candidate_and_loaded_offline(recorded):
+    import copy
+    bindings = copy.deepcopy(PAYLOAD)
+    prefix = SETTINGS['android_package'] + ':id/'
+    bindings['check_targets'][0]['product'] = dict(container_id=prefix+'card', identity_id=prefix+'sku',
+        identity='A', ready_id=prefix+'ready', field='name')
+    with recorded['store'].transaction() as connection:
+        receipt = save(connection, recorded, bindings=bindings)
+        context = load_check_binding_context(connection, recorded['project'], recorded['recording'])
+        assert context['source_manifest']['id'] == receipt['manifest_id']
+        assert context['bindings'] == bindings
+
+
 def test_bindings_derive_new_candidate_without_mutating_source_or_approval(recorded):
     r=recorded
     with r['store'].transaction() as c:

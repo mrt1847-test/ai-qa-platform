@@ -70,6 +70,10 @@ def structured_fixture_content(role: str, *, sanitized_inputs: tuple[str, ...] =
     if role == "authoring":
         return json.dumps({"type": "click", "selector": "#go"}, separators=(",", ":"), sort_keys=True)
     if role == "verification":
+        if len(sanitized_inputs) == 2 and sanitized_inputs[0].startswith('Evaluate only the trusted saved expectation'):
+            expected = json.loads(sanitized_inputs[1])['expected']
+            return json.dumps({'status': 'satisfied', 'evidence': [
+                {'subject': expected[:120], 'finding': 'matches', 'bounds': [10, 20, 300, 400]}]})
         return json.dumps({"status": "satisfied", "reason": "ok"}, separators=(",", ":"), sort_keys=True)
     if role == "healing":
         return json.dumps(

@@ -5,6 +5,15 @@ from __future__ import annotations
 from worker_presence_support import seed_presence
 
 from pathlib import Path
+import re
+
+
+def _assert_preview_controls(page: str) -> None:
+    buttons = re.findall(r"<button\b[^>]*>", page)
+    assert len(buttons) == 2
+    assert all('type="button"' in tag for tag in buttons)
+    assert "data-video-connect" in buttons[0] and "data-video-stop" in buttons[1]
+    assert "PASS" not in page
 
 
 def test_w16_08(tmp_path: Path) -> None:
@@ -67,7 +76,7 @@ def test_w16_08(tmp_path: Path) -> None:
     }
     assert interrupted[1] == "interrupted"
     assert "중간 재개와 일부 합치기는 없습니다." in page.text
-    assert "<button" not in page.text and "PASS" not in page.text
+    _assert_preview_controls(page.text)
     assert observed == {
         "same_case": True,
         "base_preserved": True,
@@ -116,7 +125,7 @@ def test_w16_06(tmp_path: Path) -> None:
     assert "재전송 대기는 저장 완료가 아닙니다." in page.text
     assert "선택 action tap-1" in page.text
     assert "녹화 이력" in detail.text
-    assert "<button" not in page.text and "PASS" not in page.text
+    _assert_preview_controls(page.text)
     assert observed == {
         "stored_implies_completed": False,
         "rejected_hidden": False,
@@ -170,7 +179,7 @@ def test_w16_05(tmp_path: Path) -> None:
         "missing_compiler_package": None if package is not None and package[0] is None else "present",
     }
     assert failed.status_code == 201, failed.text
-    assert "<button" not in page.text and "PASS" not in page.text
+    _assert_preview_controls(page.text)
     assert observed == {
         "unapproved_saved": True,
         "failed_saved": True,
@@ -311,8 +320,8 @@ def test_w16_03(tmp_path: Path) -> None:
     }
     assert blocked.status_code == 422 and "authoring binding" in blocked.text
     assert replay.status_code == 200 and replay.json()["recording_id"] == saved.json()["recording_id"]
-    assert "시작 검사는 예약을 만들지 않습니다." in page.text
-    assert "<button" not in page.text and "PASS" not in page.text
+    assert "준비 상태 확인만으로 기기가 예약되지는 않습니다." in page.text
+    _assert_preview_controls(page.text)
     assert observed == {
         "same_key_rec_count": 1,
         "different_body_status": 409,
@@ -392,7 +401,7 @@ def test_w16_01(tmp_path: Path) -> None:
     assert "로그인 확인" in page.text
     assert "com.example.app" in page.text
     assert "http://127.0.0.1/old" not in page.text
-    assert "<button" not in page.text and "PASS" not in page.text
+    _assert_preview_controls(page.text)
     assert switched.status_code == 201
     assert observed == {
         "device_first": True,

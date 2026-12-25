@@ -110,7 +110,9 @@ def test_animation_on_same_button_keeps_original_point_and_xml_local(platform, d
     proof = read_log(platform, facts(platform)[1])
     assert proof['schema'] == 'mobile-agent-step-v2' and proof['after_image_hash'] == frames[1][3]
     html, timeline = page(platform, frames[0][1], frames[0][0])
-    assert 'data-ready="true"' in html and 'data-role="after"' not in html
+    assert 'data-ready="true"' in html
+    # Only the app preparation has an independent after frame. Taps reuse the next before frame.
+    assert html.count('data-role="after"') == html.count('앱 준비 후 화면</strong>') == 1
     assert 'alt="탭 직전"' in html and 'data-marks=' in html
     assert any(item['after']=='not_required' for item in timeline['actions'])
     assert 'alt="녹화 종료 판단 화면"' in html

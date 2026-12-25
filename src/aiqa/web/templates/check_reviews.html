@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block title %}독립 검수{% endblock %}
+{% block content %}
+<link rel="stylesheet" href="/static/check_reviews.css?v={{ ui_asset_version }}">
+{% set base = '/ui/projects/' ~ project_id ~ '/check-reviews' %}
+<section class="check-review">
+{% if review.entries is defined %}
+  <h1>독립 검수</h1>
+  <p>자동 판정이 공개되기 전에 기대값과 저장 화면을 비교해 주세요. 내가 아직 검수하지 않은 항목입니다.</p>
+  <div class="panel">
+    {% for row in review.entries %}
+    <a class="review-entry" href="{{ row.url }}"><span>{{ row.name }} · {{ row.step }}단계</span>
+      <strong>{{ row.expected }}</strong><span>검수하기 →</span></a>
+    {% else %}<p>검수할 항목이 없습니다.</p>{% endfor %}
+  </div>
+  <nav aria-label="검수 목록 페이지">
+    {% if review.offset %}<a href="?offset={{ [0,review.offset-25]|max }}">이전</a>{% endif %}
+    {% if review.more %}<a href="?offset={{ review.offset+25 }}">다음</a>{% endif %}
+  </nav>
+{% elif review.error %}
+  <h1>검수 자료 확인 필요</h1><p role="alert">{{ review.error.message }}</p>
+  <a href="{{ base }}">검수 목록으로</a>
+{% else %}
+  <a href="{{ base }}">← 검수 목록</a>
+  <h1>{{ review.name }} · {{ review.step }}단계</h1>
+  <div class="review-layout">
+    <figure class="panel">
+      <figcaption>검증 시점의 저장 화면 · <a href="{{ review.image_url }}" target="_blank" rel="noopener">원본 열기</a></figcaption>
+      <div class="review-image">
+        <img id="review-frame" alt="{{ review.step }}단계 검증 화면" src="{{ review.image_url }}">
+        {% if review.comparison and review.comparison.markers %}
+        <div aria-hidden="true" data-regions="{{ review.comparison.markers|tojson|forceescape }}"></div>
+        {% endif %}
+      </div>
+    </figure>
+    <section class="panel">
+      <h2>기대값</h2><p class="review-expected">{{ review.expected }}</p>
+      {% if review.target %}<p>검증 대상 · {{ review.target }}</p>{% endif %}
+      {% if review.comparison %}
+        {% set result = review.comparison %}
+        <h2 tabindex="-1" id="review-result">{{ {'same':'판정 일치','different':'판정 불일치','uncertain':'판단 보류'}[result.agreement] }}</h2>
+        <p>내 판정 <strong>{{ result.human }}</strong> · 자동 판정 <strong>{{ result.machine }}</strong></p>
+        <p>{{ result.method }} · {{ result.reason }}</p>
+        {% for finding in result.findings %}<p>{{ finding }}</p>{% else %}<p>세부 관찰 근거가 없습니다.</p>{% endfor %}
+        {% if result.agreement != 'same' %}<p>재검토 대상입니다. 원래 테스트 결과와 승인본은 유지됩니다.</p>{% endif %}
+        <p>{{ '독립 검수' if review.origin == 'blind' else '결과 확인 후 재검토' }}로 기록했습니다.</p>
+        <a href="{{ base }}">목록으로 돌아가기</a>
+      {% else %}
+        <form id="check-review-form" action="/api/v1/projects/{{ project_id }}/check-reviews">
+          {% for key in ['run_id','check_id','pin','origin'] %}<input type="hidden" name="{{ key }}" value="{{ review[key] }}">{% endfor %}
+          <fieldset disabled><legend>화면이 기대값과 일치하나요?</legend>
+            <label><input type="radio" name="label" value="PASS" required> 일치합니다</label>
+            <label><input type="radio" name="label" value="FAIL"> 일치하지 않습니다</label>
+            <label><input type="radio" name="label" value="INCONCLUSIVE"> 화면만으로 판단하기 어렵습니다</label>
+          </fieldset>
+          <p>{{ '결과를 확인한 뒤의 재검토로 기록합니다.' if review.origin == 'followup' else '저장 후 자동 판정과 비교할 수 있습니다.' }} 제출한 의견은 변경할 수 없습니다.</p>
+          <button type="submit" disabled>판정 저장 후 비교</button>
+        </form>
+      {% endif %}
+      <p role="status" id="review-status" aria-live="polite"></p>
+    </section>
+  </div>
+  <script src="/static/check_reviews.js?v={{ ui_asset_version }}" defer></script>
+{% endif %}
+</section>
+{% endblock %}

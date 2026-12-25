@@ -2,7 +2,7 @@
 from dataclasses import dataclass
 from uuid import UUID
 from aiqa.domain.hashing import canonical_hash
-from aiqa.recording.check_bindings import validate_bindings
+from aiqa.recording.check_bindings import ProductScope, validate_bindings
 from aiqa.replay.android_native_trace import COMPILER
 
 
@@ -12,6 +12,7 @@ class WorkerCheckBindingPin:
     binding_hash: str
     boundaries: tuple[tuple[str,str],...]
     targets: tuple[tuple[str,str],...]
+    product_scopes: tuple[tuple[str,ProductScope],...] = ()
 
 
 def resolve_claim_check_binding_pin(claim,*,case_context,native_source):
@@ -41,6 +42,6 @@ def resolve_claim_check_binding_pin(claim,*,case_context,native_source):
             'prior_hash':raw['source_manifest_hash'],'recording_id':raw['recording_id'],'input_version':raw['input_case_version_id'],
             'content_hash':raw['source_content_hash'],'binding_hash':binding_hash},'canon-json-v1')
         if manifest_hash!=raw['manifest_hash']:raise ValueError()
-        return WorkerCheckBindingPin(raw['manifest_id'],binding_hash,binding.boundaries,binding.targets)
+        return WorkerCheckBindingPin(raw['manifest_id'],binding_hash,binding.boundaries,binding.targets,binding.product_scopes)
     except (KeyError,ValueError,TypeError,AttributeError,UnicodeError,RecursionError):
         raise ValueError('replay check binding pin invalid') from None

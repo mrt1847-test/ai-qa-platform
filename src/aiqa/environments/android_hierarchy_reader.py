@@ -97,9 +97,9 @@ class AndroidHierarchyReader:
         if capture and (after.observation is None or not after.observation.capture_ok):raise _Failure('capture_unavailable')
         return xml,after,first,captured,deadline
 
-    def _safe_project(self,capture,resources=()):
+    def _safe_project(self,capture,resources=(),product_scopes=()):
         reason='hierarchy_unavailable'
-        try:return self._project(capture,resources)
+        try:return self._project(capture,resources,product_scopes)
         except _Failure as exc:reason=str(exc)
         except AndroidHierarchyRejected:reason='hierarchy_invalid'
         except adb._ReadFailure as exc:reason=exc.reason or reason
@@ -107,11 +107,12 @@ class AndroidHierarchyReader:
         except (UnicodeError,ValueError):reason='hierarchy_invalid'
         raise AndroidHierarchyReadError(reason)
 
-    def _project(self,capture,resources):
+    def _project(self,capture,resources,product_scopes):
         xml,after,foreground,captured,deadline=self._collect(capture)
         if capture and not resources:result=(replace(after.observation,dom=xml.decode('utf-8')),foreground)
         else:
-            facts=parse_android_hierarchy(xml,package=self.package,resource_ids=resources,rotation=after.geometry.rotation)
+            facts=parse_android_hierarchy(xml,package=self.package,resource_ids=resources,rotation=after.geometry.rotation,
+                                          product_scopes=product_scopes)
             result=AndroidHierarchyObservation(facts,after.geometry,captured,foreground,
                 after.observation if capture else None)
         self._check(deadline)
@@ -121,13 +122,13 @@ class AndroidHierarchyReader:
         """Recording frame with local XML for target checks. Never publish the raw tree."""
         return self._safe_project(True)
 
-    def capture_targets(self,resource_ids):
+    def capture_targets(self,resource_ids,*,product_scopes=()):
         """Read XML and the paired PNG under the same package and geometry checks."""
         resources=validate_hierarchy_request(self.package,resource_ids)
         if not resources:raise ValueError("target required")
-        return self._safe_project(True,resources)
+        return self._safe_project(True,resources,product_scopes)
 
-    def observe_targets(self,resource_ids):
+    def observe_targets(self,resource_ids,*,product_scopes=()):
         """Check-time observation only; no screenshot/model or assertion verdict."""
         resources=validate_hierarchy_request(self.package,resource_ids)
-        return self._safe_project(False,resources)
+        return self._safe_project(False,resources,product_scopes)

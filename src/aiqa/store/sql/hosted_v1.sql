@@ -599,6 +599,29 @@ CREATE TABLE check_results (
     rowid BIGINT GENERATED ALWAYS AS IDENTITY UNIQUE
 );
 
+CREATE TABLE check_reviews (
+    project_id TEXT NOT NULL,
+    receipt_id TEXT NOT NULL,
+    actor_id TEXT NOT NULL,
+    request_key TEXT NOT NULL,
+    case_run_id TEXT NOT NULL,
+    case_version_id TEXT NOT NULL,
+    attempt_id TEXT NOT NULL,
+    action_id TEXT NOT NULL,
+    check_id TEXT NOT NULL,
+    artifact_id TEXT NOT NULL,
+    image_hash TEXT NOT NULL,
+    expected_hash TEXT NOT NULL,
+    pin TEXT NOT NULL,
+    label TEXT NOT NULL CHECK (label IN ('PASS','FAIL','INCONCLUSIVE')),
+    origin TEXT NOT NULL CHECK (origin IN ('blind','followup')),
+    created_at TEXT NOT NULL,
+    PRIMARY KEY (project_id, receipt_id),
+    UNIQUE (project_id, actor_id, request_key),
+    UNIQUE (project_id, actor_id, attempt_id, check_id),
+    rowid BIGINT GENERATED ALWAYS AS IDENTITY UNIQUE
+);
+
 CREATE TABLE claim_receipts (
     project_id TEXT NOT NULL,
     worker_id TEXT NOT NULL,
@@ -1676,6 +1699,39 @@ CREATE TABLE stale_event_inbox (
     rowid BIGINT GENERATED ALWAYS AS IDENTITY UNIQUE
 );
 
+CREATE TABLE step_template_uses (
+    project_id TEXT NOT NULL,
+    template_id TEXT NOT NULL,
+    revision BIGINT NOT NULL,
+    case_id TEXT NOT NULL,
+    version_id TEXT NOT NULL,
+    step_ids TEXT NOT NULL,
+    variables TEXT NOT NULL,
+    actor_id TEXT NOT NULL,
+    request_key TEXT NOT NULL,
+    request_hash TEXT NOT NULL,
+    PRIMARY KEY (project_id, version_id),
+    UNIQUE (project_id, actor_id, request_key),
+    rowid BIGINT GENERATED ALWAYS AS IDENTITY UNIQUE
+);
+
+CREATE TABLE step_template_versions (
+    project_id TEXT NOT NULL,
+    template_id TEXT NOT NULL,
+    revision BIGINT NOT NULL CHECK (revision > 0),
+    name TEXT NOT NULL,
+    body TEXT NOT NULL,
+    content_hash TEXT NOT NULL,
+    case_id TEXT NOT NULL,
+    version_id TEXT NOT NULL,
+    actor_id TEXT NOT NULL,
+    request_key TEXT NOT NULL,
+    request_hash TEXT NOT NULL,
+    PRIMARY KEY (project_id, template_id, revision),
+    UNIQUE (project_id, actor_id, request_key),
+    rowid BIGINT GENERATED ALWAYS AS IDENTITY UNIQUE
+);
+
 CREATE TABLE suite_entries (
     project_id TEXT NOT NULL,
     suite_version_id TEXT NOT NULL,
@@ -2076,6 +2132,10 @@ ALTER TABLE case_versions ADD FOREIGN KEY (project_id, case_id, base_version_id)
 ALTER TABLE check_results ADD FOREIGN KEY (project_id, attempt_id, action_id)
                 REFERENCES actions(project_id, attempt_id, action_id);
 
+ALTER TABLE check_reviews ADD FOREIGN KEY (project_id, case_run_id) REFERENCES case_runs(project_id, case_run_id);
+
+ALTER TABLE check_reviews ADD FOREIGN KEY (project_id, attempt_id, check_id) REFERENCES check_results(project_id, attempt_id, check_id);
+
 ALTER TABLE claim_receipts ADD FOREIGN KEY (project_id, attempt_id) REFERENCES attempts(project_id, attempt_id);
 
 ALTER TABLE claim_receipts ADD FOREIGN KEY (project_id, job_id) REFERENCES jobs(project_id, job_id);
@@ -2365,6 +2425,12 @@ ALTER TABLE secret_ref_snapshots ADD FOREIGN KEY (project_id, ref_id, revision)
                 REFERENCES secret_refs(project_id, ref_id, revision);
 
 ALTER TABLE secret_refs ADD FOREIGN KEY (project_id) REFERENCES projects(project_id);
+
+ALTER TABLE step_template_uses ADD FOREIGN KEY (project_id, template_id, revision) REFERENCES step_template_versions(project_id,template_id,revision);
+
+ALTER TABLE step_template_uses ADD FOREIGN KEY (project_id, case_id, version_id) REFERENCES case_versions(project_id,case_id,version_id);
+
+ALTER TABLE step_template_versions ADD FOREIGN KEY (project_id, case_id, version_id) REFERENCES case_versions(project_id,case_id,version_id);
 
 ALTER TABLE suite_entries ADD FOREIGN KEY (project_id, suite_version_id)
                 REFERENCES suite_versions(project_id, suite_version_id);
@@ -2804,6 +2870,24 @@ END
 $aiqa$;
 
 CREATE TRIGGER case_versions_no_update BEFORE UPDATE ON case_versions FOR EACH ROW EXECUTE FUNCTION aiqa_guard_case_versions_no_update();
+
+CREATE FUNCTION aiqa_guard_check_reviews_no_delete() RETURNS trigger LANGUAGE plpgsql AS $aiqa$
+BEGIN
+    RAISE EXCEPTION USING ERRCODE = '23514', MESSAGE = 'check review is immutable';
+    RETURN OLD;
+END
+$aiqa$;
+
+CREATE TRIGGER check_reviews_no_delete BEFORE DELETE ON check_reviews FOR EACH ROW EXECUTE FUNCTION aiqa_guard_check_reviews_no_delete();
+
+CREATE FUNCTION aiqa_guard_check_reviews_no_update() RETURNS trigger LANGUAGE plpgsql AS $aiqa$
+BEGIN
+    RAISE EXCEPTION USING ERRCODE = '23514', MESSAGE = 'check review is immutable';
+    RETURN NEW;
+END
+$aiqa$;
+
+CREATE TRIGGER check_reviews_no_update BEFORE UPDATE ON check_reviews FOR EACH ROW EXECUTE FUNCTION aiqa_guard_check_reviews_no_update();
 
 CREATE FUNCTION aiqa_guard_dataset_versions_no_delete() RETURNS trigger LANGUAGE plpgsql AS $aiqa$
 BEGIN
@@ -3780,6 +3864,42 @@ END
 $aiqa$;
 
 CREATE TRIGGER runtime_overrides_match_episode BEFORE INSERT ON runtime_overrides FOR EACH ROW EXECUTE FUNCTION aiqa_guard_runtime_overrides_match_episode();
+
+CREATE FUNCTION aiqa_guard_step_template_uses_no_delete() RETURNS trigger LANGUAGE plpgsql AS $aiqa$
+BEGIN
+    RAISE EXCEPTION USING ERRCODE = '23514', MESSAGE = 'step template history is immutable';
+    RETURN OLD;
+END
+$aiqa$;
+
+CREATE TRIGGER step_template_uses_no_delete BEFORE DELETE ON step_template_uses FOR EACH ROW EXECUTE FUNCTION aiqa_guard_step_template_uses_no_delete();
+
+CREATE FUNCTION aiqa_guard_step_template_uses_no_update() RETURNS trigger LANGUAGE plpgsql AS $aiqa$
+BEGIN
+    RAISE EXCEPTION USING ERRCODE = '23514', MESSAGE = 'step template history is immutable';
+    RETURN NEW;
+END
+$aiqa$;
+
+CREATE TRIGGER step_template_uses_no_update BEFORE UPDATE ON step_template_uses FOR EACH ROW EXECUTE FUNCTION aiqa_guard_step_template_uses_no_update();
+
+CREATE FUNCTION aiqa_guard_step_template_versions_no_delete() RETURNS trigger LANGUAGE plpgsql AS $aiqa$
+BEGIN
+    RAISE EXCEPTION USING ERRCODE = '23514', MESSAGE = 'step template history is immutable';
+    RETURN OLD;
+END
+$aiqa$;
+
+CREATE TRIGGER step_template_versions_no_delete BEFORE DELETE ON step_template_versions FOR EACH ROW EXECUTE FUNCTION aiqa_guard_step_template_versions_no_delete();
+
+CREATE FUNCTION aiqa_guard_step_template_versions_no_update() RETURNS trigger LANGUAGE plpgsql AS $aiqa$
+BEGIN
+    RAISE EXCEPTION USING ERRCODE = '23514', MESSAGE = 'step template history is immutable';
+    RETURN NEW;
+END
+$aiqa$;
+
+CREATE TRIGGER step_template_versions_no_update BEFORE UPDATE ON step_template_versions FOR EACH ROW EXECUTE FUNCTION aiqa_guard_step_template_versions_no_update();
 
 CREATE FUNCTION aiqa_guard_tc_versions_no_delete() RETURNS trigger LANGUAGE plpgsql AS $aiqa$
 BEGIN

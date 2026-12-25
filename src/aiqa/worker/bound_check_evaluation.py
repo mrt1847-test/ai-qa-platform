@@ -54,6 +54,8 @@ def prepare_bound_observation(pin,binding,native_source,*,action_index,total_act
     targets=dict(binding.targets) if binding else {}
     resources=tuple(sorted({targets[c.id] for c,_,_,reason in scheduled
         if approved and not reason and c.id in targets}))
+    scopes = tuple((key, scope) for key,scope in getattr(binding,'product_scopes',()) if key in resources)
+    previous_absent = set()
     snapshot={};read_reason='';stamp=observed_at;frame=None
     def gate():
         if checkpoint() is False:raise RuntimeError('verification_cancelled')
@@ -66,14 +68,26 @@ def prepare_bound_observation(pin,binding,native_source,*,action_index,total_act
             if remaining<=0:read_reason='loading_timeout';break
             try:
                 result=hierarchy_observer(package=pin.target.android_package,resource_ids=resources,
-                    checkpoint=gate,timeout=remaining)
+                    checkpoint=gate,timeout=remaining, **({'product_scopes':scopes} if scopes else {}))
                 gate()
                 if clock()>=deadline:read_reason='loading_timeout';break
                 validate_observed_at(result.captured_at);stamp=result.captured_at
                 frame=getattr(result,'observation',None)
-                snapshot={t.resource_id:t for t in result.snapshot.targets}
-                if all(snapshot.get(r) is not None and snapshot[r].status!='missing' for r in resources):break
+                targets_read = result.snapshot.targets
+                snapshot = {t.resource_id: t for t in targets_read}
+                if (getattr(result.snapshot, 'complete', True) is not True
+                        or getattr(result.snapshot,'product_scopes',()) != scopes
+                        or len(snapshot) != len(targets_read)):
+                    snapshot = {}
+                    read_reason = 'hierarchy_incomplete'
+                    break
+                absent = {r for r,_ in scopes if r in snapshot and snapshot[r].status == 'absent'}
+                if (absent <= previous_absent and all(r in snapshot and snapshot[r].status not in
+                        {'missing','loading'} for r in resources)):
+                    break
+                previous_absent = absent
             except (ValueError,OSError,TimeoutError) as exc:
+                previous_absent = set()
                 if clock()>=deadline:read_reason='loading_timeout';break
                 if not getattr(exc, 'transient', False):read_reason='hierarchy_unavailable';break
             pause(min(.25,max(0,deadline-clock())))
@@ -114,19 +128,25 @@ def evaluate_bound_checks(pin,binding,native_source,*,action_index,total_actions
     rows=[]
     for check,phase,step_id,unmapped in scheduled:
         gate();status='unknown';reason=unmapped;stamp=xml_stamp;basis=''
+        resource = targets.get(check.id)
+        scoped = resource in dict(getattr(binding, 'product_scopes', ()))
         if not reason:
             if len(policies)!=1:reason='verifier_policy_missing' if not policies else 'verifier_policy_ambiguous'
+            elif scoped and method == 'ai_visual':
+                reason = 'product_scope_requires_structure'
             elif method!='ai_visual':
                 if check.kind=='visual':reason='visual_policy_missing'
                 else:
-                    resource=targets.get(check.id)
                     if not resource:reason='deterministic_subject_missing'
                     elif read_reason:reason=read_reason
                     else:
                         target=snapshot.get(resource)
-                        status,reason=_compare(check,target)
+                        if scoped and target and target.status == 'absent':
+                            status,reason = 'violated','required_product_field_absent'
+                        else:
+                            status,reason=_compare(check,target)
                         if status in {'satisfied','violated'}:basis=_xml_basis(target,frame)
-            if (method=='ai_visual' or method=='deterministic_then_ai_unknown' and status=='unknown'
+            if not scoped and read_reason != 'loading_timeout' and (method=='ai_visual' or method=='deterministic_then_ai_unknown' and status=='unknown'
                 and policy.get('allow_unknown_supplement') is True):
                 if visual is None:reason='verifier_not_connected'
                 else:

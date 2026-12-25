@@ -157,7 +157,15 @@ def _wait(capture, checkpoint, evaluate, *, timeout, clock, pause):
         allowed()
         if clock() >= deadline:
             raise ReadinessTimeout(last)
-        if evaluate(last, clock()):
+        try:
+            ready = evaluate(last, clock())
+        except AndroidGeometryError as exc:
+            exc.last_observation = last
+            raise
+        if ready:
+            allowed()
+            if clock() >= deadline:
+                raise ReadinessTimeout(last)
             return last
         if index + 1 == max_reads:
             break
@@ -194,3 +202,48 @@ def wait_for_settled(capture, checkpoint, *, timeout=30.0, clock=time.monotonic,
         return now - stable_since >= _SETTLE_SECONDS
 
     return _wait(capture, checkpoint, evaluate, timeout=timeout, clock=clock, pause=pause)
+
+
+def target_patch_matches(frame, condition, dx=0, dy=0):
+    """Test the same approved crop after an independently authorized translation."""
+    checked = validate_readiness_condition(condition)
+    identity = tuple(checked[k] for k in ('width', 'height', 'rotation'))
+    _, image = _geometry(frame, identity)
+    left, top, right, bottom = checked['bounds']
+    region = [left+dx, top+dy, right+dx, bottom+dy]
+    if min(region) < 0 or region[2] > image.width or region[3] > image.height:
+        return False
+    return _matches(base64.b64decode(checked['rgb']), _sample(image, region))
+
+
+def wait_for_bound_tap(capture, step, package, checkpoint, *, timeout, clock, pause):
+    """A quiet placeholder is insufficient. Require the same actionable control twice."""
+    from aiqa.replay.targets import resolve_bound_tap, TargetMismatch
+    previous = None
+    since = None
+
+    def evaluate(frame, now):
+        nonlocal previous, since
+        try:
+            current = resolve_bound_tap(step, frame, package) if frame is not None else None
+        except TargetMismatch as exc:
+            exc.last_observation = frame
+            raise
+        if current is None or current != previous:
+            previous, since = current, now
+            return False
+        return now - since >= _POLL_SECONDS
+
+    frame = _wait(capture, checkpoint, evaluate, timeout=timeout, clock=clock, pause=pause)
+    return frame, previous
+
+
+def swipe_progress(before, after, action):
+    """Compare the recorded scroll corridor only. No extra swipe to probe the end."""
+    first, a = _geometry(before)
+    _, b = _geometry(after, first)
+    radius = max(8, min(first[:2]) // 10)
+    area = [max(0, min(action.x, action.x2)-radius), max(0, min(action.y, action.y2)-radius),
+            min(first[0], max(action.x, action.x2)+radius+1),
+            min(first[1], max(action.y, action.y2)+radius+1)]
+    return not _matches(_sample(a, area), _sample(b, area))

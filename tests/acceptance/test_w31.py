@@ -94,8 +94,8 @@ def test_w31_06(tmp_path: Path) -> None:
         "healed_pass_badge": 'data-healing-badge="used"' in healed,
         "original_error_hidden": "대상을 찾지 못했습니다" not in healed,
     }
-    assert "healing은 꺼져 있습니다." in setup
-    assert "항목당 episode는 1개, 호출은 2회, 시간은 30초입니다." in setup
+    assert "시범 실행에서는 자동 복구가 꺼져 있습니다." in setup and "disabled" in toggle
+    assert "항목당 episode는 1개, 호출은 2회, 시간은 30초입니다." in running
     assert "승인된 healing 범위와 수행에서 켜기는 다릅니다." in settings
     assert "단계 재생" in running
     assert "호출 0" in running

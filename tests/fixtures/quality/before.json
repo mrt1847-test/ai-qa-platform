@@ -1,0 +1,11 @@
+{
+  "revision": "01607e5",
+  "scenario": "visual-reply-without-evidence",
+  "expected": "visible",
+  "reply": {
+    "status": "satisfied"
+  },
+  "status": "satisfied",
+  "reason": "ai_visual_satisfied",
+  "sanitized_observed": ""
+}

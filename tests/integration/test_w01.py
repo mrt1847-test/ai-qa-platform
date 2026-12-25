@@ -127,22 +127,43 @@ def test_w01_02():
         parse_ipc_message({"type": "click", "cdp_url": "ws://127.0.0.1:9222/devtools/browser"})
 
     report = probe_web_isolation(VmProbeConfig(backend="hyper-v", destroy_after=True))
+    from aiqa.worker.web_isolation_backend import (
+        IsolationConfig, IsolationRejected, WebIsolationGate, fixture_backend,
+    )
+    # Host discovery alone cannot establish VM isolation. Exercise the local IPC
+    # boundary independently and keep the live evidence requirements below.
+    gate = WebIsolationGate(IsolationConfig(backend=fixture_backend(), proof_secret=b"synthetic-test-proof"))
+    with pytest.raises(IsolationRejected):
+        gate.run_guest_ipc(None, {"type": "click", "selector": "#go"})
+    proof = gate.issue_proof()
+    assert gate.run_guest_ipc(proof, {"type": "click", "selector": "#go"}).type == "click"
+    for kind in ("host_filesystem", "host_process", "adb", "cdp", "direct_provider", "arbitrary_network"):
+        with pytest.raises(IsolationRejected):
+            gate.run_guest_ipc(proof, {"kind": kind})
+    assert gate.execution_count == 1
     script_rows = [item for item in report.evidence if item.kind == "synthetic_script"]
-    if len(script_rows) != 1:
-        observed = {
-            "driver_ipc": None,
-            "direct_cdp": None,
-            "script_model_network": None,
-            "host_secret_access": None,
+    if not report.supported:
+        assert report.block_reason and not report.synthetic_script_ran and script_rows == []
+        assert report.prepare == report.destroy == "not executed"
+        assert {
+            "driver_ipc": report.driver_ipc,
+            "direct_cdp": report.direct_cdp,
+            "script_model_network": report.script_model_network,
+            "host_secret_access": report.host_secret_access,
+        } == {
+            "driver_ipc": None, "direct_cdp": None,
+            "script_model_network": None, "host_secret_access": None,
         }
-    else:
-        payload = json.loads(script_rows[0].detail)
-        observed = {
-            "driver_ipc": payload["driver_ipc"],
-            "direct_cdp": payload["direct_cdp"],
-            "script_model_network": payload["script_model_network"],
-            "host_secret_access": payload["host_secret_access"],
-        }
+        return
+    assert report.synthetic_script_ran
+    assert len(script_rows) == 1
+    payload = json.loads(script_rows[0].detail)
+    observed = {
+        "driver_ipc": payload["driver_ipc"],
+        "direct_cdp": payload["direct_cdp"],
+        "script_model_network": payload["script_model_network"],
+        "host_secret_access": payload["host_secret_access"],
+    }
     assert observed == {
         "driver_ipc": True,
         "direct_cdp": False,

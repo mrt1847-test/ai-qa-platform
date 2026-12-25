@@ -88,10 +88,13 @@ class _SpyTransport(httpx.BaseTransport):
 
     def __init__(self, inner: httpx.BaseTransport) -> None:
         self._inner = inner
+        self.verification_statuses: list[int] = []
         self.cleanup_requests: list[httpx.Request] = []
 
     def handle_request(self, request: httpx.Request) -> httpx.Response:
         response = self._inner.handle_request(request)
+        if request.url.path.endswith('/check-evaluations'):
+            self.verification_statuses.append(response.status_code)
         if request.url.path == _CLEANUP_PATH:
             self.cleanup_requests.append(request)
         return response
@@ -113,6 +116,7 @@ def _settings_like_js(environment_id: str, physical: str) -> dict[str, object]:
         "definition_buffer": "앱을 열고 버튼을 누른다",
         "web_url": "",
         "android_package": "com.example.app",
+        "verifier_bindings": [{"method":"ai_visual","binding_id":"visual-test","role":"verification","allow_unknown_supplement":False}],
         "build": "",
         "account_ref": "",
         "data_revision_id": "",
@@ -217,6 +221,7 @@ class _Journey:
             )
             from authoring_metadata_support import seed_authoring_key_metadata
             seed_authoring_key_metadata(connection,self.project_id)
+        rx71._install_visual_fixture(self.app, store, actor, self.project_id)
         self.artifacts_dir = store.config.artifacts_dir
         store.close()
 
@@ -224,8 +229,8 @@ class _Journey:
         self.runs: list[object] = []
         self.finished_runtimes = 0
         self.replay_calls: list[tuple[str, ...]] = []
-        trial_before = rx71._observation(fill=b"\x10\x20\x30", captured_at="2026-11-06T09:10:01+00:00")
-        trial_after = rx71._observation(fill=b"\x30\x20\x10", captured_at="2026-11-06T09:10:02+00:00")
+        trial_before = rx71._observation(fill=b"\x10\x20\x30", captured_at=datetime.now(timezone.utc).isoformat())
+        trial_after = rx71._observation(fill=b"\x30\x20\x10", captured_at=datetime.now(timezone.utc).isoformat())
         self.replay_before, self.replay_after = trial_before, trial_after
 
         def replay_runner(argv, timeout):
@@ -245,6 +250,7 @@ class _Journey:
             journal=DispatchJournal(tmp_path / "replay-journal.jsonl"),
             spool=EvidenceSpool(tmp_path / "replay-evidence"),
             context=AndroidReplayContext(
+                require_case_context=True,
                 expected_serial=_SERIAL,
                 approved_digest="",
                 approved_plan="",
@@ -313,9 +319,16 @@ class _Journey:
             verify_tls=False,
             ca_bundle=None,
         )
+        from dataclasses import replace
+        self.now = datetime.now(timezone.utc)
+        self.replay.context.step_observations = ((
+            replace(self.replay_before, captured_at=self.now.isoformat()),
+            replace(self.replay_after, captured_at=self.now.isoformat()),
+        ),)
         before_cleanups = len(self.spy.cleanup_requests)
         with WorkerHttpClient(client_settings, transport=self.spy) as client:
             client.heartbeat(_BOOT)
+            self.replay.context.verification_client = client
             if purpose=='recording':
                 capability_store=self.app.state.open_store()
                 try:
@@ -537,11 +550,13 @@ def test_rx_77_browser_contract_journey_results_and_resource_reuse(tmp_path: Pat
         )
         # Progress is visible through the execution API after each finish (not at the end only).
         mid = asyncio.run(_read_execution(app, project_id, regression["execution_id"], tmp_path / f"execution-mid-{index}.html"))
-        assert mid["finished_count"] == index + 1 and mid["pass_count"] == index + 1, mid
+        assert mid["finished_count"] == index + 1 and mid["pass_count"] == index + 1, (
+            _rows(database, "SELECT status,method,reason FROM check_results", ()), journey.replay.stopped_reason)
 
     # Resource reuse: both regression items ran on the same physical, one after the other.
     assert first_physical_attempts[-1] == [(physical,), (physical,)]
     assert len(journey.runs) == 6
+    assert journey.spy.verification_statuses == [200] * 4  # two trials and both batch items
 
     # V2 preserves physical recording taps; rescaling these again would send 2,5 and 5,10.
     # Regression advances BOTH items with their own approved replay plans.

@@ -69,7 +69,12 @@ def test_xml_quarter_turn_matches_exact_requested_degrees(rotation):
     b'<!DOCTYPE hierarchy [<!ENTITY secret SYSTEM "file:///CANARY">]><hierarchy rotation="0"/>',
     b'<!DOCTYPE hierarchy [<!ENTITY a "aaaa">]><hierarchy rotation="0">&a;</hierarchy>',
     b'x'*(1048576+1),('<hierarchy rotation="0">'+'<node>'*65+'</node>'*65+'</hierarchy>').encode(),
-    xml(*['<node/>' for _ in range(4097)])])
+    xml(*['<node/>' for _ in range(4097)])],
+    # pytest exports the node ID through PYTEST_CURRENT_TEST on Windows.
+    ids=['empty', 'invalid-encoding', 'truncated', 'wrong-root',
+         'rotation-mismatch', 'noncanonical-rotation', 'unknown-element',
+         'multiple-roots', 'external-entity', 'internal-entity',
+         'over-byte-limit', 'over-depth-limit', 'over-node-limit'])
 def test_invalid_or_excessive_xml_has_a_fixed_nonsensitive_error(raw):
     from aiqa.environments.android_hierarchy import AndroidHierarchyRejected
     with pytest.raises(AndroidHierarchyRejected) as raised:parse(raw)

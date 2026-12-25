@@ -84,9 +84,9 @@ class AndroidPreflight:
 
     def dispatch(self, binding: TargetBinding, observation: Observation) -> TargetResolution:
         resolution = resolve_recorded_target(binding, observation)
-        if binding.kind == "guess":
-            self.guessed_coordinate_dispatches += 1
         if allow_dispatch(resolution):
+            if binding.kind == "guess":
+                self.guessed_coordinate_dispatches += 1
             self.dispatches += 1
         return resolution
 

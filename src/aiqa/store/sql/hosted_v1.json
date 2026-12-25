@@ -1,11 +1,11 @@
 {
   "snapshot_version": "hosted_v1",
-  "migration_head": "0054_execution_exclusions",
+  "migration_head": "0056_step_templates",
   "counts": {
-    "tables": 132,
+    "tables": 135,
     "indexes": 35,
-    "foreign_keys": 193,
-    "triggers": 114
+    "foreign_keys": 198,
+    "triggers": 120
   },
   "tables": [
     "action_reviews",
@@ -45,6 +45,7 @@
     "case_tc_references",
     "case_versions",
     "check_results",
+    "check_reviews",
     "claim_receipts",
     "cleanup_confirmations",
     "dataset_versions",
@@ -127,6 +128,8 @@
     "secret_ref_snapshots",
     "secret_refs",
     "stale_event_inbox",
+    "step_template_uses",
+    "step_template_versions",
     "suite_entries",
     "suite_receipts",
     "suite_versions",
@@ -210,6 +213,8 @@
     "case_runs_match_execution",
     "case_versions_no_delete",
     "case_versions_no_update",
+    "check_reviews_no_delete",
+    "check_reviews_no_update",
     "dataset_versions_no_delete",
     "dataset_versions_no_update",
     "dispatch_journal_no_lookup_after_start",
@@ -290,11 +295,15 @@
     "review_version_source_insert",
     "reviews_trial_same_case",
     "runtime_overrides_match_episode",
+    "step_template_uses_no_delete",
+    "step_template_uses_no_update",
+    "step_template_versions_no_delete",
+    "step_template_versions_no_update",
     "tc_versions_no_delete",
     "tc_versions_no_update",
     "usage_adjustments_immutable"
   ],
-  "statement_count": 593,
-  "source_sha256": "446e7bf7c58573f9d272bcfdedfda001a2f9876bf91058a38e64debb77eb997e",
-  "rendered_sha256": "0f505c22f03babb423e4ef25ed7e23a7a9a80cee6c7a7bfc38d33f844c1077d9"
+  "statement_count": 613,
+  "source_sha256": "d6823342f29d108a53994d14e698a9bdbf23818b6580334178390f432fa22de7",
+  "rendered_sha256": "4d6afe04fdb6b97e17fc6c81641be2dc1b2be1c6e559c68d322c28e4d46e5cbf"
 }

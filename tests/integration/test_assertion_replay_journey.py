@@ -11,10 +11,19 @@ from test_rx_34 import _replay,_observation,_geometry
 
 
 @pytest.mark.parametrize('status,verdict,actions',[
-    ('satisfied','PASS',5),('violated','FAIL',2),('unknown','INCONCLUSIVE',5)])
+    ('satisfied','PASS',5),('violated','FAIL',2),('unknown','INCONCLUSIVE',5),
+    ('unsupported','INCONCLUSIVE',5)])
 def test_saved_native_replay_to_server_assertion_and_final_item(visual_job,tmp_path,status,verdict,actions):
+    finish_replay(visual_job, tmp_path, status, verdict, actions)
+
+
+def finish_replay(visual_job, tmp_path, status='satisfied', verdict='PASS', actions=5):
     f=visual_job;job=copy.deepcopy(f['job'])
-    f['provider'].reply=json.dumps({'status':status,'reason':'current fixture screen'})
+    if status == 'unsupported':
+        f['provider'].reply = '{"status":"satisfied"}'
+        status = 'unknown'
+    elif status != 'satisfied':
+        f['provider'].reply=json.dumps({'status':status,'reason':'current fixture screen'})
     handler,calls=_replay(tmp_path,digest=job['snapshot']['replay_package_hash'])
     handler.context.require_case_context=True
     handler.context.remote_checkpoint=lambda phase:ControlDecision(True,phase)
@@ -37,6 +46,7 @@ def test_saved_native_replay_to_server_assertion_and_final_item(visual_job,tmp_p
         # A lost finish response confirms metadata; it cannot re-dispatch or re-evaluate.
         again=runtime._submit_finish(job,result)
         assert again['replayed'] is True and again['verdict']==verdict
+        assert f['provider'].call_count==(1 if status=='violated' else 2)
         assert len(calls)==actions
     with f['store'].transaction() as c:
         first = 'replay-' + job['attempt_id'] + '-1'

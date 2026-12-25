@@ -95,7 +95,22 @@ def test_unknown_native_log_disables_cached_action_without_a_second_send(engine_
     f=engine_job;old,parts=complete_step(f)
     raw=json.loads(base64.b64decode(parts[1]['body_b64']));raw['state']='unknown'
     encoded=json.dumps(raw).encode();parts[1].update(body_b64=base64.b64encode(encoded).decode(),declared_hash='sha256:'+hashlib.sha256(encoded).hexdigest(),declared_length=len(encoded))
-    commit(f,[parts[1]],'unknown-native')
+    import pytest
+    from aiqa.worker.http_client import WorkerHttpError
+    with pytest.raises(WorkerHttpError) as rejected:
+        commit(f,[parts[1]],'malformed-native')
+    assert rejected.value.status_code == 422
+    raw.pop('after_image_hash')
+    raw.update(schema='mobile-agent-failure-v1', native_calls=0, reason='dispatch_unknown')
+    encoded=json.dumps(raw).encode()
+    parts[1].update(filename=raw['action_id']+'-failure.log',body_b64=base64.b64encode(encoded).decode(),
+                    declared_hash='sha256:'+hashlib.sha256(encoded).hexdigest(),declared_length=len(encoded))
+    from test_ma03b_mobile_history import client
+    from datetime import datetime, timezone
+    with client(f) as worker:
+        worker.commit_evidence(sanitized=True, project_id=f['project'], job_id=f['job']['job_id'],
+            generation=f['job']['generation'], now=datetime.now(timezone.utc).isoformat(),
+            events=[], artifacts=[parts[1]], idempotency_key='unknown-native')
     result=seed.post(f,old,key='model-'+old['call_id'])
     assert result.status_code==200 and result.json()['action_allowed'] is False and len(f['openai_sent'])==1
 

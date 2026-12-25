@@ -1,8 +1,12 @@
 """Stored source is reviewed and approved, then the same package replays with no actor AI."""
 import json
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
+
+import pytest
+
+from aiqa.store.artifacts import ARTIFACT_RETENTION, ArtifactRejected, pin_approval
 from uuid import UUID, uuid4
-from aiqa.domain.approvals import ApprovalInput, approve_case, bind_approval_store
+from aiqa.domain.approvals import ApprovalInput, ApprovalRejected, approve_case, bind_approval_store
 from aiqa.recording.check_bindings import save_check_bindings
 from aiqa.recording.review_manifest import request_review, review_action
 from test_rx87_check_bindings import recorded, ux_app
@@ -10,7 +14,7 @@ from test_rx_34 import _geometry, _observation, _replay
 from unit.test_recording_check_bindings import PAYLOAD
 
 
-def _artifact(c, project, owner_kind, owner, attempt, action, role, job):
+def _artifact(c, project, owner_kind, owner, attempt, action, role, job, stored_at):
     artifact = str(uuid4())
     digest = "sha256:" + "ab" * 32
     c.execute(
@@ -20,7 +24,7 @@ def _artifact(c, project, owner_kind, owner, attempt, action, role, job):
     c.execute(
         """INSERT INTO artifact_objects(project_id,artifact_id,object_key,content_hash,byte_length,media_type,owner_id,status,acked,custody,stored_at,owner_kind,attempt_id,action_id,role,job_id,generation)
            VALUES(?,?,?,?,4,'image/png',?,'ready',1,'stored',?,?,?,?,?,?,1)""",
-        (str(project), artifact, artifact, digest, owner, datetime.now(timezone.utc).isoformat(),
+        (str(project), artifact, artifact, digest, owner, stored_at.isoformat(),
          owner_kind, attempt, action, role, job),
     )
     return artifact, digest
@@ -36,8 +40,23 @@ def _action(c, project, attempt, case, version, seq):
     return action
 
 
-def test_saved_source_is_approved_then_the_same_package_replays_without_actor_ai(recorded, tmp_path):
+@pytest.mark.parametrize("offset", [-1, 0, 1], ids=["just-valid", "at-expiry", "expired"])
+def test_saved_source_is_approved_then_the_same_package_replays_without_actor_ai(recorded, tmp_path, monkeypatch, offset):
+    run_package_journey(recorded, tmp_path, monkeypatch, offset)
+
+
+def run_package_journey(recorded, tmp_path, monkeypatch, offset):
     r = recorded
+    issued = datetime(2026, 11, 19, tzinfo=timezone.utc)
+    moment = issued
+
+    class Clock(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return moment.astimezone(tz)
+
+    for module in ("aiqa.store.artifacts", "aiqa.domain.approvals", "aiqa.recording.review_manifest"):
+        monkeypatch.setattr(module + ".datetime", Clock)
     with r["store"].transaction() as c:
         saved = save_check_bindings(c, r["actor"], r["project"], r["recording"], expected_manifest_id=r["manifest"], expected_manifest_hash=r["hash"], bindings=PAYLOAD, request_key="ma05b2")
         version = saved["case_version_id"]
@@ -53,8 +72,14 @@ def test_saved_source_is_approved_then_the_same_package_replays_without_actor_ai
         c.execute("INSERT INTO attempts(project_id,attempt_id,job_id,generation) VALUES(?,?,?,1)", (str(r["project"]), attempt, job))
         source_action = _action(c, r["project"], recording_attempt, r["case"], r["input_version"], 1)
         trial_action = _action(c, r["project"], attempt, r["case"], version, 1)
-        source_artifact, source_digest = _artifact(c, r["project"], "REC", str(r["recording"]), recording_attempt, source_action, "after", recording_job)
-        trial_artifact, trial_digest = _artifact(c, r["project"], "ITEM", run, attempt, trial_action, "after", job)
+        source_artifact, source_digest = _artifact(c, r["project"], "REC", str(r["recording"]), recording_attempt, source_action, "after", recording_job, issued)
+        trial_artifact, trial_digest = _artifact(c, r["project"], "ITEM", run, attempt, trial_action, "after", job, issued)
+        if offset >= 0:
+            # Check the unprotected file before the review creates its own references.
+            moment = issued + ARTIFACT_RETENTION + timedelta(microseconds=offset)
+            with pytest.raises(ArtifactRejected):
+                pin_approval(c, r["project"], UUID(source_artifact), uuid4())
+            moment = issued
         snapshot = request_review(c, r["project"], UUID(version), {"trial_case_run_id": run, "entries": [
             {"owner_kind": "REC", "owner_id": str(r["recording"]), "attempt_id": recording_attempt, "action_id": source_action, "artifact_id": source_artifact, "role": "after", "expected_hash": source_digest},
             {"owner_kind": "ITEM", "owner_id": run, "attempt_id": attempt, "action_id": trial_action, "artifact_id": trial_artifact, "role": "after", "expected_hash": trial_digest},
@@ -62,8 +87,18 @@ def test_saved_source_is_approved_then_the_same_package_replays_without_actor_ai
         for entry_id, in c.execute("SELECT entry_id FROM review_evidence_entries WHERE review_id=?", (str(snapshot.review_id),)):
             review_action(c, r["project"], UUID(version), r["actor"].actor_id, {"review_id": str(snapshot.review_id), "entry_key": entry_id, "evidence_digest": snapshot.evidence_set_hash, "state": "reviewed", "comment": "확인"})
         before = c.execute("SELECT body_hash FROM replay_packages WHERE package_id=?", (package_id,)).fetchone()[0]
+    moment = issued + ARTIFACT_RETENTION + timedelta(microseconds=offset)
+    approval = ApprovalInput(snapshot.review_id, UUID(version), content_hash, snapshot.evidence_set_hash, None, "저장본을 승인합니다.")
     with bind_approval_store(r["store"]):
-        receipt = approve_case(r["actor"], ApprovalInput(snapshot.review_id, UUID(version), content_hash, snapshot.evidence_set_hash, None, "저장본을 승인합니다."))
+        if offset >= 0:
+            with pytest.raises(ApprovalRejected):
+                approve_case(r["actor"], approval)
+            with r["store"].transaction() as c:
+                assert c.execute("SELECT current_approval_id FROM automation_cases WHERE case_id=?", (r["case"],)).fetchone() == (None,)
+                assert c.execute("SELECT COUNT(*) FROM approval_events WHERE review_id=?", (str(snapshot.review_id),)).fetchone()[0] == 0
+                assert c.execute("SELECT DISTINCT kind FROM artifact_protections WHERE artifact_id=?", (source_artifact,)).fetchall() == [('review',)]
+            return
+        receipt = approve_case(r["actor"], approval)
     with r["store"].transaction() as c:
         pointer = c.execute("SELECT current_approval_id FROM automation_cases WHERE case_id=?", (r["case"],)).fetchone()[0]
         after = c.execute("SELECT body_hash FROM replay_packages WHERE package_id=?", (package_id,)).fetchone()[0]

@@ -21,6 +21,7 @@ import struct
 import subprocess
 import tempfile
 import time
+from contextlib import ExitStack
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, Protocol
@@ -260,10 +261,11 @@ class ChromeCdpTransport:
 
     kind = "chrome"
 
-    def __init__(self, process: subprocess.Popen, profile: Path, ws: Any, origin: str, html: str) -> None:
+    def __init__(self, process: subprocess.Popen, profile: Path, ws: Any, origin: str, html: str, connections: ExitStack) -> None:
         self._process = process
         self._profile = profile
         self._ws = ws
+        self._connections = connections
         self._origin = origin
         self._html = html.encode("utf-8")
         self._next_id = 0
@@ -304,7 +306,7 @@ class ChromeCdpTransport:
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
         )
-        ws = None
+        connections = ExitStack()
         try:
             deadline = time.monotonic() + timeout
             port_file = profile / "DevToolsActivePort"
@@ -335,18 +337,17 @@ class ChromeCdpTransport:
                     time.sleep(0.1)
             if socket_url == "":
                 raise BrowserSessionRejected("browser page target was not found")
-            ws = connect(socket_url, max_size=None, open_timeout=5)
-            transport = cls(process, profile, ws, origin, html)
+            ws = connections.enter_context(connect(socket_url, max_size=None, open_timeout=5))
+            transport = cls(process, profile, ws, origin, html, connections)
             transport._raw_call("Page.enable")
             transport._raw_call("Runtime.enable")
             transport._raw_call("Fetch.enable", {"patterns": [{"urlPattern": "*"}]})
             return transport
         except BaseException:
-            if ws is not None:
-                try:
-                    ws.close()
-                except Exception:
-                    pass
+            try:
+                connections.close()
+            except Exception:
+                pass
             _stop_process(process)
             shutil.rmtree(profile, ignore_errors=True)
             raise
@@ -368,7 +369,7 @@ class ChromeCdpTransport:
             return
         self.closed = True
         try:
-            self._ws.close()
+            self._connections.close()
         except Exception:
             pass
         _stop_process(self._process)

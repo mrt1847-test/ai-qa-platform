@@ -247,11 +247,8 @@ def test_w10_03(tmp_path: Path) -> None:
     settings = load_settings(
         {"AIQA_HOST": "127.0.0.1", "AIQA_PORT": "8000", "AIQA_RUNTIME_ROOT": str(root)}
     )
-    bare = create_app(settings)
-    assert "/api/v1/projects/{project_id}/overview" not in {
-        getattr(route, "path", None) for route in bare.routes
-    }
     app = create_app(settings)
+    assert sum(getattr(route, "path", None) == "/api/v1/projects/{project_id}/overview" for route in app.routes) == 1
     body = {
         "name": "결제",
         "key": "pay",
@@ -285,7 +282,9 @@ def test_w10_03(tmp_path: Path) -> None:
 
         transport = httpx.ASGITransport(app=app)
         async with httpx.AsyncClient(transport=transport, base_url="http://127.0.0.1") as client:
+            await _ui_session(client, project_id, "overview-filled-read")
             filled = await client.get(f"/api/v1/projects/{project_id}/overview")
+            await _ui_session(client, empty_id, "overview-empty-read")
             blank = await client.get(f"/api/v1/projects/{empty_id}/overview")
             page = await client.get(f"/ui/projects/{empty_id}/overview")
             await _ui_session(client, empty_id, "overview-wizard-session")

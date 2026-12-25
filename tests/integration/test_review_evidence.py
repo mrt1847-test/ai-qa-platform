@@ -171,6 +171,54 @@ def test_recovery_files_are_written_outside_writer_transaction(review_recording,
     assert writes == [False]
 
 
+def test_publish_resolves_destination_only_after_project_folder_exists(tmp_path, monkeypatch):
+    from aiqa.store.artifacts import place_ready
+
+    project, ident = uuid4(), uuid4()
+    resolve = Path.resolve
+    checked = []
+
+    def observe(path, *args, **kwargs):
+        if path.name == f'{ident}.png':
+            checked.append(path.parent.is_dir())
+        return resolve(path, *args, **kwargs)
+
+    monkeypatch.setattr(Path, 'resolve', observe)
+    place_ready(tmp_path, project, ident, '.png', b'fixture')
+    assert checked and all(checked)
+
+
+@pytest.mark.parametrize('redirect', ['project', 'tmp'])
+def test_publish_rejects_redirected_subdirectories(tmp_path, monkeypatch, redirect):
+    from aiqa.store.artifacts import ArtifactRejected, place_ready
+
+    project, ident = uuid4(), uuid4()
+    directory = tmp_path / str(project)
+    target = directory if redirect == 'project' else directory / 'tmp'
+    resolve = Path.resolve
+
+    def redirected(path, *args, **kwargs):
+        if path == target:
+            return tmp_path / 'other-project'
+        return resolve(path, *args, **kwargs)
+
+    monkeypatch.setattr(Path, 'resolve', redirected)
+    with pytest.raises(ArtifactRejected):
+        place_ready(tmp_path, project, ident, '.png', b'fixture')
+    assert not list(tmp_path.rglob('*.png'))
+
+
+def test_conflicting_bytes_never_replace_the_first_object(tmp_path):
+    from aiqa.store.artifacts import ArtifactRejected, place_ready
+
+    project, ident = uuid4(), uuid4()
+    key = place_ready(tmp_path, project, ident, '.png', b'first')
+    with pytest.raises(ArtifactRejected, match='different bytes'):
+        place_ready(tmp_path, project, ident, '.png', b'second')
+    assert (tmp_path / key).read_bytes() == b'first'
+    assert not list((tmp_path / str(project) / 'tmp').iterdir())
+
+
 def test_concurrent_same_object_writers_use_independent_partial_files(tmp_path, monkeypatch):
     from concurrent.futures import ThreadPoolExecutor
     from threading import Barrier

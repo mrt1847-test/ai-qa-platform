@@ -26,6 +26,16 @@ def call(tmp_path,*,allowed=lambda:True,timeout=20,fail_native=False,max_actions
     return result,seen,native
 
 
+def test_deep_session_preserves_capture_and_dispatch(tmp_path):
+    deep = tmp_path / '녹화 작업' / ('a' * 120) / ('b' * 120) / 'session-dir'
+    assert len(str(deep.resolve() / 'process')) > 260
+    result, requests, actions = call(deep)
+    assert result.status == 'claimed_success'
+    assert len(requests) == 2 and len(actions) == 1
+    assert (actions[0].x, actions[0].y) == (50, 100)
+    assert (deep / 'process' / 'upstream' / 'upstream.log').is_file()
+
+
 def test_original_main_executes_in_child_with_parent_owned_io(tmp_path,monkeypatch):
     monkeypatch.setenv('OPENAI_API_KEY','must-never-enter-child')
     monkeypatch.setenv('AIQA_WORKER_TOKEN','must-never-enter-child')

@@ -42,7 +42,7 @@ def replay(recorded):
             for role in ('after', 'log'):
                 artifact = str(uuid4())
                 c.execute('INSERT INTO artifact_refs(project_id,artifact_id,attempt_id,action_id) VALUES(?,?,?,?)', (project, artifact, attempt, action))
-                c.execute("INSERT INTO artifact_objects(project_id,artifact_id,object_key,content_hash,byte_length,media_type,owner_id,status,acked,custody,stored_at,owner_kind,attempt_id,action_id,role,job_id,generation) VALUES(?,?,?, ?,1,'text/plain',?,'ready',1,'stored',?,'ITEM',?,?,?,?,1)", (project, artifact, artifact, 'sha256:'+artifact, run, STAMP, attempt, action, role, job))
+                c.execute("INSERT INTO artifact_objects(project_id,artifact_id,object_key,content_hash,byte_length,media_type,owner_id,status,acked,custody,stored_at,owner_kind,attempt_id,action_id,role,job_id,generation) VALUES(?,?,?, ?,1,?,?,'ready',1,'stored',?,'ITEM',?,?,?,?,1)", (project, artifact, artifact, 'sha256:'+artifact, 'image/png' if role == 'after' else 'text/plain', run, STAMP, attempt, action, role, job))
         for seq in set(range(1, 11)) - {4, 10}:
             c.execute("INSERT INTO attempt_events(project_id,event_id,attempt_id,local_seq,captured_at,event_type,minimum_facts,payload_hash,body_hash) VALUES(?,?,?,?,?,'fixture.prefix','{}','payload','body')", (project, str(uuid4()), attempt, seq, STAMP))
     return dict(r=r, finish=finish, context=context)
@@ -174,6 +174,36 @@ def test_all_required_checks_must_be_satisfied_for_pass(replay, monkeypatch):
         source = replace(source, context=context)
         monkeypatch.setattr(results, 'load_replay_check_source', lambda *args:source)
         assert results.persist_replay_check_results(c, replace(f['finish'], check_results=(coverage(f),)))=='PASS'
+
+
+@pytest.mark.parametrize('damage', ['none', 'hash', 'action', 'check', 'subject', 'box', 'space', 'ref'])
+def test_visual_success_must_still_match_the_committed_after_frame(replay, monkeypatch, damage):
+    import aiqa.store.replay_check_results as results
+    finish = replay['finish']
+    with replay['r']['store'].transaction() as c:
+        source = results.load_replay_check_source(c, finish)
+        context = copy.deepcopy(source.context)
+        context['final_expected'] = []
+        context['verification'] = [dict(method='ai_visual', binding_id='saved', allow_unknown_supplement=False)]
+        monkeypatch.setattr(results, 'load_replay_check_source', lambda *_: replace(source, context=context))
+        expected = context['steps'][0]['expected'][0]['expected']
+        ref, digest = c.execute("SELECT artifact_id,content_hash FROM artifact_objects WHERE role='after' AND action_id='runtime-2'").fetchone()
+        fact = dict(subject=expected, finding='matches', bounds=[10, 20, 800, 900])
+        doc = dict(source='visual', image_hash=digest, action_id='runtime-2', check_id='c1',
+                   space='normalized_1000', findings=[fact])
+        if damage == 'hash': doc['image_hash'] = 'other'
+        if damage == 'action': doc['action_id'] = 'runtime-5'
+        if damage == 'check': doc['check_id'] = 'other'
+        if damage == 'subject': fact['subject'] = 'other product'
+        if damage == 'box': fact['bounds'][2] = 1001
+        if damage == 'space': doc['space'] = 'px'
+        if damage == 'ref': ref = 'another-artifact'
+        c.execute("""INSERT INTO check_results(project_id,attempt_id,action_id,check_id,status,method,
+            expected_snapshot,sanitized_observed,reason,artifact_refs,observed_at)
+            VALUES(?,?,'runtime-2','c1','satisfied','ai_visual',?,?,'ai_visual_satisfied',?,?)""",
+            (str(finish.project_id), str(finish.attempt_id), expected, json.dumps(doc), json.dumps([ref]), STAMP))
+        verdict = results.persist_replay_check_results(c, finish)
+        assert verdict == ('PASS' if damage == 'none' else 'INCONCLUSIVE')
 
 
 def _worker_row(f, *, status, reason, action='runtime-2'):

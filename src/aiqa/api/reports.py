@@ -45,6 +45,7 @@ def install_reports(application: FastAPI) -> None:
     if getattr(application.state, "reports_installed", False):
         return
     application.add_api_route("/api/v1/projects/{project_id}/reports", get_reports, methods=["GET"])
+    application.add_api_route("/api/v1/projects/{project_id}/quality-runs", get_quality_runs, methods=["GET"])
     application.add_api_route("/api/v1/projects/{project_id}/observations", get_observations, methods=["GET"])
     application.add_api_route("/api/v1/projects/{project_id}/analytics", get_analytics, methods=["GET"])
     application.add_api_route(
@@ -368,6 +369,14 @@ async def comparison_page(project_id: str, request: Request) -> HTMLResponse:
                     compared = compare_executions(
                         Transaction(connection), actor, project, baseline, candidate, _comparison_as_of(request)
                     )
+                    from aiqa.store.check_reviews import comparison_reviews
+                    from aiqa.api.oidc_login import assert_route_capability
+                    from aiqa.domain.projects import MembershipDenied
+                    try:
+                        assert_route_capability(connection, actor, project, "check_review")
+                        review_links = comparison_reviews(connection, project, actor, baseline, candidate)
+                    except MembershipDenied:
+                        review_links = {}
                 except ComparisonMissing:
                     return HTMLResponse(status_code=404, content="수행을 찾지 못했습니다.")
                 except ComparisonRejected:
@@ -377,7 +386,7 @@ async def comparison_page(project_id: str, request: Request) -> HTMLResponse:
     return render_template(
         request,
         "comparison.html",
-        {"shell": False, "project_id": str(project), "comparison": compared},
+        {"shell": False, "project_id": str(project), "comparison": compared, "review_links": review_links},
     )
 
 
@@ -661,6 +670,37 @@ async def _json_object(request: Request) -> dict[str, object] | None:
     if type(payload) is not dict:
         return None
     return payload
+
+
+def get_quality_runs(project_id: str, request: Request) -> JSONResponse:
+    from aiqa.domain.quality_run_report import quality_run_report
+    from aiqa.domain.projects import MembershipDenied
+    from aiqa.api.oidc_login import assert_route_capability
+    project = _uuid(project_id)
+    if project is None:
+        return _error(404, 'not_found', 'project not found')
+    store = request.app.state.open_store()
+    try:
+        migrate_store(store)
+        with bound_auth_store(store):
+            actor = authorize_browser(request, project, 'read_reports')
+            with store.read_transaction() as c:
+                assert_route_capability(c, actor, project, 'project_view')
+                requested = request.query_params.getlist('job_id')
+                if not 1 <= len(requested) <= 100 or any(_uuid(v) is None for v in requested):
+                    return _error(422, 'validation', 'select 1 to 100 job IDs')
+                report = quality_run_report(c, project, [UUID(v) for v in requested])
+    except (MembershipDenied, ProjectHidden):
+        return _error(404, 'not_found', 'project not found')
+    except AuthRequired:
+        return _error(401, 'unauthorized', 'session is missing')
+    except (CsrfRejected, OriginRejected):
+        return _error(403, 'permission', 'request denied')
+    except ValueError:
+        return _error(422, 'validation', 'inconsistent report data')
+    finally:
+        store.close()
+    return JSONResponse(report, headers={'Cache-Control':'no-store'})
 
 
 async def get_reports(project_id: str, request: Request) -> JSONResponse:

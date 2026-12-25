@@ -54,6 +54,18 @@ class _Allow:
         return ControlDecision(not late, "before_model")
 
 
+class _UnusedRecoveryClient:
+    """A successful locator must never request a selector replacement."""
+
+    def lookup(self, **kwargs):
+        return None
+
+    def reserve(self, **kwargs):
+        raise AssertionError("unexpected recovery request")
+
+    proposal = reserve
+
+
 class _HealBridge:
     def __init__(self) -> None:
         self.roles: list[str] = []
@@ -425,6 +437,7 @@ def test_rx_54_web_handler_off_budget_on_timeout(tmp_path: Path) -> None:
                 now=now,
                 runner=lambda action: None,
                 healing_enabled=healing_enabled,
+                healing_client=_UnusedRecoveryClient() if healing_enabled else None,
                 heal_budget_remaining=heal_budget,
                 checks=_checks() if purpose_checks else (),
                 verify_broker=_broker() if purpose_checks else None,
@@ -481,6 +494,7 @@ def test_rx_54_web_handler_off_budget_on_timeout(tmp_path: Path) -> None:
             now=now,
             runner=lambda action: None,
             healing_enabled=True,
+            healing_client=_UnusedRecoveryClient(),
             heal_budget_remaining=2,
             checks=(CheckSpec("check-1", "text", "로그인됨", subject="#login", method="ai_visual"),),
             verify_broker=_broker(),

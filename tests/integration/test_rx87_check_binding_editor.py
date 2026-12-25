@@ -18,7 +18,7 @@ def test_recording_editor_exposes_source_steps_and_new_candidate_receipt(recorde
             assert 'id="recording-check-bindings"' in response.text
             assert 'data-step-id="s1"' in response.text and 'data-step-id="s2"' in response.text
             assert 'data-check-id="c1"' in response.text and 'data-check-id="final"' in response.text
-            assert '검증 연결 후보 저장' in response.text and '실행 적용은 아직 지원하지 않습니다' in response.text
+            assert '검증 연결 후보 저장' in response.text and '검토하고 승인하면 정식 테스트에 적용됩니다' in response.text
             saved=await client.post(url,json=request_payload(r),headers=headers)
             assert saved.status_code==201,saved.text
             context=(await client.get(url)).json()

@@ -270,9 +270,10 @@ def test_rx_66_trial_forces_healing_off_and_actor_zero(tmp_path: Path) -> None:
         healing_enabled=True,
     )
     result = handler.handle(_claim(purpose="trial"))
-    assert result.outcome == "completed"
+    # Trial disables recovery, but must still reject the observed login failure.
+    assert result.outcome == "error"
     assert result.actions == 1
-    assert handler.authoring_calls_seen == 0
+    assert handler.authoring_calls_seen == handler.verifier_calls == 0
     assert handler.healer_calls == 0
-    assert handler.stopped_reason != "check_failed"
+    assert handler.stopped_reason == "check_failed"
     assert handler.package_digest_after == "sha256:approved"

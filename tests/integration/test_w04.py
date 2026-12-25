@@ -461,7 +461,12 @@ def test_w04_04(tmp_path: Path) -> None:
             "AIQA_RUNTIME_ROOT": str(root),
         }
     )
-    app = create_app(settings)
+    from aiqa.security.secrets import MemorySecretBackend, bind_secret_runtime
+
+    # Exercise the full HTTP and persistence contract, isolated from the user account.
+    # test_rx_19 separately exercises the Windows credential backend.
+    backend = MemorySecretBackend()
+    app = create_app(settings, secret_backend=backend)
     actor = Actor(
         actor_id=UUID("11111111-1111-4111-8111-111111111111"),
         project_scope=None,
@@ -483,6 +488,7 @@ def test_w04_04(tmp_path: Path) -> None:
     logger = logging.getLogger("aiqa.security.secrets")
     handler = _Grab()
     logger.addHandler(handler)
+    original_level = logger.level
     logger.setLevel(logging.INFO)
     created_ref: SecretRef | None = None
     try:
@@ -504,7 +510,7 @@ def test_w04_04(tmp_path: Path) -> None:
         read_text = result["read"].text
         store = app.state.open_store()
         migrate_store(store)
-        with bind_secret_store(store):
+        with bind_secret_store(store), bind_secret_runtime(backend, app.state.secret_resolver.account):
             owned = resolve_secret(created_ref, RuntimeScope(project_id=project_a.project_id, actor_id=actor.actor_id))
             owned_new = resolve_secret(
                 rotated_ref, RuntimeScope(project_id=project_a.project_id, actor_id=actor.actor_id)
@@ -540,10 +546,11 @@ def test_w04_04(tmp_path: Path) -> None:
         assert _ROTATED not in result["rotated"].text
     finally:
         logger.removeHandler(handler)
+        logger.setLevel(original_level)
         if created_ref is not None:
             store = app.state.open_store()
             try:
-                with bind_secret_store(store):
+                with bind_secret_store(store), bind_secret_runtime(backend, app.state.secret_resolver.account):
                     discard_os_secret(created_ref)
                     discard_os_secret(
                         SecretRef(

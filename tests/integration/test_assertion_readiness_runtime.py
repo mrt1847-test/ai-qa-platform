@@ -186,3 +186,61 @@ def test_screen_sentence_uses_visual_verification_without_a_resource(model_job,t
     assert seen==['final-required'] and row.status=='satisfied' and row.method=='ai_visual'
     assert row.reason=='screen_match' and handler.verifier_calls==1
     assert handler.authoring_calls_seen==handler.healer_calls==0 and calls==[]
+
+
+@pytest.mark.parametrize('scenario, reason', [
+    ('moved', 'loading_timeout'), ('rotated', 'geometry_changed'),
+    ('lost_ack', 'ambiguous_dispatch'),
+])
+def test_native_replay_input_boundary(tmp_path, monkeypatch, scenario, reason):
+    import base64
+    import subprocess
+    from test_rx_34 import _geometry
+
+    handler, calls, _, _, job = loading_handler(tmp_path, monkeypatch, never=scenario == 'moved')
+    if scenario == 'rotated':
+        handler.context.live_capture = lambda: _observation(geometry=_geometry(rotation=90))
+    if scenario == 'lost_ack':
+        def lose_ack(argv, timeout):
+            calls.append(argv)
+            raise subprocess.TimeoutExpired(argv, timeout)
+        handler.driver._runner = lose_ack
+    result = handler.handle(job)
+    assert result.outcome == 'error' and handler.stopped_reason == reason
+    assert result.ambiguous_dispatch == (scenario == 'lost_ack')
+    assert len(calls) == int(scenario == 'lost_ack')
+    assert handler.authoring_calls_seen == handler.healer_calls == handler.verifier_calls == 0
+    assert [row['role'] for row in result.evidence_artifacts] == ['before', 'log']
+    assert reason.encode() in base64.b64decode(result.evidence_artifacts[-1]['body_b64'])
+    if scenario == 'lost_ack':
+        assert handler.handle(job).ambiguous_dispatch and len(calls) == 1
+
+
+@pytest.mark.parametrize('limit,worker,lease,expected', [(1, 5, 60, 1), (4, 1, 60, 1), (5, 5, 11, 1)])
+def test_replay_deadline_is_shared_across_lookup_and_ack(tmp_path, limit, worker, lease, expected):
+    from test_android_bound_dispatch import bound_job
+    from test_recorded_target_binding import event_for, screen
+    event = dict(event_for(screen()), wait_limit_seconds=limit, post_wait_seconds=3)
+    handler, calls, job, clock = bound_job(tmp_path, event=event)
+    handler.context.lease_remaining_seconds = lease
+    handler.context.readiness_timeout = worker
+    # Include the shorter worker/lease cap in the same step deadline.
+    result = handler.handle(job)
+    assert result.outcome == 'error' and handler.stopped_reason == 'loading_timeout'
+    assert len(calls) == result.actions == 1 and not result.ambiguous_dispatch
+    assert clock[0] == expected
+    assert handler.journal.states('r1', job['attempt_id'])[-1] == 'acknowledged'
+    assert result.evidence_artifacts and not result.evidence_complete
+
+
+@pytest.mark.parametrize('mode', ['different_product', 'duplicate'])
+def test_identical_button_is_not_proof_of_the_same_product(tmp_path, mode):
+    from test_android_bound_dispatch import bound_job
+    from test_recorded_target_binding import screen
+    live = screen(product='item Blue') if mode == 'different_product' else screen(duplicate=True)
+    handler, calls, job, _ = bound_job(tmp_path, live=live)
+    result = handler.handle(job)
+    assert handler.stopped_reason in ('target_context_changed', 'target_ambiguous')
+    assert result.evidence_artifacts[0]['role'] == 'before'
+    assert handler.authoring_calls_seen == handler.verifier_calls == handler.healer_calls == 0
+    assert calls == []

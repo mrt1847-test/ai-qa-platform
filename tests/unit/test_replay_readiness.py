@@ -181,3 +181,31 @@ def test_native_event_cannot_hide_invalid_zero_like_wait_by_omitting_it():
     with pytest.raises(PlanRejected):
         native_event(TypedAndroidAction('tap', x=80, y=120), observation(),
                      action_id='one', line=1, post_wait_seconds=False)
+
+
+def test_bound_wait_ignores_banner_and_waits_for_skeleton_then_animation():
+    from dataclasses import replace
+    from aiqa.recording.mobile_agent_frames import recorded_tap_binding
+    from aiqa.replay.android_native_trace import NativeStep
+    from aiqa.replay.readiness import readiness_condition, wait_for_bound_tap, ReadinessTimeout
+
+    package = 'com.example.app'
+    def shot(x=60, loading=False, banner=0):
+        placeholder = '<node package="com.example.app" resource-id="com.example.app:id/shimmer"/>' if loading else ''
+        dom = (f'<hierarchy rotation="0">{placeholder}<node package="{package}" resource-id="{package}:id/card">'
+               f'<node package="{package}" resource-id="{package}:id/details" class="android.widget.Button" '
+               f'enabled="true" clickable="true" bounds="[{x},100][{x+40},140]"/></node></hierarchy>')
+        return replace(observation(png(status=banner)), dom=dom)
+    action = TypedAndroidAction('tap', x=80, y=120)
+    original = shot()
+    step = NativeStep('s', 1, 160, 240, 0, action, readiness_condition(original.png,action),
+                      target_binding=recorded_tap_binding(original,original,action,package))
+    clock = Clock()
+    frames = iter([shot(loading=True), shot(59), shot(), shot(banner=200)])
+    _, resolved = wait_for_bound_tap(lambda: next(frames), step, package, lambda: True,
+                                    timeout=2, clock=clock, pause=clock.pause)
+    assert resolved == action and clock.now == .75
+    with pytest.raises(ReadinessTimeout) as err:
+        wait_for_bound_tap(lambda: shot(loading=True), step, package, lambda: True,
+                           timeout=1, clock=clock, pause=clock.pause)
+    assert err.value.last_observation.png == original.png

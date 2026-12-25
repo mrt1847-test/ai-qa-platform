@@ -43,7 +43,7 @@
 </section>
 {% include "components/form_feedback.html" %}
 <div class="action-bar"><input type="button" class="secondary" data-step-previous value="이전"><input type="submit" data-save-button value="초안 저장"><input type="button" data-step-next value="다음"><span id="recording-save-summary" class="muted"></span></div>
-<section class="panel" id="recording-preflight"><div class="section-heading"><h2>시작 준비</h2><input type="button" class="secondary" id="check-recording" value="준비 상태 확인"></div><ul id="recording-blockers"></ul><p id="recording-ready-note" role="status"></p><input type="button" id="start-recording" value="AI 녹화 시작" disabled><p class="muted">AI 녹화에는 비용이 발생합니다.</p></section>
+<section class="panel" id="recording-preflight"><div class="section-heading"><h2>시작 준비</h2><input type="button" class="secondary" id="check-recording" value="준비 상태 확인"></div><ul id="recording-blockers"></ul><p id="recording-ready-note" role="status"></p><input type="button" id="start-recording" value="AI 녹화 시작" disabled><p class="muted">준비 상태 확인만으로 기기가 예약되지는 않습니다. AI 녹화를 시작하면 비용이 발생합니다.</p></section>
 </form>
 <aside class="wizard-preview" aria-label="선택 기기 미리보기"><h2>기기 화면</h2>{% include "components/pc_availability.html" %}{% set live_video_inline = true %}{% include "components/live_video.html" %}<details class="stored-device-preview"><summary>최근 저장된 관찰</summary><div class="preview-frame" id="wizard-preview-frame"><p id="wizard-preview-note">기기를 선택하면 저장된 최근 관찰을 확인할 수 있습니다.</p><img id="wizard-preview-image" alt="선택한 기기의 정제된 최근 화면" hidden></div><strong id="wizard-preview-name">기기 선택 전</strong><small id="wizard-preview-time">저장된 관찰 화면입니다.</small></details></aside>
 </div>

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
+from datetime import datetime, timezone
 from pathlib import Path
 from uuid import uuid4
 
@@ -140,7 +141,7 @@ def _bundle(
         "version_hash": name + "-version",
         "evidence_hash": name + "-evidence",
     }
-    stamp = "2026-11-01T00:00:00+00:00"
+    stamp = datetime.now(timezone.utc).isoformat()
     stored = "2020-01-01T00:00:00+00:00" if expired else stamp
     custody = "expired" if expired else "stored"
     limits = json.dumps({"self_healing_enabled": False, "actor": 0})

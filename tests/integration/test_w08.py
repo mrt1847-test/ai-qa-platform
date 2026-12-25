@@ -529,7 +529,7 @@ def _event(attempt_id: str, local_seq: int, name: str) -> dict[str, object]:
     }
 
 
-def test_w08_03(tmp_path: Path) -> None:
+def test_w08_03(tmp_path: Path, monkeypatch) -> None:
     import asyncio
     import sqlite3
     from datetime import datetime
@@ -561,6 +561,8 @@ def test_w08_03(tmp_path: Path) -> None:
     store.close()
     origin = "http://127.0.0.1:8000"
     start = "2026-11-01T01:00:00+00:00"
+    clock = datetime.fromisoformat(start)
+    monkeypatch.setattr("aiqa.api.worker._server_now", lambda: clock)
     claimed = asyncio.run(_worker_post(app, origin, token, "/api/v1/worker/claims", {"now": start}, "claim"))
     assert claimed.status_code == 200, claimed.text
     lease = claimed.json()
@@ -601,6 +603,7 @@ def test_w08_03(tmp_path: Path) -> None:
             "ack-other",
         )
     )
+    clock = datetime.fromisoformat("2026-11-01T01:00:10+00:00")
     renewed = asyncio.run(
         _worker_post(
             app,
@@ -614,6 +617,7 @@ def test_w08_03(tmp_path: Path) -> None:
     assert renewed.status_code == 200, renewed.text
     renewed_at = datetime.fromisoformat(renewed.json()["expires_at"])
     heartbeat_now = datetime.fromisoformat("2026-11-01T01:00:10+00:00")
+    clock = renewed_at
     stale = asyncio.run(
         _worker_post(
             app,

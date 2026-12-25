@@ -40,7 +40,7 @@ def test_suite_and_selection_default_off_while_trial_stays_disabled(ux_app):
         assert "/static/suite_execution.js" in page
     trial_tag = _input_tag(trial, "healing-toggle")
     assert "disabled" in trial_tag and "checked" not in trial_tag
-    assert "시범 healing은 꺼져 있습니다." in trial
+    assert "시범 실행에서는 자동 복구가 꺼져 있습니다." in trial
 
 
 def test_same_approval_off_calls_no_model_and_on_reports_server_conditions(healing_execution):

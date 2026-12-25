@@ -8,7 +8,20 @@
     context.logical_steps.forEach(function(step,index){var id=selected.get(step.id);if(!id)return;var ordinal=actions.get(id);if(ordinal<last)fail('앞 단계보다 이전 동작을 선택할 수 없습니다.','boundary-'+index);last=ordinal;ordered.push({step_id:step.id,after_action_id:id});});
     if(ordered.length!==selected.size)fail('저장본에 없는 검증 단계입니다.');
     var prefix=context.android_package+':id/',seen=new Set(),prepared=[];
-    targets.forEach(function(row,index){var value=row.resource_id.trim();if(!value)return;if(seen.has(row.check_id)||!value.startsWith(prefix)||!/^[A-Za-z_][A-Za-z0-9_]{0,127}$/.test(value.slice(prefix.length)))fail('이 앱의 리소스 ID를 입력하거나 비워 주세요.','target-'+index);seen.add(row.check_id);prepared.push({check_id:row.check_id,resource_id:value});});
+    function resource(id){return typeof id==='string'&&id.startsWith(prefix)&&/^[A-Za-z_][A-Za-z0-9_]{0,127}$/.test(id.slice(prefix.length));}
+    targets.forEach(function(row,index){
+      var value=row.resource_id.trim(), product=row.product;
+      if(!value&&!product)return;
+      if(seen.has(row.check_id)||!resource(value))fail('이 앱의 검증 대상 리소스 ID를 입력하세요.','target-'+index);
+      var target={check_id:row.check_id,resource_id:value};
+      if(product){
+        var ids=[value,product.container_id,product.identity_id,product.ready_id];
+        if(!ids.every(resource)||new Set(ids).size!==4||!product.identity||!/^[A-Za-z0-9_.-]{1,80}$/.test(product.identity))
+          fail('상품 코드와 서로 다른 앱 리소스 ID를 모두 입력하세요.','target-'+index);
+        target.product=product;
+      }
+      seen.add(row.check_id);prepared.push(target);
+    });
     return {expected_manifest_id:context.source_manifest.id,expected_manifest_hash:context.source_manifest.hash,step_boundaries:ordered,check_targets:prepared};
   }
   function compatible(a,b){return !!(a&&b&&a.native_source_hash&&a.native_source_hash===b.native_source_hash&&a.input_case_version_id===b.input_case_version_id&&a.source_content_hash===b.source_content_hash);}
@@ -18,7 +31,16 @@
   var context=JSON.parse(data.textContent),handle;
   var steps=Array.from(form.querySelectorAll('[data-step-id]')),targets=Array.from(form.querySelectorAll('[data-check-id]'));
   var saveButton=form.querySelector('[data-save-button]');
-  function rows(){return {boundaries:steps.map(function(n){return {step_id:n.dataset.stepId,after_action_id:n.value};}),targets:targets.map(function(n){return {check_id:n.dataset.checkId,resource_id:n.value};})};}
+  function rows(){return {boundaries:steps.map(function(n){return {step_id:n.dataset.stepId,after_action_id:n.value};}),targets:targets.map(function(n){
+    var row={check_id:n.dataset.checkId,resource_id:n.value};
+    var panel=form.querySelector('[data-product-for="'+n.id+'"]');
+    if(panel){
+      var product={};
+      panel.querySelectorAll('[data-product]').forEach(function(field){product[field.dataset.product]=field.value.trim();});
+      if(product.field)row.product=product;
+    }
+    return row;
+  })};}
   function read(){var r=rows();return payload(context,r.boundaries,r.targets);}
   function update(){
     steps.forEach(function(node){var link=Array.from(form.querySelectorAll('[data-action-evidence]')).find(function(a){return a.dataset.actionEvidence===node.dataset.stepId;});if(link){link.hidden=!node.value;link.href=form.dataset.recordingUrl+'?action_id='+encodeURIComponent(node.value);}});

@@ -93,7 +93,7 @@ def test_w14_02(tmp_path: Path) -> None:
     with bound_auth_store(store):
         enroll_worker(actor, "worker-14", "recording")
     recording_id = _fixture_recording_job(store, actor, "worker-14", "w1402-job")
-    now = datetime(2026, 11, 1, 1, 0, tzinfo=timezone.utc)
+    now = datetime.now(timezone.utc).replace(microsecond=0)
     worker = WorkerScope("worker-14", (project.project_id,), ("recording",))
     with bind_claim_store(store):
         claimed = claim_job(worker, now)
@@ -238,7 +238,7 @@ def test_w14_03(tmp_path: Path) -> None:
     with bound_auth_store(store):
         token = enroll_worker(actor, "worker-1403", "recording")
     recording_id = _fixture_recording_job(store, actor, "worker-1403", "w1403-job")
-    now = datetime(2026, 11, 1, 1, 0, tzinfo=timezone.utc)
+    now = datetime.now(timezone.utc).replace(microsecond=0)
     worker = WorkerScope("worker-1403", (project.project_id,), ("recording",))
     with bind_claim_store(store):
         claimed = claim_job(worker, now)
@@ -296,7 +296,7 @@ def test_w14_03(tmp_path: Path) -> None:
                 "hash",
                 str(owner.actor_id),
                 str(project.project_id),
-                "2026-12-01T00:00:00+00:00",
+                (datetime.now(timezone.utc) + timedelta(days=1)).isoformat(),
             ),
         )
     finally:
@@ -477,7 +477,7 @@ def test_w14_04(tmp_path: Path) -> None:
             hashlib.sha256(b"csrf-w14").hexdigest(),
             str(owner.actor_id),
             str(project.project_id),
-            "2026-12-01T00:00:00+00:00",
+            (datetime.now(timezone.utc) + timedelta(days=1)).isoformat(),
         ),
     )
     store.close()
@@ -551,7 +551,7 @@ def _upload(project_id: object, owner_id: object, filename: str, media_type: str
 def _fixture_recording_job(store, actor, worker_id, key):
     from worker_presence_support import seed_presence, seed_inventory
 
-    now = datetime(2026, 11, 1, 1, 0, tzinfo=timezone.utc)
+    now = datetime.now(timezone.utc).replace(microsecond=0)
     """A real typed recording owner; the external device is a fixture only."""
     from aiqa.contracts.cases import CaseDefinition, CaseRevisionInput, CaseSettings, PathPolicy
     from aiqa.contracts.jobs import IdempotencyKey, JobSubmission

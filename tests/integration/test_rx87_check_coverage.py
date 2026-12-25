@@ -160,7 +160,10 @@ def test_invalid_final_timestamp_preserves_prior_evidence_without_escaping(model
     handler.context.live_capture=capture;handler.context.remote_checkpoint=lambda phase:ControlDecision(True,phase)
     result=handler.handle(job)
     assert result.outcome=='error' and result.ambiguous_dispatch and result.actions==1
-    assert result.final_seq==2 and len(result.evidence_artifacts)==3 and handler.check_coverage==()
+    assert result.final_seq == 2 and handler.check_coverage == ()
+    # Preserve both the preparation and the ambiguous gesture without inventing a final capture.
+    assert [a['role'] for a in result.evidence_artifacts] == ['before', 'log', 'before', 'log']
+    assert len({a['action_id'] for a in result.evidence_artifacts}) == 2
     assert events.count('native')==2
 
 

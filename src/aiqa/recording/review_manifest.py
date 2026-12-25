@@ -780,3 +780,50 @@ def _public_entry(entry: ReviewEntry) -> dict[str, str]:
         "owner_kind": entry.owner_kind,
         "role": entry.role,
     }
+
+
+def replay_permissions(connection, project_id, case_id, version_id):
+    """Compare sealed step permissions with the current approved version, offline."""
+    from aiqa.replay.android_native_trace import parse_native_trace
+    from aiqa.replay.android_plan import PlanRejected
+
+    def load(version):
+        row = connection.execute("""SELECT m.action_mapping FROM case_versions v
+            JOIN recording_manifests m ON m.project_id=v.project_id AND m.case_id=v.case_id
+              AND m.manifest_id=v.source_manifest_id
+            WHERE v.project_id=? AND v.case_id=? AND v.version_id=?""",
+            (str(project_id), str(case_id), str(version))).fetchone()
+        if not row:
+            return ()
+        try:
+            return parse_native_trace(row[0])
+        except PlanRejected:
+            return ()
+
+    current = connection.execute("""SELECT a.case_version_id FROM automation_cases c
+        JOIN approval_events a ON a.project_id=c.project_id AND a.case_id=c.case_id
+          AND a.approval_id=c.current_approval_id AND a.event_kind='approved'
+        WHERE c.project_id=? AND c.case_id=?""", (str(project_id), str(case_id))).fetchone()
+    prior = load(current[0]) if current else ()
+
+    def policy(step):
+        pin = step.target_binding
+        if not pin:
+            return '고정 좌표' if step.action.kind == 'tap' else '녹화 동작 유지'
+        mode = '요소 이동 허용' if pin['mode'] == 'element' else '고정 좌표'
+        return f"{mode} · {pin['package']}:id/{pin['resource']}"
+
+    def describe(step):
+        label = policy(step)
+        if step.action.kind == 'tap':
+            label += f' ({step.action.x}, {step.action.y})'
+        return label
+
+    output = []
+    for index, step in enumerate(load(version_id)):
+        old = prior[index] if index < len(prior) else None
+        changed = old and (describe(old) != describe(step) or old.wait_limit_seconds != step.wait_limit_seconds)
+        if step.action.kind == 'tap' or changed or step.wait_limit_seconds not in (None, 30):
+            output.append(dict(line=step.line, label=describe(step), wait=step.wait_limit_seconds,
+                previous=describe(old) if changed else '', old_wait=old.wait_limit_seconds if old else None))
+    return output

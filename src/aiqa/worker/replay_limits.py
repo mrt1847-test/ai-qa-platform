@@ -41,3 +41,11 @@ def resolve_replay_limits(snapshot, *, worker_actions, worker_seconds):
         raise ValueError('worker replay time limit invalid')
     worker_timeout = ATTEMPT_LIMIT_SECONDS if worker_seconds is None else worker_seconds
     return ReplayLimits(min(actions, worker_actions), models, float(min(seconds, worker_timeout)), wait)
+
+
+def remaining_step_wait(*, worker, approved, job, lease, margin, step=None):
+    """Bound each read by all outstanding limits. Never round an expired limit up."""
+    values = (worker, approved, job, lease - margin, 30, step if step is not None else 30)
+    if any(type(v) not in (int, float) or not math.isfinite(v) or v <= 0 for v in values):
+        return 0.0
+    return float(min(values))

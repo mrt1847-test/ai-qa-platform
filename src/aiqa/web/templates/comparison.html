@@ -20,6 +20,15 @@
     {% if pair.condition_fields %}<p>조건 차이 {{ pair.condition_fields|join(', ') }}</p>{% endif %}
     <p>기준 {% if pair.baseline %}{{ pair.baseline.result_label }} · 단계 {{ pair.baseline.step }} · 기대 {{ pair.baseline.expected }} · 관측 {{ pair.baseline.observed }} · 시간 {{ pair.baseline.duration }} · 비용 {{ pair.baseline.cost }} · {{ pair.baseline.capture }}{% else %}없음{% endif %}</p>
     <p>비교 {% if pair.candidate %}{{ pair.candidate.result_label }} · 단계 {{ pair.candidate.step }} · 기대 {{ pair.candidate.expected }} · 관측 {{ pair.candidate.observed }} · 시간 {{ pair.candidate.duration }} · 비용 {{ pair.candidate.cost }} · {{ pair.candidate.capture }}{% else %}없음{% endif %}</p>
+    {% for title,side in [('기준',pair.baseline),('비교',pair.candidate)] %}
+      {% if side and review_links %}
+        {% for entry in review_links.get(side.case_run_id|string, []) %}
+        <p>{{ title }} · {{ entry.check }} · {{ entry.state }}
+          <a href="{{ entry.url }}">{{ '검수 근거 보기' if entry.submitted else '결과 확인 후 재검토' }}</a>
+        </p>
+        {% endfor %}
+      {% endif %}
+    {% endfor %}
   </article>
   {% endfor %}
 </section>

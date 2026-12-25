@@ -252,6 +252,12 @@ Limits = {timeout_seconds:600, max_actions:50, max_model_calls:80,
 모든 모델 전송과 transport retry를 세며 role은 authoring/verification/healing/maintenance다.
 정상 replay actor0, script에는 binding secret/직접 LLM 경로가 없다.
 check method는 deterministic / ai_visual / deterministic_then_ai_unknown이다.
+
+서버의 Android 이미지 검증 응답에서 `satisfied`는 관찰 1~5개의 subject가 각각 고정한 기대 문구 전체와 일치해야 한다. 긍정 관찰은 이미지 기준 0~1000 정수 박스가 필요하고 텍스트·상태는 `matches`, 화면 관찰은 `visible` 또는 `matches`만 허용한다. 대상 이름 뒤에 공백과 `visible=false` 또는 `미노출`이 붙은 검사는 `absent`, `bounds=null`, `search_bounds=[0,0,1000,1000]`, `complete=true`가 모두 필요하다. 서버가 action·check·좌표계·이미지 해시를 결합하고 ITEM 확정 시 같은 작업의 ACK된 after PNG 참조와 대조한다. XML 박스는 원본 픽셀이다.
+
+Android 검증 연결의 각 check_targets에는 선택적으로 `product`를 둔다. `container_id`, `identity_id`, `ready_id`와 검증 대상 resource_id는 같은 앱의 서로 다른 ID다. `identity`는 승인할 상품 코드이며 `field`는 name, price 또는 image다. 텍스트 검사만 연결한다. 이미지 판정에는 앱의 렌더링 결과 loaded 또는 error가 필요하다. 같은 리소스에 다른 상품 범위를 중복 연결할 수 없다. 범위를 선언한 검사는 전역·시각 대체를 금지한다. 새 범위가 없는 기존 저장본의 직렬화는 유지한다. Web DOM은 승인한 단순 ID와 고유한 부모 안의 하위 ID만 결정적으로 비교한다. [관찰 조건과 예외](../validation/tasks/QA-02-04.md)를 따른다.
+
+Android 시각 검증의 정상 응답 예시는 `{"status":"satisfied","evidence":[{"subject":"상품명","finding":"visible","bounds":[10,20,300,400]}]}`이다. 근거 누락·빈 목록·불확실하거나 상충하는 관찰은 `unknown / ai_visual_insufficient_evidence`로 기록한다. 형식 오류는 `unknown / provider_response_invalid`다. 자유 서술은 근거로 쓰지 않는다. 필수 미확정은 다른 확정 위반이 없을 때 ITEM INCONCLUSIVE다. 위반·취소·중복 요청 처리 규칙은 유지한다.
 unknown 보완은 사전 허용 check만, violated를 AI로 satisfied로 바꾸지 않는다.
 AI parse 실패/가림/증거 부족/timeout/예산 부족은 unknown이며 키가 필수면 preflight 차단이다. 검사 생략 PASS는 없다.
 짧은 관찰/판정 이유는 남기지만 hidden reasoning은 요구하거나 저장하지 않는다.
@@ -278,6 +284,8 @@ model_request_receipts는 action/check와 독립된 authoring 전송 예약과 �
 같은 시작 요청은 저장 job limits를 재사용하므로 키 폐기/모델 회전 후에도 영수증을 읽는다. 재녹화 실패는 새 버전/head/녹화/job/receipt 전체 rollback이며 같은 재녹화의 재전송은 새 작업을 만들지 않는다. 과거 timeout-only job/receipt는 유지한다. worker는 새 pin의 외부 policy_ref·내부 hash·typed caps·동결 intent의 입력 버전/hash 일치를 공통 gate에서 검증하며 Android authoring은 고정 revision을 전송한다. 이는 서버 모델 권한/호출량(RX-98) 또는 플랫폼별 시간·행동 cap 소비(RX-87/88)의 완료를 뜻하지 않는다.
 
 ## C07 · source→package→trial→repair
+
+[QP-01~07](../validation/tasks/QP-01-07.md)에서 신규 Android 단계의 `target_binding`과 `wait_limit_seconds`를 원본 매핑에 포함한다. 과거 승인본에 이동 권한을 소급하지 않는다. 지정 앱에서 선택 정보·화면·문맥·이미지·제어 권한이 모두 일치할 때만 허용된 탭을 같은 크기 영역으로 평행 이동한다. 모호한 입력은 재전송하지 않는다. 단계 상한은 1~30초이며 실제 남은 작업 시간과 임대 여유, 실행 설정을 초과할 수 없다.
 
 `RecordingStartInput = {case_id, input_case_version_id, input_manifest_hash, resource_id}`다. input_manifest_hash는 저장된 입력 CaseVersion.content_hash와 비교하는 wire 이름이다. `RecordingReceipt = {recording_id, job_id, input_case_version_id, input_manifest_hash, status_href}`다.
 
@@ -330,6 +338,8 @@ review30일 pin/연장 append, 승인은 approved event+source/trial/package req
 `request_review`/`review_action`/`approve_case`/`reject_case`/`revoke_approval`은 이 exact snapshot을 소비한다.
 
 ## C09 · RUN/ITEM·묶음·결과
+
+**[QA-05 독립 검수](../managed-pc/QA05_REVIEW.md) · C06 연계**. 프로젝트 operator·admin과 해당 범위의 로컬 소유자는 최종 실행의 검사별 저장 화면을 검수할 수 있다. 제출 전에는 모델 답과 근거 영역, 타인 의견을 전달하지 않는다. 제출 시 권한·시도·동작·검사·기대값과 원본 PNG를 다시 확인한다. 검수자별 최초 의견은 별도로 보존하며 같은 키와 본문의 재시도는 최초 영수증을 반환한다. 수행 비교에서 들어온 사후 검토(`followup`)와 독립 검수(`blind`)를 구분한다. 검수 의견은 실행 결과·녹화 승인·테스트 버전을 변경하지 않는다.
 
 `ExecutionSelection = {items: list[ExecutionItemChoice]?, suite_version_id?}`다. choice는 `{entry_id, case_version_id, approval_id?, dataset_version_id?, row_id?, environment_revision_id, resource_id, install_policy}`다. preview가 hash와 승인/policy/binding/secret ref revision을 고정해 resolved_items로 반환한다. 접수의 `items`는 `ExecutionItemInput = choice + {manifest_hash, replay_package_id, replay_package_hash, healing_policy_hash}`다. manifest_hash는 CaseVersion.content_hash와 대조하는 wire 이름이고 client approval_id는 preview/exact scope와 일치할 때만 쓴다. request에 exact_items라는 별도 필드는 만들지 않는다.
 

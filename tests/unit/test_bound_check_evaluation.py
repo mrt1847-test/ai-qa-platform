@@ -141,6 +141,17 @@ def test_redacted_unavailable_and_unsupported_kind_stay_unknown():
     assert unsupported[0].result.status=='unknown' and unsupported[0].result.reason=='unsupported_check_kind'
 
 
+def test_duplicate_or_incomplete_resource_observation_cannot_hide_a_conflict():
+    resource = 'com.example.app:id/title'
+    binding = WorkerCheckBindingPin('m','h',(('s1','a1'),),(('step',resource),))
+    correct = AndroidHierarchyTarget(resource,'available','Done')
+    wrong = AndroidHierarchyTarget(resource,'available','Wrong')
+    for targets, complete in [((wrong,correct), True), ((correct,), False)]:
+        rows = evaluate(binding=binding, action_index=1, hierarchy_observer=lambda **kw: SimpleNamespace(
+            snapshot=SimpleNamespace(targets=targets, complete=complete), captured_at='2026-11-19T00:00:00+09:00'))
+        assert rows[0].result.status == 'unknown'
+
+
 def test_unavailable_target_can_load_without_repeating_an_input():
     ticks=[0.0];calls=[]
     binding=WorkerCheckBindingPin('m','h',(('s1','a1'),),(('step','com.example.app:id/title'),))

@@ -143,7 +143,7 @@ async def _flow(app: object, project_id: str, binding_id: str, secret: str) -> d
             "approved_without_key": ok["approved_replay_without_model_key"],
             "key_plaintext_echo": secret in page.text or secret in json.dumps(ok),
             "page_has_check": "연결 검사" in page.text,
-            "page_replay_note": "결정적·승인 재생은 모델 연결 검사 없이도 가능합니다" in page.text,
+            "page_replay_note": "일반 재생은 저장된 동작·코드를 실행하며 AI를 호출하지 않습니다." in page.text and "필요한 검증" in page.text,
             "page_html": page.text,
         }
 

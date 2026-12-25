@@ -76,6 +76,7 @@ class Observation:
     reasoning: str
     capture_ok: bool
     platform: str
+    stable_dom: bool = False
 
 
 @dataclass(frozen=True, slots=True)

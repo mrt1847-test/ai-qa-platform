@@ -148,14 +148,29 @@ def _validate_result(connection, owner, source, item):
         existing = connection.execute('SELECT method FROM check_results WHERE project_id=? AND attempt_id=? AND check_id=?', (str(owner.project_id), str(owner.attempt_id), check['id'])).fetchone()
         # The hybrid's server-written visual verdict is handled below; otherwise it
         # must meet the same explicit deterministic subject requirements.
-        visual = method == 'deterministic_then_ai_unknown' and existing is not None
+        visual = (method == 'deterministic_then_ai_unknown' and existing is not None
+                  and result['reason'].startswith('ai_visual_'))
         if not visual:
             target = None if source.binding is None else dict(source.binding.targets).get(check['id'])
             supported = check['kind'] == 'text' or (check['kind'] == 'state' and re.fullmatch(r'(?:enabled|checked|selected|focused|visible)=(?:true|false)', check['expected']) is not None)
             reason = ('exact_text_match' if status == 'satisfied' else 'text_mismatch') if check['kind'] == 'text' else ('state_match' if status == 'satisfied' else 'state_mismatch')
+            if status == 'violated' and target in dict(getattr(source.binding,'product_scopes',())) and result['reason'] == 'required_product_field_absent':
+                reason = result['reason']
             if target is None or not supported or result['reason'] != reason:
                 raise ValueError('replay check deterministic subject unsupported')
     return check, stored_method, refs
+
+
+def _after_frame(connection, finish, action, refs, *, selected=None):
+    rows = connection.execute("""SELECT artifact_id,content_hash FROM artifact_objects
+        WHERE project_id=? AND attempt_id=? AND action_id=? AND owner_kind='ITEM'
+        AND role='after' AND media_type='image/png' AND acked=1 AND status='ready'""",
+        (str(finish.project_id), str(finish.attempt_id), action)).fetchall()
+    if selected is not None:
+        rows = [row for row in rows if [row[0]] == selected]
+    if len(rows) != 1 or rows[0][0] not in refs:
+        return None
+    return rows[0]
 
 
 def _xml_observation(connection, finish, source, item, check, refs):
@@ -166,13 +181,8 @@ def _xml_observation(connection, finish, source, item, check, refs):
             or result['status'] not in {'satisfied','violated'}):
         return ''
     target = dict(source.binding.targets).get(check['id'])
-    rows = connection.execute("""SELECT artifact_id,content_hash FROM artifact_objects
-        WHERE project_id=? AND attempt_id=? AND action_id=? AND owner_kind='ITEM'
-        AND role='after' AND media_type='image/png' AND acked=1 AND status='ready'""",
-        (str(finish.project_id), str(finish.attempt_id), item['action_id'])).fetchall()
-    if len(rows) != 1 or rows[0][0] not in refs:
-        return ''
-    return xml_basis(result['sanitized_observed'], target, rows[0][1])
+    frame = _after_frame(connection, finish, item['action_id'], refs)
+    return xml_basis(result['sanitized_observed'], target, frame[1]) if frame else ''
 
 
 def persist_replay_check_results(connection, finish):
@@ -215,17 +225,26 @@ def persist_replay_check_results(connection, finish):
              result['reason'], json.dumps(refs, separators=(',', ':')), result['observed_at']))
     statuses = []
     for check_id, (check, phase, step_id) in source.checks().items():
-        row = connection.execute('SELECT action_id,status,method,expected_snapshot,reason,observed_at FROM check_results WHERE project_id=? AND attempt_id=? AND check_id=?', (str(finish.project_id), str(finish.attempt_id), check_id)).fetchone()
+        row = connection.execute("""SELECT action_id,status,method,expected_snapshot,reason,observed_at,
+            sanitized_observed,artifact_refs FROM check_results WHERE project_id=? AND attempt_id=? AND check_id=?""",
+            (str(finish.project_id), str(finish.attempt_id), check_id)).fetchone()
         if row is None:
             statuses.append('unknown')
             continue
-        action, status, method, expected, reason, observed = row
+        action, status, method, expected, reason, observed, basis, stored_refs = row
         item = dict(result=dict(check_id=check_id, status=status, method=_policy(source), expected_snapshot=expected, sanitized_observed='', reason=reason, observed_at=observed, latch=''), phase=phase, step_id=step_id, context_hash=source.context['context_hash'], case_version_id=source.context['case_version_id'], source_hash=source.context['content_hash'], kind=check['kind'], action_id=action)
         try:
-            _validate_result(connection, finish, source, item)
+            _, _, refs = _validate_result(connection, finish, source, item)
             if expected != check['expected'] or method != ('deterministic' if _policy(source)=='unconfigured' else _policy(source)):
                 raise ValueError('stored check source differs')
-        except ValueError:
+            if status == 'satisfied' and (method == 'ai_visual' or reason.startswith('ai_visual_')):
+                from aiqa.contracts.check_evidence import supports_visual_pass
+                selected = json.loads(stored_refs)
+                frame = _after_frame(connection, finish, action, refs, selected=selected)
+                if (not frame or selected != [frame[0]]
+                        or not supports_visual_pass(basis, expected, check['kind'], frame[1], action, check_id)):
+                    raise ValueError('visual success lacks matching evidence')
+        except (ValueError, RecursionError):
             statuses.append('unknown')
         else:
             statuses.append(status)

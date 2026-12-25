@@ -87,7 +87,8 @@ class OriginalAndroidRecordingHandler(AndroidRecordingHandler):
             session=MobileAgentRecordingSession(self.client,claim,driver=self.driver,capture=capture,
                 output=directory/'session',expected_serial=self.context.expected_serial,checkpoint=checkpoint,
                 allowed=allowed,worker_actions=self._limits.max_actions-prepared_actions,
-                worker_seconds=remaining, shared_frames=shared_frames)
+                worker_seconds=remaining, shared_frames=shared_frames,
+                target_package=self._case_context.target.android_package)
             self.session_result=result=session.run()
         except AppPreparationFailed as exc:
             # Keep already committed preparation even if the next authority check was refused.

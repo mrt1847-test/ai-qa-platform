@@ -1,0 +1,151 @@
+[
+  {
+    "sample_id": "normal",
+    "group_id": "mug-layout-1",
+    "case_version": "catalog-v1",
+    "frame_hash": "26132faecc028f9f3de5e6f7d1a3e7dc939557041e4bc9e398768342f37fff77",
+    "subject": "A",
+    "expected": "Blue mug, price 12000, rendered image",
+    "label": "PASS",
+    "region": [
+      0,
+      0,
+      360,
+      120
+    ],
+    "source": "synthetic-dom",
+    "split": "eval",
+    "observations": [
+      {
+        "frame": "normal.html",
+        "frame_hash": "26132faecc028f9f3de5e6f7d1a3e7dc939557041e4bc9e398768342f37fff77",
+        "decision": "PASS"
+      }
+    ]
+  },
+  {
+    "sample_id": "missing",
+    "group_id": "mug-layout-1",
+    "case_version": "catalog-v1",
+    "frame_hash": "1cd158dfff6ed638a3669096dc0d4b483a5a7cd5cb1007e2632e0c082105310d",
+    "subject": "A",
+    "expected": "Blue mug, price 12000, rendered image",
+    "label": "FAIL",
+    "region": [
+      0,
+      0,
+      360,
+      120
+    ],
+    "source": "synthetic-dom",
+    "split": "eval",
+    "observations": [
+      {
+        "frame": "missing.html",
+        "frame_hash": "1cd158dfff6ed638a3669096dc0d4b483a5a7cd5cb1007e2632e0c082105310d",
+        "decision": "FAIL"
+      }
+    ]
+  },
+  {
+    "sample_id": "broken",
+    "group_id": "mug-layout-1",
+    "case_version": "catalog-v1",
+    "frame_hash": "9e942ca26fb359af36f5cee3841db5dc5ca0db68ceb564fecfe77e2aead0c584",
+    "subject": "A",
+    "expected": "Blue mug, price 12000, rendered image",
+    "label": "FAIL",
+    "region": [
+      0,
+      0,
+      360,
+      120
+    ],
+    "source": "synthetic-dom",
+    "split": "eval",
+    "observations": [
+      {
+        "frame": "broken.html",
+        "frame_hash": "9e942ca26fb359af36f5cee3841db5dc5ca0db68ceb564fecfe77e2aead0c584",
+        "decision": "FAIL"
+      }
+    ]
+  },
+  {
+    "sample_id": "wrong",
+    "group_id": "mug-layout-1",
+    "case_version": "catalog-v1",
+    "frame_hash": "485c4792c51d1f822d035145a7a1df84f04cf5fedef092980fb694cc18b987b6",
+    "subject": "A",
+    "expected": "Blue mug, price 12000, rendered image",
+    "label": "FAIL",
+    "region": [
+      0,
+      0,
+      360,
+      120
+    ],
+    "source": "synthetic-dom",
+    "split": "eval",
+    "observations": [
+      {
+        "frame": "wrong.html",
+        "frame_hash": "485c4792c51d1f822d035145a7a1df84f04cf5fedef092980fb694cc18b987b6",
+        "decision": "FAIL"
+      }
+    ]
+  },
+  {
+    "sample_id": "loading",
+    "group_id": "mug-layout-1",
+    "case_version": "catalog-v1",
+    "frame_hash": "1c1779e27b1ef31d0b67ef9ae45a12e406b27ef38f2b9a0ecafbc33da379f39a",
+    "subject": "A",
+    "expected": "Blue mug, price 12000, rendered image",
+    "label": "PASS",
+    "region": [
+      0,
+      0,
+      360,
+      120
+    ],
+    "source": "synthetic-dom",
+    "split": "eval",
+    "observations": [
+      {
+        "frame": "loading.html",
+        "frame_hash": "1c1779e27b1ef31d0b67ef9ae45a12e406b27ef38f2b9a0ecafbc33da379f39a",
+        "decision": "WAIT"
+      },
+      {
+        "frame": "normal.html",
+        "frame_hash": "26132faecc028f9f3de5e6f7d1a3e7dc939557041e4bc9e398768342f37fff77",
+        "decision": "PASS"
+      }
+    ]
+  },
+  {
+    "sample_id": "popup",
+    "group_id": "mug-layout-1",
+    "case_version": "catalog-v1",
+    "frame_hash": "7c890c84c5a38107888c6b21660de8ac28b922d852f3a28c0772904ee84e4dac",
+    "subject": "A",
+    "expected": "Blue mug, price 12000, rendered image",
+    "label": "INCONCLUSIVE",
+    "region": [
+      0,
+      0,
+      360,
+      120
+    ],
+    "source": "synthetic-dom",
+    "split": "eval",
+    "observations": [
+      {
+        "frame": "popup.html",
+        "frame_hash": "7c890c84c5a38107888c6b21660de8ac28b922d852f3a28c0772904ee84e4dac",
+        "decision": "INCONCLUSIVE"
+      }
+    ]
+  }
+]

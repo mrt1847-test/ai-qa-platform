@@ -26,6 +26,9 @@ def evaluate_web(check: CheckSpec, observation: Observation) -> CheckResult:
 
     from aiqa.validation.paths import compare
 
+    if observation.dom.lstrip().startswith("<"):
+        from aiqa.validation.web_dom import evaluate_dom
+        return evaluate_dom(check, observation)
     found = node(observation.dom, "locator", check.subject)
     if found is None:
         return unknown(check, "observation is missing", observation.captured_at)

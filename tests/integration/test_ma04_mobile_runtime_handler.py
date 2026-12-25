@@ -323,3 +323,48 @@ def test_stored_package_replays_sealed_pixels_without_rewriting(android_engine_j
     assert handler.authoring_calls_seen==handler.healer_calls==handler.verifier_calls==0
     with sqlite3.connect(f['database']) as db:
         assert db.execute('SELECT COUNT(*) FROM approval_events').fetchone()[0]==0
+
+
+def test_recorded_resource_survives_sealing_and_off_trial(android_engine_job, tmp_path):
+    from dataclasses import replace
+    from aiqa.replay.packages import resolve_claim_package_pin
+    from test_rx_34 import _replay, _claim
+    f = android_engine_job
+    client, recording_handler, job, sent, _, _ = setup(f, tmp_path)
+    def capture(x):
+        xml = (f'<hierarchy rotation="0"><node package="com.example.saved" '
+               f'resource-id="com.example.saved:id/card" class="android.view.ViewGroup">'
+               f'<node package="com.example.saved" resource-id="com.example.saved:id/details" '
+               f'class="android.widget.Button" text="Details" clickable="true" enabled="true" '
+               f'bounds="[{x},80][{x+30},120]"/></node></hierarchy>')
+        return replace(_observation(), dom=xml)
+    recording_handler.context.live_capture = lambda: capture(35)
+    with client:
+        saved = recording_handler.handle(job)
+        assert saved.outcome == 'completed' and len(sent) == 1
+        runtime = WorkerRuntime(client, WorkerRuntimeConfig('fixture-boot',frozenset({'recording'})), recording_handler)
+        assert runtime._submit_finish(job, saved) is not None
+    store = f['app'].state.open_store()
+    try:
+        with store.read_transaction() as conn:
+            package, digest = conn.execute('SELECT package_id,body_hash FROM replay_packages').fetchone()
+            pin = resolve_claim_package_pin(conn,f['project'],package_id=package,package_hash=digest,purpose='trial')
+            assert not conn.execute('SELECT 1 FROM approval_events').fetchone()
+    finally:
+        store.close()
+    event = json.loads(pin.native_source['mapping'])['events'][0]
+    assert event['target_binding']['resource'] == 'details' and 'Details' not in saved.action_mapping
+    replay = _claim(digest=digest)
+    replay['project_id'] = str(f['project'])
+    replay['snapshot'].update(replay_package_id=package, replay_package_hash=digest,
+        approved_plan=pin.approved_plan, native_source=pin.native_source, self_healing_enabled=False)
+    worker, calls = _replay(tmp_path/'trial', digest=digest)
+    ticks = [0.]
+    worker.context.live_capture = lambda: capture(55)
+    worker.context.readiness_enabled = True
+    worker.context.readiness_clock = lambda: ticks[0]
+    worker.context.readiness_pause = lambda n: ticks.__setitem__(0,ticks[0]+n)
+    played = worker.handle(replay)
+    assert played.outcome == 'completed', worker.stopped_reason
+    assert len(calls) == 1 and calls[0][-3:] == ('tap','70','100')
+    assert worker.authoring_calls_seen == worker.healer_calls == worker.verifier_calls == 0

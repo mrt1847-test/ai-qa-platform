@@ -84,8 +84,10 @@ def test_rx_72_finish_writes_item_results_and_advances(tmp_path: Path) -> None:
     assert _count(database, str(project_id), run_a["items"][1]) == 1
     assert _finalization_total(database, str(project_id), run_a["items"]) == 2
     # A late finish with a new key after the result is stored must not overwrite it.
-    late = _finish(database, worker, claim_2, outcome="completed", evidence_complete=True, key="rx72-a2-late")
-    assert late.verdict == "FAIL"
+    import pytest
+    from aiqa.store.queue import FinishConflict
+    with pytest.raises(FinishConflict, match="already has a finish receipt"):
+        _finish(database, worker, claim_2, outcome="completed", evidence_complete=True, key="rx72-a2-late")
     assert _result(database, str(project_id), run_a["items"][1]) == "FAIL"
     assert _count(database, str(project_id), run_a["items"][1]) == 1
     _release(database, claim_2)

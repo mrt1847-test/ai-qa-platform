@@ -94,6 +94,7 @@ REASONS = {
     "ai_visual_satisfied": "화면에서 기대 조건이 충족된 것으로 판정했습니다.",
     "ai_visual_violated": "화면에서 기대 조건과 다른 결과를 확인했습니다.",
     "ai_visual_unknown": "화면으로 기대 조건을 확인하기 어렵습니다.",
+    "ai_visual_insufficient_evidence": "관찰 근거가 없거나 판정과 일치하지 않아 확인이 필요합니다.",
 }
 
 
@@ -128,10 +129,15 @@ def check_view(row, index, target, after, digest):
         if type(doc) is not dict or doc.get("image_hash") != digest:
             return result
         if visual and doc["source"] == "visual":
+            if (doc.get("action_id") != row[0] or doc.get("check_id") != check_id
+                    or doc.get("space") != "normalized_1000"):
+                return result
             for fact in doc["findings"][:5]:
                 if fact["subject"] in expected and fact["finding"] in FINDINGS:
                     result["findings"].append(f'{fact["subject"]} · {FINDINGS[fact["finding"]]}')
-                    if valid_box(fact["bounds"], [1000,1000]):
+                    if fact["finding"] == "absent" and fact.get("complete") is True and fact.get("search_bounds") == [0,0,1000,1000]:
+                        result["findings"].append("전체 화면 탐색 완료")
+                    elif valid_box(fact["bounds"], [1000,1000]):
                         result["markers"].append(dict(kind="box", bounds=fact["bounds"],
                                                       index=index, size=[1000,1000], normalized=True))
         elif (target and doc["source"] == "xml" and doc["resource_id"] == target

@@ -24,6 +24,7 @@ class AndroidHierarchyTarget:
 class AndroidHierarchy:
     rotation:int
     targets:tuple[AndroidHierarchyTarget,...]
+    product_scopes:tuple=()
 
 
 def _target(resource,attrs):
@@ -41,10 +42,10 @@ def _target(resource,attrs):
     return AndroidHierarchyTarget(resource,'available',text,*flags,bounds=bounds)
 
 
-def parse_android_hierarchy(raw:bytes,*,package:str,resource_ids:tuple[str,...],rotation:int)->AndroidHierarchy:
+def parse_android_hierarchy(raw:bytes,*,package:str,resource_ids:tuple[str,...],rotation:int,product_scopes=())->AndroidHierarchy:
     """No I/O/persistence; public failures retain no decoder context or input bytes."""
     try:
-        return _parse(raw,package=package,resource_ids=resource_ids,rotation=rotation)
+        return _parse(raw,package=package,resource_ids=resource_ids,rotation=rotation,product_scopes=product_scopes)
     except (ValueError,TypeError,UnicodeError,RecursionError):
         pass
     # A suppressed exception still retains its context; raise after leaving it.
@@ -66,7 +67,46 @@ def validate_hierarchy_request(package,resource_ids):
     raise AndroidHierarchyRejected('hierarchy_invalid')
 
 
-def _parse(raw,*,package,resource_ids,rotation):
+def _product_target(root, package, scope, resource):
+    """Only an app-reported ready card and explicit render signal are authoritative."""
+    def find(node, key):
+        return [child for child in node.iter('node') if child.get('resource-id') == key
+                and child.get('package') == package]
+
+    def readable(node):
+        return node.get('visible-to-user') == 'true' and node.get('password') == 'false'
+
+    unknown = AndroidHierarchyTarget(resource, 'unavailable')
+    cards = []
+    for card in find(root, scope.container_id):
+        ids = find(card, scope.identity_id)
+        if len(ids) != 1 or not readable(ids[0]):
+            return unknown
+        if ids[0].get('text') == scope.identity:
+            cards.append(card)
+    if len(cards) != 1 or not readable(cards[0]):
+        return unknown
+    card = cards[0]
+    states = find(card, scope.ready_id)
+    if len(states) != 1 or not readable(states[0]):
+        return unknown
+    state = states[0].get('text')
+    if state == 'loading':
+        return AndroidHierarchyTarget(resource, 'loading')
+    if state != 'ready':
+        return unknown
+    fields = find(card, resource)
+    if not fields:
+        return AndroidHierarchyTarget(resource, 'absent')
+    if len(fields) != 1 or not readable(fields[0]):
+        return unknown
+    target = _target(resource, fields[0].attrib)
+    if scope.field == 'image' and target.text not in {'loaded', 'error'}:
+        return unknown
+    return target
+
+
+def _parse(raw,*,package,resource_ids,rotation,product_scopes):
     if type(rotation) is not int or rotation not in {0,90,180,270}:raise ValueError()
     resources=validate_hierarchy_request(package,resource_ids)
     root=read_hierarchy_xml(raw,rotation=rotation)
@@ -77,4 +117,9 @@ def _parse(raw,*,package,resource_ids,rotation):
             values=matches[resource]
             if values:values[:]=[AndroidHierarchyTarget(resource,'ambiguous')]
             else:values.append(_target(resource,element.attrib))
-    return AndroidHierarchy(rotation,tuple(values[0] if values else AndroidHierarchyTarget(resource,'missing') for resource,values in matches.items()))
+    for resource, scope in product_scopes:
+        if resource not in matches:
+            raise ValueError
+        matches[resource] = [_product_target(root, package, scope, resource)]
+    return AndroidHierarchy(rotation,tuple(values[0] if values else AndroidHierarchyTarget(resource,'missing')
+                                           for resource,values in matches.items()), product_scopes)

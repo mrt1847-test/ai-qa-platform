@@ -58,7 +58,7 @@ def test_w17_01(tmp_path: Path) -> None:
     assert created["execution_id"] == replayed["execution_id"]
     assert ready["self_healing_enabled"] is False
     assert any(item["code"] == "PACKAGE_MISSING" for item in missing["blockers"])
-    assert "시범" in page and "healing은 꺼져 있습니다." in page and "PASS" not in page
+    assert "시범 실행에서는 자동 복구가 꺼져 있습니다." in page and "PASS" not in page
     assert package_id
     assert observed == {
         "unapproved_ready_trial": True,

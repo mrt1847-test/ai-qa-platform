@@ -7,6 +7,7 @@ from worker_presence_support import seed_presence
 import json
 import sqlite3
 from pathlib import Path
+from datetime import datetime, timezone
 from uuid import uuid4
 
 import pytest
@@ -528,8 +529,11 @@ def _rerun_graph(database: Path, project_id: str, actor_id: str) -> dict[str, st
     failed_job, approval_id, review_id = str(uuid4()), str(uuid4()), str(uuid4())
     environment_id, revision_id, resource_id = str(uuid4()), str(uuid4()), str(uuid4())
     content_hash = "kept-fail"
+    package_id, manifest_id = str(uuid4()), str(uuid4())
     limits = json.dumps(
         {
+            "replay_package_id": package_id,
+            "replay_package_hash": package_id,
             "approval_id": approval_id,
             "environment_revision_id": revision_id,
             "resource_id": resource_id,
@@ -553,8 +557,8 @@ def _rerun_graph(database: Path, project_id: str, actor_id: str) -> dict[str, st
             (project_id, resource_id),
         )
         connection.execute(
-            "INSERT INTO resource_inventory(physical_key_id,state,os_build,geometry,permissions,ime,observed_at) VALUES(?,'ready','','','[]','','2026-11-02T00:00:00+00:00')",
-            (resource_id,),
+            "INSERT INTO resource_inventory(physical_key_id,state,os_build,geometry,permissions,ime,observed_at) VALUES(?,'ready','','','[]','',?)",
+            (resource_id, datetime.now(timezone.utc).isoformat()),
         )
         connection.execute(
             """
@@ -579,10 +583,23 @@ def _rerun_graph(database: Path, project_id: str, actor_id: str) -> dict[str, st
                 is_branch, definition_json, settings_json, recorded_steps_json, content_hash, verification_digest,
                 source_manifest_id, replay_package_id, readiness_json, actor_id, reason, created_at
             ) VALUES (?, ?, ?, 1, 'recorded', NULL, NULL, 0, '{}', '{"target_kind":"web"}', '[]', ?, 'digest-rerun',
-                NULL, NULL, '{}', ?, 'recorded', ?)
+                ?, ?, '{}', ?, 'recorded', ?)
             """,
-            (project_id, case_id, version_id, content_hash, actor_id, stamp),
+            (project_id, case_id, version_id, content_hash, manifest_id, package_id, actor_id, stamp),
         )
+        recording_id = str(uuid4())
+        connection.execute("""INSERT INTO recordings (
+            project_id, case_id, recording_id, creation_kind, input_case_version_id,
+            storage_status, stop_status, completion_status, evidence_status
+        ) VALUES (?, ?, ?, 'recorded', ?, 'stored', 'stopped', 'completed', 'complete')""",
+            (project_id, case_id, recording_id, version_id))
+        connection.execute("""INSERT INTO recording_manifests (
+            project_id, case_id, recording_id, manifest_id, revision, kind, input_version_hash,
+            source_artifact_hashes, action_mapping, evidence_completeness, request_key, body_hash
+        ) VALUES (?, ?, ?, ?, 1, 'original', ?, '[]', '{}', 'complete', ?, 'manifest-hash')""",
+            (project_id, case_id, recording_id, manifest_id, content_hash, manifest_id))
+        from acceptance.test_w20 import _package
+        _package(connection, project_id, case_id, version_id, package_id, manifest_id)
         connection.execute(
             """
             INSERT INTO environments (project_id, environment_id, name, next_revision, latest_revision_id)

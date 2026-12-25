@@ -86,7 +86,8 @@
   {{ capture('recorded-before',source.before,'녹화 · ' ~ before_title,[source.detail.marker] if source.detail.marker else []) }}
   {% endif %}
   {{ capture('before',action.before,('실행 · ' if selection.owner_kind == 'ITEM' else '') ~ before_title,before_marks) }}
-  {% if assertion %}{{ capture('assertion',action.after,'어설션 판정 화면',action.markers) }}{% endif %}
+  {% if assertion %}{{ capture('assertion',action.after,'어설션 판정 화면',action.markers) }}
+  {% elif action.action_id.startswith('prepare-') %}{{ capture('after',action.after,'앱 준비 후 화면',action.markers) }}{% endif %}
 {% else %}
   {{ capture('before',action.before,'이전 화면',before_marks) }}
   {{ capture('after',action.after,'이후 화면',action.markers) }}

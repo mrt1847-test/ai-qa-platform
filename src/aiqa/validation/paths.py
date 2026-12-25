@@ -13,14 +13,21 @@ def node(raw: str, key: str, subject: str) -> dict[str, object] | None:
 
     try:
         parsed = json.loads(raw) if raw else None
-    except json.JSONDecodeError:
+    except (ValueError, RecursionError):
         return None
     if type(parsed) is not dict or type(parsed.get("nodes")) is not list:
         return None
+    if not subject or parsed.get("complete", True) is not True:
+        return None
+    found = None
     for item in parsed["nodes"]:
-        if type(item) is dict and item.get(key) == subject:
-            return item
-    return None
+        if type(item) is not dict:
+            return None
+        if item.get(key) == subject:
+            if found is not None:
+                return None
+            found = item
+    return found
 
 
 def compare(check: CheckSpec, found: dict[str, object], observed_at: str) -> CheckResult:

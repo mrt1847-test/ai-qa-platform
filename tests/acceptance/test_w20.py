@@ -65,7 +65,7 @@ def test_w20_01(tmp_path: Path) -> None:
     assert any(item["code"] == "MODEL_BINDING_UNAVAILABLE" for item in role["blockers"])
     assert any(item["code"] == "RESOURCE_BUSY" for item in busy["blockers"])
     assert "keep" in kept and "drop" in kept
-    assert "정확한 승인" in page and "과거 승인" in page and "사용 중" in page and "PASS" not in page
+    assert "선택한 버전과 일치하는 승인본" in page and "과거 승인본도 유효하면" in page and "사용 중인 기기" in page and "PASS" not in page
     assert observed == {
         "unapproved_formal": False,
         "valid_old_approval_allowed": True,
@@ -414,14 +414,14 @@ def test_w20_03(tmp_path: Path) -> None:
         runs = connection.execute("SELECT COUNT(*) FROM executions").fetchone()
     created = 0 if runs is None else int(runs[0])
     observed = {
-        "wizard_steps": page.count('data-step="'),
+        "wizard_steps": page.count('data-prep-panel="'),
         "empty_execution_allowed": empty != 422 or created != 0,
         "over_100_allowed": over != 422 or created != 0,
         "mixed_trial_formal_allowed": mixed != 422 or created != 0,
     }
-    assert "healing은 꺼져 있습니다." in page
-    assert "정확한 승인" in page and "과거 승인" in page and "사용 중" in page
-    assert "시범" in page and "정식과 섞지 않습니다." in page
+    assert "시범 실행에서는 자동 복구가 꺼져 있습니다." in page
+    assert "선택한 버전과 일치하는 승인본" in page and "과거 승인본도 유효하면" in page and "사용 중인 기기" in page
+    assert "시범 결과는 정식 회귀 통계에서 제외됩니다." in page
     assert "PASS" not in page and "PASS" not in script
     assert observed == {
         "wizard_steps": 4,

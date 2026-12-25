@@ -528,11 +528,12 @@ async def _read(app: object, project_id: object, token: str) -> tuple[object, ob
     assert isinstance(project_id, UUID)
     import httpx
     transport = httpx.ASGITransport(app=app)
+    from datetime import datetime, timezone
     origin = "http://127.0.0.1"
     async with httpx.AsyncClient(transport=transport, base_url=origin) as client:
         for native_id, kind, state, observed_at, name in (
             ("web-w1101", "web", "ready", "2020-01-01T00:00:00+00:00", "오래된 웹"),
-            ("and-busy-w1101", "android", "busy", "2026-11-01T00:00:00+00:00", "사용 중인 폰"),
+            ("and-busy-w1101", "android", "busy", datetime.now(timezone.utc).isoformat(), "사용 중인 폰"),
             ("and-auth-w1101", "android", "unauthorized", "2026-11-01T00:00:00+00:00", "권한 없는 폰"),
         ):
             reported = await client.post(

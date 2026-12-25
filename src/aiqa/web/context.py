@@ -15,11 +15,12 @@ def project_navigation(request, context, *, store=None):
         store = request.app.state.open_store()
     try:
         with bound_auth_store(store):
-            authorize_page(request, project)
+            actor = authorize_page(request, project)
         row = store._connection.execute(
             """SELECT p.name, (SELECT count(*) FROM automation_cases c
-                              WHERE c.project_id=p.project_id AND c.archived_at IS NULL)
-               FROM projects p WHERE p.project_id=?""", (str(project),)
+                              WHERE c.project_id=p.project_id AND c.archived_at IS NULL),
+                      (SELECT role FROM project_memberships WHERE project_id=p.project_id AND actor_id=? AND revoked_at IS NULL)
+               FROM projects p WHERE p.project_id=?""", (str(actor.actor_id),str(project))
         ).fetchone()
         if row is None:
             return None
@@ -39,6 +40,8 @@ def project_navigation(request, context, *, store=None):
                 {"key": "suites", "label": "스위트", "href": f"{base}/suites"},
                 {"key": "runs", "label": "테스트 실행", "href": f"{base}/executions"},
                 {"key": "reports", "label": "리포트", "href": f"{base}/reports"},
+                *([{"key": "check-reviews", "label": "독립 검수", "href": f"{base}/check-reviews"}]
+                  if actor.is_local_owner or row[2] in ('operator','admin') else []),
                 {"key": "environment", "label": "실행 환경", "href": f"{base}/environments"},
                 {"key": "tcs", "label": "TC 원문 관리", "href": f"{base}/tcs"},
                 {"key": "settings", "label": "프로젝트 설정", "href": f"{base}/settings"},
@@ -52,6 +55,8 @@ def project_navigation(request, context, *, store=None):
 
 
 def _section_for_path(path: str) -> str:
+    if "/check-reviews" in path:
+        return "check-reviews"
     if any(part in path for part in ("/environments", "/datasets", "/app-builds", "/environment")):
         return "environment"
     if "/settings" in path and "/cases/" not in path:

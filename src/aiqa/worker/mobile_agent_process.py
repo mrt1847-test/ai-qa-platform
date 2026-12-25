@@ -63,8 +63,12 @@ def run_mobile_agent_process(*,output,instruction,capture,model,dispatch,secrets
     phase='capture';capture_tag=None;capture_index=0
     env={k:v for k,v in os.environ.items() if k.upper() in {'SYSTEMROOT','WINDIR','TEMP','TMP'}}
     env.update(PYTHONPATH=str(Path(__file__).resolve().parents[2]),PYTHONIOENCODING='utf-8',PYTHONUTF8='1')
-    process=subprocess.Popen([sys.executable,'-B','-m','aiqa.worker.mobile_agent_child'],stdin=subprocess.PIPE,
-        stdout=subprocess.PIPE,stderr=subprocess.PIPE,env=env,cwd=output,shell=False,
+    # Windows CreateProcess rejects long initial working directories (error 267).
+    # The child receives the absolute attempt root over IPC and changes directory
+    # inside run_upstream. Keep the bootstrap directory out of module search.
+    bootstrap_dir = sys.base_prefix if os.name == 'nt' else output
+    process=subprocess.Popen([sys.executable,'-B','-P','-m','aiqa.worker.mobile_agent_child'],stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,stderr=subprocess.PIPE,env=env,cwd=bootstrap_dir,shell=False,
         creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
     queue=Queue(maxsize=1);writes=Queue(maxsize=1);stop=threading.Event();stderr=bytearray()
     def emit(value):

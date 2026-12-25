@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import sqlite3
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from uuid import uuid4
 
@@ -144,7 +145,7 @@ async def _exports(app: object, project_id: str, other_project_id: str, executio
         "criteria_version": "criteria-1",
         "filters": {"purpose": "regression"},
         "cohort": "strict",
-        "expires_at": "2026-12-01T00:00:00+00:00",
+        "expires_at": (datetime.now(timezone.utc) + timedelta(days=1)).isoformat(),
     }
     async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url=origin) as client:
         headers = await _session(client, origin, project_id, "w2501")

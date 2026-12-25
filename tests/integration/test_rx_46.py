@@ -121,7 +121,8 @@ def test_rx_46_operational_mock_https_authoring_and_approved_replay(tmp_path: Pa
         body = json.loads(request.content.decode("utf-8"))
         hits.append(str(body.get("role")))
         role = str(body.get("role") or "")
-        content = SWIPE_PLAN if role == "authoring" else json.dumps({"status": "satisfied"})
+        assert role == "authoring"
+        content = "finish()" if len(hits) == 3 else SWIPE_PLAN
         return httpx.Response(
             200,
             json={
@@ -162,7 +163,7 @@ def test_rx_46_operational_mock_https_authoring_and_approved_replay(tmp_path: Pa
 
     attempt_id = str(uuid4())
     app.state.model_gateway.ensure_policy(
-        recording_authoring_policy(project.project_id, attempt_id, secret_ref)
+        recording_authoring_policy(project.project_id, attempt_id, secret_ref, max_calls=3)
     )
 
     worker_id = "worker-rx46"
@@ -242,17 +243,14 @@ def test_rx_46_operational_mock_https_authoring_and_approved_replay(tmp_path: Pa
                 "action_id": "rec-1",
             },
         }
-        # Fresh attempt id for a second authoring admission under the same policy item
-        # would need a new policy; reuse the same attempt so gateway quota admits once more
-        # via a new call_id (max_calls=2).
+        # One direct request and two distinct recording decisions share this attempt.
         result = recording.handle(claim)
         assert result.actions == 1
         assert result.outcome == "completed"
         assert result.review_pending is True
-        assert recording.authoring_calls_seen == 1
-        # Same role/inputs reuse the operational provider's idempotent cache (no second HTTP).
-        assert hits == ["authoring"]
-        assert provider.call_count == 2
+        assert recording.authoring_calls_seen == 2 and recording.finished_by_model
+        assert hits == ["authoring"] * 3
+        assert provider.call_count == 3
         assert adb_calls and "swipe" in adb_calls[-1]
 
         replay_calls: list = []
@@ -319,5 +317,5 @@ def test_rx_46_operational_mock_https_authoring_and_approved_replay(tmp_path: Pa
         assert replay.dispatch_count == 1
         assert replay_calls and "swipe" in replay_calls[-1]
         # Approved replay must not call the operational provider again.
-        assert hits == ["authoring"]
-        assert provider.call_count == 2
+        assert hits == ["authoring"] * 3
+        assert provider.call_count == 3

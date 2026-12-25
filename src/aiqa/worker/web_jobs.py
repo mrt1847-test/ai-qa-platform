@@ -8,7 +8,7 @@ from __future__ import annotations
 import binascii
 import struct
 import zlib
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable
@@ -645,16 +645,31 @@ class WebReplayHandler:
 
     def _verify_and_heal(self, observation: Observation, *, healing_enabled: bool) -> object:
         from aiqa.worker.runner import verify_and_heal_after_replay
+        from aiqa.models.broker import ModelBroker, ModelTransport
+        from aiqa.validation.web_dom import scoped_selector
 
-        broker = self.context.verify_broker
-        if broker is None:
-            raise ValueError("verify broker is required when checks are set")
+        # An unconfigured worker may compare locally but has no model grants.
+        broker = self.context.verify_broker or ModelBroker("local", (), (), ())
+        if (self.context.observe and not self.context.cancelled and observation.capture_ok
+                and observation.png and observation.dom.lstrip().startswith("<")
+                and any(c.method != "ai_visual" and scoped_selector(c.subject) for c in self.context.checks)):
+            try:
+                second = self.context.observe()
+            except (ValueError, RuntimeError, OSError):
+                second = None
+            if (second and second.capture_ok and second.platform == observation.platform == "web"
+                    and second.observation_id != observation.observation_id
+                    and second.dom == observation.dom and second.png == observation.png
+                    and not self.context.cancelled and "occluded" not in second.messages):
+                observation = replace(observation, stable_dom=True)
+            else:
+                observation = replace(observation, capture_ok=False)
         return verify_and_heal_after_replay(
             checks=self.context.checks,
             observation=observation,
             control=self.context.verify_control or _AllowVerify(),
             broker=broker,
-            transport=self.context.verify_transport or _NoTransport(),
+            transport=self.context.verify_transport or ModelTransport(),
             healing_enabled=healing_enabled,
             heal_budget_remaining=self.context.heal_budget_remaining,
             approved_failure_reason=self.context.approved_failure_reason,
@@ -678,13 +693,6 @@ class _AllowVerify:
         from aiqa.contracts.jobs import ControlDecision
 
         return ControlDecision(not late, "before_model")
-
-
-class _NoTransport:
-    calls = 0
-
-    def complete(self, check_id: str) -> str:
-        raise TimeoutError("provider is not connected")
 
 
 def register_web_handlers(

@@ -160,7 +160,7 @@ def test_rx_67_step_ack_timeline_retransmit_and_prefix(tmp_path: Path, monkeypat
         )
 
     physical = str(uuid4())
-    now = datetime(2026, 11, 5, 18, 0, tzinfo=timezone.utc)
+    now = datetime.now(timezone.utc).replace(microsecond=0)
     monkeypatch.setattr("aiqa.api.worker._server_now", lambda: now)
     with store.transaction() as connection:
         connection.execute(

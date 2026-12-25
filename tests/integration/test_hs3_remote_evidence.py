@@ -322,7 +322,7 @@ def test_private_evidence_review_approval_and_same_package_ai0_replay(recorded, 
     r = recorded
     r['store'].config = replace(r['store'].config, artifacts_dir=root)
 
-    def stored_artifact(c, project, owner_kind, owner, attempt, action, role, job):
+    def stored_artifact(c, project, owner_kind, owner, attempt, action, role, job, stored_at):
         artifact = uuid4()
         durable = publish_durable(root, project, artifact, '.png', b'private-review-PNG')
         c.execute('INSERT INTO artifact_refs(project_id,artifact_id,attempt_id,action_id) VALUES(?,?,?,?)',
@@ -331,7 +331,7 @@ def test_private_evidence_review_approval_and_same_package_ai0_replay(recorded, 
             owner_id,status,acked,custody,stored_at,owner_kind,attempt_id,action_id,role,job_id,generation)
             VALUES(?,?,?,?,?,'image/png',?,'ready',1,'stored',?,?,?,?,?,?,1)''',
                   (str(project), str(artifact), durable.object_key, durable.content_hash, durable.byte_length,
-                   owner, datetime.now(timezone.utc).isoformat(), owner_kind, attempt, action, role, job))
+                   owner, stored_at.isoformat(), owner_kind, attempt, action, role, job))
         return str(artifact), durable.content_hash
 
     original_approve = journey.approve_case
@@ -344,5 +344,5 @@ def test_private_evidence_review_approval_and_same_package_ai0_replay(recorded, 
         return original_approve(*args, **kwargs)
     monkeypatch.setattr(journey, '_artifact', stored_artifact)
     monkeypatch.setattr(journey, 'approve_case', approve_after_cache_loss)
-    journey.test_saved_source_is_approved_then_the_same_package_replays_without_actor_ai(r, tmp_path)
+    journey.run_package_journey(r, tmp_path, monkeypatch, offset=-1)
     assert len(remote.objects) == 2

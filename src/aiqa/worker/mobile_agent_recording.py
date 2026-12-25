@@ -53,7 +53,8 @@ class MobileAgentRecordingResult:
 
 class MobileAgentRecordingSession:
     """Single use. Recovery resends evidence metadata; it never restarts this session."""
-    def __init__(self,client,claim,*,driver,capture,output,expected_serial,checkpoint,allowed,secrets=(),worker_actions=50,worker_seconds=None,shared_frames=False):
+    def __init__(self,client,claim,*,driver,capture,output,expected_serial,checkpoint,allowed,secrets=(),worker_actions=50,worker_seconds=None,shared_frames=False,target_package=None):
+        self._target_package = target_package
         self._shared_frames = shared_frames
         claim=deepcopy(claim)
         if type(claim) is not dict or type(claim.get('worker_id')) is not str or not claim['worker_id'].strip():
@@ -137,14 +138,18 @@ class MobileAgentRecordingSession:
         fresh=self._read_capture('before_native_capture')
         if fresh.geometry!=before.geometry:raise ValueError('native geometry changed')
         try:
+            from aiqa.recording.mobile_agent_frames import recorded_tap_binding, recorded_scroll
             require_guarded_frame(before.png,fresh.png,action,before.dom,fresh.dom)
+            binding = recorded_tap_binding(before, fresh, action, self._target_package)
         except FrameDrift as exc:
             self._fault=exc.reason
             raise
         from aiqa.replay.readiness import readiness_condition
         event=native_event(action,before,action_id=turn.action_id,line=self._native_actions+1,
             readiness=readiness_condition(before.png,action,rotation=before.geometry.rotation),
-            post_wait_seconds=2.0)
+            post_wait_seconds=min(2.0, max(0, self.limits.element_wait_seconds-1)), target_binding=binding,
+            wait_limit_seconds=self.limits.element_wait_seconds,
+            scroll=recorded_scroll(before, fresh, action, self._target_package))
         # The driver spools capture text. The raw hierarchy belongs only to the local guard.
         identity=_physical_identity(replace(fresh,dom='',stdout=''))
         lock=GeometryLock.from_observation(self._serial,identity)

@@ -21,6 +21,7 @@ from aiqa.api.mutations import current_mutation_store
 from aiqa.api.jobs import install_jobs
 from aiqa.api.recordings import install_recordings
 from aiqa.api.reports import install_reports
+from aiqa.api.check_reviews import install_check_reviews
 from aiqa.api.resources import install_resources
 from aiqa.api.model_bindings import install_model_bindings
 from aiqa.api.secret_refs import install_secret_refs
@@ -128,6 +129,7 @@ def create_app(
     install_executions(application)
     install_case_runs(application)
     install_reports(application)
+    install_check_reviews(application)
     install_suites(application)
     install_local(application)
     application.add_api_route("/api/v1/health", health, methods=["GET"])

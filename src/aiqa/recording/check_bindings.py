@@ -1,6 +1,6 @@
 """Immutable annotations connecting logical checks to an existing native recording."""
 from __future__ import annotations
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 import re,hashlib
 
 
@@ -30,13 +30,26 @@ def _id(value):
 
 
 @dataclass(frozen=True,slots=True)
+class ProductScope:
+    container_id: str
+    identity_id: str
+    identity: str
+    ready_id: str
+    field: str
+
+
+@dataclass(frozen=True,slots=True)
 class BindingDocument:
     boundaries: tuple[tuple[str,str],...]
     targets: tuple[tuple[str,str],...]
 
+    product_scopes: tuple[tuple[str,ProductScope],...] = ()
+
     def to_document(self):
+        scopes = dict(self.product_scopes)
         return {'step_boundaries':[{'step_id':s,'after_action_id':a} for s,a in self.boundaries],
-            'check_targets':[{'check_id':c,'resource_id':r} for c,r in self.targets]}
+            'check_targets':[{'check_id':c,'resource_id':r,
+                **({'product':asdict(scopes[r])} if r in scopes else {})} for c,r in self.targets]}
 
 
 def validate_bindings(raw, *, definition,settings,action_ids):
@@ -48,12 +61,13 @@ def validate_bindings(raw, *, definition,settings,action_ids):
         if type(package) is not str or len(package)>255 or re.fullmatch(r'[A-Za-z][A-Za-z0-9_]*(?:\.[A-Za-z][A-Za-z0-9_]*)+',package) is None:raise BindingRejected('source package invalid')
         source_steps=definition.get('steps',[]);source_final=definition.get('final_expected',[])
         if type(source_steps) is not list or type(source_final) is not list or len(source_steps)>256:raise BindingRejected('source shape invalid')
-        step_ids=[];check_ids=[]
+        step_ids=[];check_ids=[];specs={}
         def checks(values):
             if type(values) is not list:raise BindingRejected('source checks invalid')
             for item in values:
                 if type(item) is not dict:raise BindingRejected('source check invalid')
                 check_ids.append(_id(item.get('id')))
+                specs[item['id']] = item
         for step in source_steps:
             if type(step) is not dict:raise BindingRejected('source step invalid')
             step_ids.append(_id(step.get('id')));checks(step.get('expected',[]))
@@ -70,13 +84,29 @@ def validate_bindings(raw, *, definition,settings,action_ids):
         ordered=tuple((step,boundaries[step]) for step in step_ids if step in boundaries)
         indices=[actions[action] for _,action in ordered]
         if indices!=sorted(indices):raise BindingRejected('logical source order must be preserved')
+        scopes = {}
         for item in raw['check_targets']:
-            if type(item) is not dict or set(item)!={'check_id','resource_id'}:raise BindingRejected('target shape invalid')
+            if type(item) is not dict or set(item) not in ({'check_id','resource_id'},{'check_id','resource_id','product'}):
+                raise BindingRejected('target shape invalid')
             check=_id(item['check_id']);resource=item['resource_id']
             if check not in check_ids or check in targets:raise BindingRejected('target check invalid')
             if type(resource) is not str or len(resource.encode('utf-8'))>512 or re.fullmatch(re.escape(package)+r':id/[A-Za-z_][A-Za-z0-9_]{0,127}',resource) is None:raise BindingRejected('target resource invalid')
+            scope = None
+            if 'product' in item:
+                scope = ProductScope(**item['product'])
+                ids = (scope.container_id, scope.identity_id, scope.ready_id, resource)
+                if (len(set(ids)) != 4 or any(type(v) is not str or len(v)>512 or
+                        not re.fullmatch(re.escape(package)+r':id/[A-Za-z_][A-Za-z0-9_]{0,127}', v) for v in ids)
+                        or not re.fullmatch(r'[A-Za-z0-9_.-]{1,80}',scope.identity)
+                        or scope.field not in {'price','name','image'} or specs[check].get('kind') != 'text'
+                        or (scope.field == 'image' and specs[check].get('expected') != 'loaded')):
+                    raise BindingRejected('invalid product scope')
+            if resource in scopes and scopes[resource] != scope:
+                raise BindingRejected('conflicting product scope')
+            scopes[resource] = scope
             targets[check]=resource
-        result=BindingDocument(ordered,tuple((check,targets[check]) for check in check_ids if check in targets))
+        result=BindingDocument(ordered,tuple((check,targets[check]) for check in check_ids if check in targets),
+            tuple(sorted((key, scope) for key,scope in scopes.items() if scope)))
         binding_document_bytes(result.to_document())
         return result
     except (TypeError,KeyError,UnicodeError,RecursionError) as exc:

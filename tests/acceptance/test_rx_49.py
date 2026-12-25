@@ -10,7 +10,7 @@ import sqlite3
 import struct
 import subprocess
 import zlib
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from uuid import UUID, uuid4
 
@@ -128,8 +128,9 @@ def seed_recording_evidence(
     attempt_id = str(uuid4())
     action_a = "action-rx49-a"
     action_b = "action-rx49-b"
-    t0 = datetime(2026, 11, 5, 8, 0, 0, tzinfo=timezone.utc).isoformat()
-    t1 = datetime(2026, 11, 5, 8, 0, 12, tzinfo=timezone.utc).isoformat()
+    end = datetime.now(timezone.utc).replace(microsecond=0)
+    t0 = (end - timedelta(seconds=12)).isoformat()
+    t1 = end.isoformat()
     with sqlite3.connect(database) as connection:
         connection.execute("PRAGMA foreign_keys=ON")
         connection.execute(

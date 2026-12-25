@@ -318,12 +318,22 @@ def place_ready(root: Path, project_id: UUID, artifact_id: UUID, suffix: str, bo
         key = f'{project_id}/{artifact_id}{suffix}'
         root.put(key, body)
         return key
-    folder = (root / str(project_id)).resolve()
+    # Resolve both paths against an existing directory. Concurrent first writers
+    # can otherwise observe different canonical parent names on Windows.
+    base = root.resolve()
+    folder = base / str(project_id)
+    if folder.parent != base:
+        raise ArtifactRejected("object key leaves the artifact root")
+    folder.mkdir(parents=True, exist_ok=True)
+    if folder.resolve(strict=True) != folder:
+        raise ArtifactRejected("object key leaves the artifact root")
     destination = (folder / f"{artifact_id}{suffix}").resolve()
     if destination.parent != folder:
         raise ArtifactRejected("object key leaves the artifact root")
     staging = folder / 'tmp'
-    staging.mkdir(parents=True, exist_ok=True)
+    staging.mkdir(exist_ok=True)
+    if staging.resolve(strict=True) != staging:
+        raise ArtifactRejected("staging directory leaves the artifact root")
     temporary = None
     try:
         with NamedTemporaryFile(dir=staging, prefix=f'{artifact_id}.', suffix=suffix+'.partial', delete=False) as handle:

@@ -190,15 +190,8 @@ def test_xml_box_only_persists_for_the_same_image_and_approved_resource(replay):
     from aiqa.store.replay_check_results import persist_replay_check_results
     item = coverage(replay)
     with replay['r']['store'].transaction() as c:
-        artifact = str(uuid4())
-        digest = 'sha256:' + 'a'*64
-        c.execute("INSERT INTO artifact_refs(project_id,artifact_id,attempt_id,action_id) VALUES(?,?,?,'runtime-2')",
-                  (str(replay['finish'].project_id),artifact,str(replay['finish'].attempt_id)))
-        c.execute("""INSERT INTO artifact_objects(project_id,artifact_id,object_key,content_hash,byte_length,
-            media_type,owner_id,status,acked,custody,stored_at,owner_kind,attempt_id,action_id,role,job_id,generation)
-            SELECT project_id,?,?,?,byte_length,'image/png',owner_id,status,acked,custody,stored_at,owner_kind,
-            attempt_id,action_id,role,job_id,generation FROM artifact_objects
-            WHERE action_id='runtime-2' AND role='after'""", (artifact,artifact,digest))
+        digest = c.execute("""SELECT content_hash FROM artifact_objects
+            WHERE action_id='runtime-2' AND role='after' AND media_type='image/png'""").fetchone()[0]
         item['result']['sanitized_observed'] = json.dumps(
             dict(source='xml', image_hash=digest, bounds=[20,40,80,130],size=[100,200]))
         persist_replay_check_results(c, replace(replay['finish'],check_results=(item,)))

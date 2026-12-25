@@ -1145,6 +1145,7 @@ def case_review_page(project_id: str, case_id: str, request: Request) -> HTMLRes
     revoke = None
     offline_gate = None
     selected_version=None
+    replay_permissions_view = ()
     version_uuid=None
     selected = request.query_params.get('entry', '')
     selection = None
@@ -1174,6 +1175,8 @@ def case_review_page(project_id: str, case_id: str, request: Request) -> HTMLRes
                         except ValueError:
                             version_uuid = None
                         if version_uuid is not None:
+                            from aiqa.recording.review_manifest import replay_permissions
+                            replay_permissions_view = replay_permissions(connection, project, parsed, version_uuid)
                             readiness = load_review_readiness(connection, project, version_uuid)
                             board = review_board(connection, project, parsed, version_uuid)
                             from aiqa.web.review_context import review_candidates
@@ -1218,6 +1221,7 @@ def case_review_page(project_id: str, case_id: str, request: Request) -> HTMLRes
         {
             "notice": notice,
             "selected_version_id":selected_version,
+            "replay_permissions": replay_permissions_view,
             "board": board,
             "readiness": readiness,
             "protection": protection,

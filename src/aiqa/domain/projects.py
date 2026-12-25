@@ -37,6 +37,8 @@ MEMBERSHIP_ROLES = frozenset({"viewer", "operator", "admin"})
 CAPABILITY_ROLES = {
     "project_view": frozenset({"viewer", "operator", "admin"}),
     "evidence_download": frozenset({"viewer", "operator", "admin"}),
+    "check_review": frozenset({"operator", "admin"}),
+    "step_templates": frozenset({"operator", "admin"}),
     "approve": frozenset({"admin"}),
     "worker_manage": frozenset({"admin"}),
 }

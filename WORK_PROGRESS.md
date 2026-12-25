@@ -1,12 +1,28 @@
-# AI QA 플랫폼 작업 진행표 v0.8
+# AI QA 플랫폼 작업 진행표 v0.9
 
-> **2026-12-25 회귀 품질 계획**  [설계와 수용 범위](docs/superpowers/plans/2026-12-25-qa-reliability.md) · [실행 큐](NEXT_ACTION.md) · [12월 25일 실패 비교](docs/validation/tasks/REGRESSION_BASELINE_2026-12-25.md). 새 카드는 계획 단계다. 기존 제품·실환경 완료 수와 분리하며, 현재 순서와 차단 해소는 실행 큐에서 관리한다.
+## 2026-12-26 개발 현황
+
+현재 품질 개선 계획은 **42개 중 23개 완료(54.8%)**다. 다음 작업은 [QS-01 공통 단계 정의 저장](NEXT_ACTION.md#current)이다. 아래 수치는 네 품질 계획서의 상위 체크 항목만 센다. 기존 W 작업과 세부 수정 건수, 실험 횟수는 합산하지 않는다.
+
+| 영역 | 완료 / 전체 | 진행 상태 |
+|---|---:|---|
+| 회귀 복구 QR | 8 / 9 | QR-01~08 로컬 완료. QR-09 동일 커밋 검증 대기 |
+| 판정 신뢰성 QA | 5 / 7 | [QA-05 독립 검수](docs/validation/tasks/QA-05.md) 로컬 완료. 복합 조건 검증 대기 |
+| 측정 QB | 3 / 4 | 합성 표본·판정 오류 집계와 [반복 실행 보고서](docs/validation/tasks/QB-03.md) 완료. 실서비스 측정 대기 |
+| 재생 안정성 QP | 7 / 9 | [QP-01~07](docs/validation/tasks/QP-01-07.md) 로컬 완료. 치유 정책과 이력 개선 대기 |
+| 실무 생산성 QS·QM·QD·QF·QW | 0 / 13 | 공통 단계 재사용·모듈 분리·데이터·실패 분석·Web 개선 예정 |
+
+**검증과 배포**  QA-05 착수 전 로컬 Python 2,145건과 Node 69건이 통과했다. QA-05에서 검수 기능 3건, 브라우저 조작 1건, PostgreSQL 22건을 확인했다. 이전 검사와 겹치는 항목이 있어 합산하지 않는다. 마지막으로 확인한 Fly 배포는 `01607e5`다. 독립 검수용 DB 변경은 운영 환경에 적용하지 않았다.
+
+> **2026-12-25 회귀 품질 계획**  [설계와 수용 범위](docs/superpowers/plans/2026-12-25-qa-reliability.md) · [실행 큐](NEXT_ACTION.md) · [12월 25일 실패 비교](docs/validation/tasks/REGRESSION_BASELINE_2026-12-25.md). 기존 제품·실환경 완료 수와 분리하며, 현재 순서와 차단 해소는 실행 큐에서 관리한다.
+
+> **녹화 워커**  [HS-5 접속 기록](docs/validation/tasks/HS-5.md). `01607e5` Fly 배포 후 Android QA에서 AOS16 연결과 녹화 준비 링크를 확인했다. 영상 부하와 HS-6 녹화·승인·재생 실측은 남아 있다.
 
 | 작업 묶음 | 계획 상태와 완료 증거 |
 |---|---|
-| [필수 회귀](docs/managed-pc/QUALITY_BASELINE.md) | QR-01~09. 테스트 ID별 원인과 정상화 결과, 필수 모음 통과 기록 |
-| [판정과 측정](docs/managed-pc/QUALITY_ASSERTIONS.md) | QA-01~07, QB-01~03. 근거 없는 PASS 차단, 결함군 결과와 판정 가능 비율. QB-04 실측은 별도 |
-| [재생과 동적 UI](docs/managed-pc/QUALITY_REPLAY.md) | QP-01~09. 실제 입력·재전송·모델 호출 수, 중단 근거와 승인본 불변 확인 |
+| [필수 회귀](docs/managed-pc/QUALITY_BASELINE.md) | [기존 35건](docs/validation/tasks/QR-35.md) 포함 QA-05 착수 전 전체 2,145건 통과, 실패·오류·건너뜀 0건. Node 69건 별도 통과. 보존 경계·증적·격리 및 [CI 검사](docs/validation/tasks/QR-08.md) 로컬 검증 완료. QR-09는 동일 커밋 기준 마감 대기 |
+| [판정과 측정](docs/managed-pc/QUALITY_ASSERTIONS.md) | [QA-01](docs/validation/tasks/QA-01.md) 근거 없는 성공 차단, [QA-02~04](docs/validation/tasks/QA-02-04.md) 근거 결합·구조 비교·상품별 검증, [QA-05](docs/validation/tasks/QA-05.md) 사람의 판단을 먼저 저장한 뒤 자동 판정과 비교, [QB-01](docs/validation/tasks/QB-01.md) 합성 화면 6종과 [QB-02](docs/validation/tasks/QB-02.md) 오판 보고서 로컬 검증. 실서비스 측정은 QB-04 |
+| [재생과 동적 UI](docs/managed-pc/QUALITY_REPLAY.md) | 새 녹화의 요소 이동 허용 범위와 대기 상한을 고정했다. 모의 Android에서 이동한 대상의 OFF 시범 입력 1회, 재생 AI 호출 0회. 실제 앱은 HS-6에서 확인 |
 | [실무 생산성](docs/managed-pc/QUALITY_PRODUCTIVITY.md) | QS-01~05, QM·QD·QF·QW 각 01~02. 버전 영향과 선택 반영, 데이터 격리·분류·Web 결과 |
 
 > **개인 개발 배포**  `master`에 [Fly.io GitHub 배포 설정](docs/managed-pc/FLY_GITHUB_SETUP.md)을 추가했다. 초기 프록시 확인과 로그인 서버를 분리했다. 유휴 정지와 요청 시 시작을 설정했으며 실제 계정 수용은 [HS-4](docs/validation/tasks/HS-4.md)에서 추적한다.
@@ -145,15 +161,15 @@ RX87 B2.3b1 [검증 연결 저장/API](docs/validation/tasks/RX-87-B2-CHECK-BIND
 
 [검증 연결](docs/validation/tasks/RX-87-VERIFIER-BINDING.md): AI 화면 검증은 연결이 없으면 저장 요청 전에 거절된다. 설정 검사 3pass. RX-21·RX-23·RX-24는 시작하지 않는다.
 
-## 1. 현재 상태
+## 1. 기존 W 계획의 진행 현황
 
 | 구분 | 상태 |
 |---|---|
 | 기존 source 조사 | W01-01 complete, [인계](docs/validation/tasks/W01-01.md)/코드 보존 |
 | 외부 대기 | W01-02 blocked, [VM 근거](docs/validation/tasks/W01-02.md) 보존 |
 | 제품 최소 앱 | W00 완료(상세4/4). 엔진·VM·USB 검증은 아님 |
-| 상위 작업 | **완료6 / 33 W** |
-| 상세 작업 | **완료126 / 163** |
+| 기존 W 상위 작업 | **완료6 / 33 W** |
+| 기존 W 상세 작업 | **완료126 / 163** |
 | 실행 지시 대상 | [NEXT_ACTION Current](NEXT_ACTION.md#current) |
 | 이후 후보 | [NEXT_ACTION Next](NEXT_ACTION.md#next) |
 | 실제 engine/DB/회귀 합격 | source 조사와 구별, 해당 live/통합 gate 근거 필요 |
@@ -161,7 +177,7 @@ RX87 B2.3b1 [검증 연결 저장/API](docs/validation/tasks/RX-87-B2-CHECK-BIND
 W00-01–04와 W00 상위, W04-01–04와 W04 상위, W05·W06·W08·W10 상위가 완료되어 있다. W01-01 완료 인계, W01-02 차단 인계, 원본 SOURCE는 유지한다.
 [v0.7 변경 전 보관본](docs/history/v0.7-before-bootstrap/WORK_PROGRESS.md)에 기존 상태와 계획을 보관했다.
 
-## 2. 영역과 진행
+## 2. 기존 W 영역과 진행
 
 아래는 영역 요약이며 전체 직렬 순서가 아니다. W00부터 시작하고 직접 선행/환경이 준비된 후보를 큐가 선택한다.
 

@@ -43,14 +43,15 @@ def ux_app():
 class VisualProvider(FixtureProviderHttp):
     def __init__(self):
         super().__init__()
-        self.reply = '{"status":"satisfied","reason":"expected visible"}'
+        self.reply = None
         self.after = None
 
     def complete(self, **kwargs):
         receipt = super().complete(**kwargs)
         if self.after:
             self.after()
-        return ProviderHttpResult(self.reply, receipt.provider_request_id, 200, kwargs['model'])
+        content = receipt.content if self.reply is None else self.reply
+        return ProviderHttpResult(content, receipt.provider_request_id, 200, kwargs['model'])
 
 
 def post(f, body=None, key='evaluate'):
@@ -132,6 +133,49 @@ def visual_job(ux_app, monkeypatch, request):
         'action_id':action,'check_id':'final','artifact_id':committed['artifact_ids'][0], 'image_hash':digest,
         'geometry':asdict(observation.geometry),'captured_at':observation.captured_at}
     return {**r,'database':database,'provider':provider,'resolver':resolver,'token':token,'job':job,'payload':payload}
+
+
+@pytest.mark.parametrize('finding', [None, 'empty', 'obscured', 'loading', 'ambiguous', 'differs'])
+def test_unsubstantiated_success_is_saved_as_unknown(visual_job, finding):
+    f = visual_job
+    reply = {'status': 'satisfied'}
+    if finding:
+        reply['evidence'] = [] if finding == 'empty' else [
+            {'subject': 'visible', 'finding': value, 'bounds': [1, 2, 300, 400]}
+            for value in ('matches', finding)]
+    f['provider'].reply = json.dumps(reply)
+    result = post(f).json()['result']
+    assert result['status'] == 'unknown'
+    assert result['reason'] == 'ai_visual_insufficient_evidence'
+    assert post(f).json()['result'] == result
+    assert f['provider'].call_count == 1
+    with f['store'].transaction() as c:
+        row = c.execute('SELECT status,reason FROM check_results WHERE attempt_id=?',
+                        (f['job']['attempt_id'],)).fetchone()
+        assert tuple(row) == ('unknown', result['reason'])
+
+
+@pytest.mark.parametrize('expected,finding,extra,ok', [
+    ('product 12', 'matches', {'bounds': None}, False),
+    ('product 12', 'matches', {'subject': '12'}, False),
+    ('product 12', 'visible', {}, False),
+    ('product 12', 'matches', {'bounds': [0, 0, 1001, 100]}, False),
+    ('product 12', 'matches', {}, True),
+    ('visible=false', 'matches', {}, False),
+    ('banner visible=false', 'absent', {'bounds': None}, False),
+    ('banner visible=false', 'absent', {'bounds': None, 'search_bounds': [0,0,500,500], 'complete': True}, False),
+    ('banner visible=false', 'absent', {'bounds': None, 'search_bounds': [0,0,1000,1000], 'complete': False}, False),
+    ('banner visible=false', 'absent', {'bounds': None, 'search_bounds': [0,0,1000,1000], 'complete': True}, True),
+])
+def test_visual_support_requires_location_or_complete_absence_search(expected, finding, extra, ok):
+    from types import SimpleNamespace
+    from aiqa.models.replay_verification import _result
+    evaluation = SimpleNamespace(check_id='c', action_id='a', image_hash='digest')
+    grant = SimpleNamespace(expected=expected, kind='state' if expected.endswith('visible=false') else 'text', method='ai_visual')
+    fact = dict(subject=expected, finding=finding, bounds=[1, 2, 300, 400])
+    reply = json.dumps(dict(status='satisfied', evidence=[{**fact, **extra}]))
+    result = _result(evaluation, grant, reply, 'call')
+    assert result['status'] == ('satisfied' if ok else 'unknown')
 
 
 def test_visual_evaluation_uses_saved_expected_image_and_durable_idempotency(visual_job):

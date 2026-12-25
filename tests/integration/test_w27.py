@@ -20,10 +20,10 @@ def test_w27_04(tmp_path: Path) -> None:
             index_path=root / "docs" / "execution" / "TASK_INDEX.json",
         )
     )
-    (root / "docs" / "validation" / "metadata-load.md").write_text(
-        render_metadata_load(report),
-        encoding="utf-8",
-    )
+    output = tmp_path / "metadata-load.md"
+    output.write_text(render_metadata_load(report), encoding="utf-8")
+    rendered = output.read_text(encoding="utf-8")
+    assert str(report.items) in rendered and str(report.actions) in rendered
     observed = {
         "items": report.items,
         "actions": report.actions,

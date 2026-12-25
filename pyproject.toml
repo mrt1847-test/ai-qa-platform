@@ -20,6 +20,8 @@ hosted = ["psycopg[binary]>=3.2,<4", "psycopg-pool>=3.2,<4", "httpx", "PyJWT[cry
 dev = [
     "Pillow>=11,<13",
     "pytest",
+    "pytest-xdist>=3.6,<4",
+    "websockets>=14",
     "httpx",
     "PyJWT[crypto]>=2.10,<3",
 ]

@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import sqlite3
 from collections.abc import Iterator
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from contextvars import ContextVar
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -303,6 +303,7 @@ def save_case_revision(
     case_id: UUID,
     revision: CaseRevisionInput,
     expected_head: UUID | None,
+    *, transaction=None,
 ) -> CaseVersionView:
     if actor.project_scope is None:
         raise CaseNotFound("case was not found")
@@ -316,7 +317,7 @@ def save_case_revision(
     ensure_projection_tables(store._connection)
     version_id = uuid4()
     readiness = _readiness(revision.definition)
-    with store.transaction() as connection:
+    with (store.transaction() if transaction is None else nullcontext(transaction)) as connection:
         case_row = connection.execute(
             """
             SELECT next_revision, latest_draft_version_id, lock_version
@@ -476,11 +477,11 @@ def apply_step_edit(actor: Actor, case_id: UUID, command: StepEditCommand) -> tu
 
 
 def _stored_definition(
-    actor: Actor, case_id: UUID
+    actor: Actor, case_id: UUID, *, transaction=None
 ) -> tuple[CaseDefinition, UUID, CaseSettings, tuple[dict[str, object], ...]] | None:
     if actor.project_scope is None:
         raise CaseNotFound("case was not found")
-    with _bound_store().transaction() as connection:
+    with (_bound_store().transaction() if transaction is None else nullcontext(transaction)) as connection:
         row = connection.execute(
             """
             SELECT latest_draft_version_id

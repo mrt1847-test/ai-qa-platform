@@ -93,23 +93,22 @@ async def _report(
             (project_a, token_a, "busy", "pixel-a"),
             (project_b, token_b, "busy", "pixel-b"),
         ):
-            response = await client.post(
-                "/api/v1/worker/inventory",
-                headers={"Authorization": f"Bearer {token}", "Idempotency-Key": f"{state}-{name}"},
-                json={
-                    "project_id": str(project_id),
-                    "native_id": serial,
-                    "target_kind": "android",
-                    "state": state,
-                    "os_build": "test-build",
-                    "geometry": '{"width": 100, "height": 200}',
-                    "permissions": "[]",
-                    "ime": "none",
-                    "observed_at": "2026-11-01T00:00:00+00:00",
-                    "display_name": name,
-                    "raw_handle": secret,
-                },
-            )
+            payload = {
+                "project_id": str(project_id),
+                "native_id": serial,
+                "target_kind": "android",
+                "state": state,
+                "os_build": "test-build",
+                "geometry": '{"width": 100, "height": 200}',
+                "permissions": "[]",
+                "ime": "none",
+                "observed_at": "2026-11-01T00:00:00+00:00",
+                "display_name": name,
+            }
+            headers = {"Authorization": f"Bearer {token}", "Idempotency-Key": f"{state}-{name}"}
+            rejected = await client.post("/api/v1/worker/inventory", headers={**headers, "Idempotency-Key": f"raw-{state}-{name}"}, json={**payload, "raw_handle": secret})
+            assert rejected.status_code == 422 and secret not in rejected.text
+            response = await client.post("/api/v1/worker/inventory", headers=headers, json=payload)
             assert response.status_code == 200, response.text
             bodies.append(response.text)
     return bodies

@@ -144,10 +144,38 @@ def _definition() -> dict[str, object]:
     }
 
 
+def _install_visual_fixture(app, store, actor, project_id):
+    """Use the real server verification grant with an in-memory fixture provider."""
+    from dataclasses import replace
+    from aiqa.models.broker import ServerModelGateway
+    from aiqa.models.provider_http import FixtureProviderHttp
+    from aiqa.security.secrets import MemorySecretBackend, bind_secret_store, build_server_secret_resolver
+    from aiqa.store.models import SecretInput
+
+    app.state.settings = replace(app.state.settings, model_price_mode='estimate')
+    resolver = build_server_secret_resolver(app.state.settings, backend=MemorySecretBackend())
+    app.state.secret_resolver = resolver
+    with bind_secret_store(store):
+        secret = resolver.put(actor, SecretInput(value="synthetic-visual-fixture", name="visual"))
+    app.state.model_gateway = ServerModelGateway(provider=FixtureProviderHttp(), resolver=resolver)
+    with store.transaction() as db:
+        db.execute("INSERT INTO model_bindings(project_id,binding_id,name,next_revision,latest_revision_id) "
+                   "VALUES (?, 'visual-test', '검증', 2, 'visual-rev')", (project_id,))
+        db.execute("""INSERT INTO binding_revisions (
+            project_id, binding_id, revision_id, revision, role, provider, endpoint_kind,
+            endpoint, model, key_ref_id, key_revision, prompt_hash, tariff_id,
+            compatibility_status, content_hash, actor_id, created_at
+        ) VALUES (?, 'visual-test','visual-rev',1,'verification','fixture','loopback',
+            'http://127.0.0.1','visual-model',?,?,'prompt','tariff','compatible',
+            'visual-hash',?,?)""", (project_id, str(secret.ref_id), secret.revision,
+                                     str(actor.actor_id), datetime.now(timezone.utc).isoformat()))
+
+
 def _settings() -> dict[str, object]:
     return {
         "target_kind": "android",
         "android_package": "com.example.app",
+        "verifier_bindings": [{"method":"ai_visual","binding_id":"visual-test","role":"verification","allow_unknown_supplement":False}],
         "limits": {"timeout_seconds": 60, "max_actions": 20, "budget": "1", "currency": "USD"},
     }
 
@@ -252,6 +280,7 @@ def test_rx_71_browser_recording_trial_approve_suite_regression(tmp_path: Path, 
         )
         from authoring_metadata_support import seed_authoring_key_metadata
         seed_authoring_key_metadata(connection,project_id)
+    _install_visual_fixture(app, store, actor, project_id)
     artifacts_dir = store.config.artifacts_dir
     store.close()
 
@@ -304,8 +333,8 @@ def test_rx_71_browser_recording_trial_approve_suite_regression(tmp_path: Path, 
         replay_calls.append(tuple(argv))
         return subprocess.CompletedProcess(list(argv), 0, b"", b"")
 
-    trial_before = _observation(fill=b"\x10\x20\x30", captured_at="2026-11-06T09:10:01+00:00")
-    trial_after = _observation(fill=b"\x30\x20\x10", captured_at="2026-11-06T09:10:02+00:00")
+    trial_before = _observation(fill=b"\x10\x20\x30", captured_at=datetime.now(timezone.utc).isoformat())
+    trial_after = _observation(fill=b"\x30\x20\x10", captured_at=datetime.now(timezone.utc).isoformat())
     replay = AndroidReplayHandler(
         adapter=MobileAgentAndroidAdapter(),
         driver=AndroidDeterministicDriver(
@@ -319,6 +348,7 @@ def test_rx_71_browser_recording_trial_approve_suite_regression(tmp_path: Path, 
         journal=DispatchJournal(tmp_path / "replay-journal.jsonl"),
         spool=EvidenceSpool(tmp_path / "replay-evidence"),
         context=AndroidReplayContext(
+            require_case_context=True,
             expected_serial=_SERIAL,
             approved_digest="",
             approved_plan="",
@@ -351,6 +381,7 @@ def test_rx_71_browser_recording_trial_approve_suite_regression(tmp_path: Path, 
         )
         with WorkerHttpClient(client_settings, transport=transport) as client:
             client.heartbeat(_BOOT)
+            replay.context.verification_client = client
             if purpose=='recording':
                 capability_store=app.state.open_store()
                 try:

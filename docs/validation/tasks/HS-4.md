@@ -33,3 +33,10 @@ fresh review에서 Linux winreg import, OIDC browser correlation/느린 HTTP, en
 ## 정확한 재개 조건
 
 개인용 GitHub 배포 안내 1~4단계를 진행한다. 실제 Linux import/protocol load, Postgres TLS/role, private bucket, observed proxy의 HTTPS, 실계정 로그인과 Secure cookie, 로그아웃을 확인해 이 파일에 환경·시각·증거를 추가한다. 단위 검사나 TCP health를 이 수용의 PASS로 바꾸지 않는다. HS-2/3/4 코드를 다시 구현할 필요는 없다.
+
+## 2026-12-26 01:42~01:47 KST · 도쿄 운영 확인
+
+- Fly 대시보드의 [배포 2547120](https://fly.io/apps/ai-qa-platform/deployments/2547120/deploy)에서 v11 완료, NRT, 소스 `5bd28b8`을 확인했다. 로컬 HEAD `17e76a4`의 차이는 테스트 두 파일이며 미커밋 제품 변경은 배포되지 않았다.
+- 현재 PC에서 HTTPS GET `/api/v1/health` 200 및 API ok 0.198초, `/ui/login` 200 0.140초를 관측했다. 실행 중 단일 표본이며 인증 처리 시간이나 콜드 스타트가 아니다.
+- Supabase의 새 AIQA Tokyo 프로젝트(ap-northeast-1)에서 기존 Auth 사용자의 존재와 aiqa 스키마의 Android QA 프로젝트, 활성 admin 멤버십, Storage private-evidence의 Public bucket 꺼짐을 확인했다. 이전 아일랜드 프로젝트를 변경하지 않았다.
+- Chrome 서비스 페이지는 로그인 화면이다. 인증된 프로젝트 접근과 로그아웃, 유휴 재기동은 이번에 확인하지 않았다. 기존 워커를 중지해 강제 정지시키지 않는다.

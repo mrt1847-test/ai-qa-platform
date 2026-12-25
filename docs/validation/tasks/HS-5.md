@@ -30,3 +30,10 @@
 - UI 반영 후 `python -B -m pytest -q tests/acceptance/test_rx_28.py tests/acceptance/test_managed_pc_availability_ui.py tests/integration/test_live_video_api.py` 7개와 `node --test tests/web/pc_availability.test.cjs tests/web/live_video.test.cjs` 11개 통과. 별도 Chrome 로컬 테스트에서 빠른 두 번 클릭에 발급 요청 1회, 10초 간격 기기 조회 1회씩 확인했다. 임시 DB와 서버는 정리했다.
 - 12/25 22시대에 원격 master의 `01607e5`를 Fly의 기존 앱에 배포해 성공 화면을 확인했다. 로그인된 Android QA에서 실행 환경을 열고 AOS16 기기 준비, 실행 PC 연결됨, 녹화 준비 링크를 확인했다. 연결 기준 45초가 지난 뒤 페이지를 다시 불러와도 준비 상태였고 프로젝트 개요로 복귀했다. 이는 관찰 시점의 연결 증거다. 전 구간 보고 지연 상한을 측정하지 않았다.
 - 운영 등록 코드를 다시 발급하지 않았다. 중복 방지는 로컬 이중 클릭 1회 발급으로 검증했다. 운영에서 다음 정상 등록 때 요청 수를 확인한다. 실시간 영상은 별도 부하 검증 후 활성화한다. 실제 AI 녹화·승인·재생은 HS-6, Web guest는 RX-22/24에서 추적한다.
+
+## 2026-12-26 01:44~01:45 KST · 도쿄 이관 후 실제 확인
+
+- 로컬 PC에 워커 프로세스가 실행 중이었다. `adb devices -l`에서 emulator-5554 device, AVD 이름 AOS16, sys.boot_completed=1을 확인했다. 선택 앱 com.ebay.kr.gmarket이 설치되어 있다.
+- 도쿄 DB의 worker_presence.last_seen은 01:44:05, resource_inventory의 관찰은 01:45:21에 ready였다. 서버의 새 DB에 실제 워커 보고가 도달한다. 재등록·중복 기동·초기화·프로세스 중지 없음.
+- 02:01 KST 도쿄 DB의 worker_tokens 발급 이력 2건은 모두 `recording`이었다. `trial`과 `regression`은 각 0건이다. 두 녹화용 발급 건의 만료 예정 시각은 12월 26일 21:29와 21:51 KST다. 발급 건수로 활성 워커 수나 취소 여부를 판단하지 않는다.
+- 다음 녹화 전 현재 워커의 접속과 기기 상태를 확인한다. [목적 전환 절차](../../managed-pc/FLY_HOSTED_RUNBOOK.md#4-android-워커-등록)에 따라 녹화 종료·자원 반환 후 같은 워커에 시범용 권한을 사용한다. 사람 승인 뒤 정식 재생용으로 전환한다. 이번 조회에서 발급·취소·중지는 수행하지 않았다. 영상 부하는 별도로 확인한다.

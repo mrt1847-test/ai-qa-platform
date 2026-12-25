@@ -1,5 +1,11 @@
 # 실환경 수용 재개 조건 보고
 
+2026-12-26 · [실행 순서](../../../NEXT_ACTION.md#current) · [현재 서버 수용](RX-21.md)
+
+Fly·Supabase·현재 PC 워커의 연결은 확인했다. RX-21은 진행 중이며 RX-22의 지원 Web VM 조건은 Web에 한정한다. RX-23의 모델 참조와 권한은 [HS-5](HS-5.md)·[HS-6](HS-6.md)에서 단계별로 확인한다. RX-24~27·29의 시험 자원·비용·중단 허용 조건은 해당 검증에서만 적용한다. [실환경 계획](../../managed-pc/ACCEPTANCE_TASKS.md)의 `tests/operational` 경로는 생성 예정이며 현재 실행 명령으로 사용할 수 없다. 자동 검사 전에도 허가된 수동 관찰을 기록한다.
+
+## 2026-11-06 이력
+
 2026-11-06 후속 코드 대조에서 로컬 구현 공백을 확인했다. 아래의 후보 없음 판단은 [완료 경로 근거](../reviews/2026-11-06-completion-gaps.md)로 갱신됐다. 현재 큐는 RX-72~78이며 아래 환경 조건은 실제 최종 수용에만 적용한다.
 
 2026-11-06 (Asia/Seoul) · [NEXT_ACTION](../../../NEXT_ACTION.md) Current가 로컬 구현 후보 없음으로 유지된다. [ENTRY_COMPLETION_TASKS](../../managed-pc/ENTRY_COMPLETION_TASKS.md) RX-63~71 완료 인계(9/9)와 `feature_implementation` 잔여 0을 재확인했다.

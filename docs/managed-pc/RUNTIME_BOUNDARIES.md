@@ -1,6 +1,6 @@
 # 등록 실행 PC와 독립 관리 서버 구현 경계
 
-2026-11-03 · [확정 배치](../superpowers/specs/2026-11-02-managed-pc-execution-design.md) · [실행 큐](../../NEXT_ACTION.md) · [카드 색인](IMPLEMENTATION_TASKS.json)
+2026-12-26 · [현재 배치](../superpowers/specs/2026-11-20-render-supabase-worker-design.md) · [초기 설계](../superpowers/specs/2026-11-02-managed-pc-execution-design.md) · [실행 큐](../../NEXT_ACTION.md) · [카드 색인](IMPLEMENTATION_TASKS.json)
 
 현재 PC를 첫 실행 자원으로 등록한다. 독립 관리 서버가 로그인, job/lease, DB, 증거, 검토와 승인을 소유한다. 접속 PC는 브라우저에서 이 서버에 접속한다. 실행 PC의 워커는 HTTPS outbound로 제어와 증거를 교환하고 자신에게 연결된 Android 또는 격리 브라우저만 사용한다.
 
@@ -24,7 +24,7 @@
 
 ## 서버 프로필과 보안 결정
 
-- 첫 운영 검증 후보는 **실행 PC와 별개의 Windows 관리 호스트**, 서비스 전용 계정, 로컬 영속 SQLite와 artifact 디스크, HTTPS reverse proxy, OIDC 로그인이다. 첫 버전은 DB writer 프로세스 한 개로 제한한다. 호스팅 상품, 공개 범위, DNS, IdP, 인증서, Web VM 제품은 실환경 확인 때 확정한다.
+현재 관리 서버는 Fly 도쿄 HTTPS이고 Supabase AIQA Tokyo의 이메일 인증·Postgres·비공개 Storage를 사용한다. 운영 설정은 [Fly 절차](FLY_HOSTED_RUNBOOK.md)와 [비밀 관리](HOSTED_SECRETS.md)를 따른다. Windows 서비스 계정·Credential Manager·SQLite 백업 내용은 기존 자체 호스팅 프로필에서만 적용한다.
 - 사용자 로그인과 워커 인증을 분리한다. 서버가 사용자 프로젝트 멤버십과 역할을 검사한다. 워커는 짧은 등록 코드와 폐기 가능한 프로젝트·worker 범위의 bearer를 사용한다. worker 프로세스는 공유 DB나 관리 파일 경로 대신 인증 HTTP만 사용한다. [OIDC Core](https://openid.net/specs/openid-connect-core-1_0.html) · [RFC 6750](https://www.rfc-editor.org/rfc/rfc6750)
 - 모델 provider 자격증명은 관리 서버 계정에서 해석한다. Android/Web 워커와 생성 코드에는 모델 key를 주지 않는다. 실제 대상의 테스트 비밀 입력이 필요하면 기존 SecretRef·행동 허용 범위와 전후 픽셀 정제 gate를 적용한다. 서비스 재시작 후의 Credential Manager 읽기는 실제 서비스 계정으로 검증한다. [Windows CredWriteW](https://learn.microsoft.com/en-us/windows/win32/api/wincred/nf-wincred-credwritew)
 - SQLite snapshot과 artifact manifest를 같은 백업 세대로 검증한다. 저장 서버를 복원한 뒤 증거 무결성, 검토와 승인, 구 worker 자동 실행 차단을 확인한다. 백업에는 비밀 참조와 재연결 절차를 남긴다. [SQLite Backup API](https://sqlite.org/backup.html)
@@ -49,7 +49,7 @@
 ## 실행과 완료 기준
 
 - NEXT_ACTION이 순서를 단독 소유한다. 원래 W·AD/UX·PC와 새 RX 색인을 ID로 합쳐 직접 선행이 완료되고 인계 파일이 있는 항목만 고려한다. 알려진 미가용 환경 또는 작업 승인이 필요한 카드는 대기에 둔다. core 작업과 UX 독립 후보를 계속 선택할 수 있다.
-- RX-21~27, RX-29의 실제 환경 조건은 색인에 명시한다. 현재 독립 서버/운영 인증, Web VM, 운영 모델 키, 두 워커 경합 환경의 준비는 확인되지 않았다. 설치·배포·실제 모델 과금·전원/네트워크 차단은 해당 카드 실행 시 허용 범위를 확인한다. 운영 검증은 전용 테스트 계정·자원·케이스에만 한정한다.
+- RX-21~27, RX-29의 실제 환경 조건은 색인에 명시한다. Fly·Supabase와 현재 PC의 연결은 [확인했다](../validation/tasks/RX-21.md). 인증된 접속·운영 모델 연결·Web VM·경합은 각 항목에서 확인한다. 설치·배포·실제 모델 과금·전원/네트워크 차단은 해당 카드 실행 시 허용 범위를 확인한다. 운영 검증은 전용 테스트 계정·자원·케이스에만 한정한다.
 - core 카드는 임시 DB/fixture/무작동 handler로 시험할 수 있다. UI 카드는 실제 브라우저의 키보드와 오류 경로도 확인한다. 실환경 카드는 필요한 실제 환경 증거가 있어야 완료된다. `docs/validation/tasks/<ID>.md`에 명령, 결과, 수정 파일, 인터페이스, 제약과 다음 소비자가 확인할 증거를 남긴다. 기존 W/AD 상태와 RX 상태는 별도로 추적한다.
 
 

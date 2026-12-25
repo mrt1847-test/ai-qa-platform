@@ -2,39 +2,41 @@
 
 ## 2026-12-26 개발 현황
 
-현재 품질 개선 계획은 **42개 중 23개 완료(54.8%)**다. 다음 작업은 [QS-01 공통 단계 정의 저장](NEXT_ACTION.md#current)이다. 아래 수치는 네 품질 계획서의 상위 체크 항목만 센다. 기존 W 작업과 세부 수정 건수, 실험 횟수는 합산하지 않는다.
+현재 품질 개선 계획은 **42개 중 41개 완료(97.6%)**다. [HS-4~6 및 RX-21·23 실환경 검증](NEXT_ACTION.md#current)을 진행한다. 품질 계획에서 남은 카드는 실서비스 벤치마크 QB-04다. 아래 수치는 네 품질 계획서의 상위 체크 항목만 센다. 기존 W 작업과 세부 수정 건수, 실험 횟수는 합산하지 않는다.
 
 | 영역 | 완료 / 전체 | 진행 상태 |
 |---|---:|---|
-| 회귀 복구 QR | 8 / 9 | QR-01~08 로컬 완료. QR-09 동일 커밋 검증 대기 |
-| 판정 신뢰성 QA | 5 / 7 | [QA-05 독립 검수](docs/validation/tasks/QA-05.md) 로컬 완료. 복합 조건 검증 대기 |
-| 측정 QB | 3 / 4 | 합성 표본·판정 오류 집계와 [반복 실행 보고서](docs/validation/tasks/QB-03.md) 완료. 실서비스 측정 대기 |
-| 재생 안정성 QP | 7 / 9 | [QP-01~07](docs/validation/tasks/QP-01-07.md) 로컬 완료. 치유 정책과 이력 개선 대기 |
-| 실무 생산성 QS·QM·QD·QF·QW | 0 / 13 | 공통 단계 재사용·모듈 분리·데이터·실패 분석·Web 개선 예정 |
+| 회귀 복구 QR | 9 / 9 | [QR-09](docs/validation/tasks/QR-09.md) 로컬 `019767c` Python 2,281건·Node 71건 통과. PostgreSQL 23건 포함 |
+| 판정 신뢰성 QA | 7 / 7 | [QA-05 독립 검수](docs/validation/tasks/QA-05.md), [QA-06~07 복합 조건과 원화 금액 검증](docs/validation/tasks/QA-06-07.md) 로컬 완료 |
+| 측정 QB | 3 / 4 | 합성 표본·판정 오류 집계와 [반복 실행 보고서](docs/validation/tasks/QB-03.md) 완료. [실서비스 후보 50개](docs/validation/tasks/QB-04.md) 작성, 측정 전 |
+| 재생 안정성 QP | 9 / 9 | [QP-01~07](docs/validation/tasks/QP-01-07.md) 및 [복구 거절 정책](docs/validation/tasks/QP-08.md) 로컬 완료. [치유 이력](docs/validation/tasks/QP-09.md) 로컬 완료 |
+| 실무 생산성 QS·QM·QD·QF·QW | 13 / 13 | [공통 단계·조건 수정](docs/validation/tasks/QS-01-05.md) 및 [Android 모듈 분리](docs/validation/tasks/QM-01-02.md) 로컬 완료. [QD-01·02 행별 입력·격리 완료](docs/validation/tasks/QD-01-02.md). [Web 재생](docs/validation/tasks/QW-01-02.md) 로컬 완료. [실패 분석과 보고서](docs/validation/tasks/QF-01-02.md) 로컬 완료 |
 
-**검증과 배포**  QA-05 착수 전 로컬 Python 2,145건과 Node 69건이 통과했다. QA-05에서 검수 기능 3건, 브라우저 조작 1건, PostgreSQL 22건을 확인했다. 이전 검사와 겹치는 항목이 있어 합산하지 않는다. 마지막으로 확인한 Fly 배포는 `01607e5`다. 독립 검수용 DB 변경은 운영 환경에 적용하지 않았다.
+**이번 로컬 확인**  공통 단계 저장·삽입·선택 갱신, 기대 조건 수정, 상품 입력 오류와 저장, 시범 한 행·정식 두 행 선택을 Chrome에서 확인했다. Android 녹화와 AI 없는 시범 재생, 양 플랫폼 복구 거절은 로컬 대역으로 검증했다. 행별 입력과 Web 격리, Android 대역의 세션 분리를 확인했다. 별도 Android 16 에뮬레이터에서 취소·정상 종료 뒤 임시 파일이 사라지는 것을 확인했다. [RX-87](docs/validation/tasks/RX-87-E.md)의 승인본·워커·서버 경로에서 모의 모델로 이동한 대상만 한 번 탭하고 다음 오류에서 중단했다. Chrome에서 복합 검증 저장·재조회, 의견 추가·정정과 시범 포함 보고서를 확인했다.
+
+**검증과 배포**  2026-12-26 03:03 KST 전체 검사에서 실패·오류·건너뜀과 필수 목록 누락이 없었다. 실서비스의 결함 검출률과 재생 성공률은 별도로 측정한다. 로컬 제품 커밋은 `019767c`다. 12월 26일 [Fly 도쿄 v11과 Supabase AIQA Tokyo](docs/validation/tasks/HS-4.md)에서 `5bd28b8` 배포, API와 로그인 화면 200, 기존 계정·관리자·비공개 버킷을 확인했다. `019767c`의 변경은 배포 전이다.
 
 > **2026-12-25 회귀 품질 계획**  [설계와 수용 범위](docs/superpowers/plans/2026-12-25-qa-reliability.md) · [실행 큐](NEXT_ACTION.md) · [12월 25일 실패 비교](docs/validation/tasks/REGRESSION_BASELINE_2026-12-25.md). 기존 제품·실환경 완료 수와 분리하며, 현재 순서와 차단 해소는 실행 큐에서 관리한다.
 
-> **녹화 워커**  [HS-5 접속 기록](docs/validation/tasks/HS-5.md). `01607e5` Fly 배포 후 Android QA에서 AOS16 연결과 녹화 준비 링크를 확인했다. 영상 부하와 HS-6 녹화·승인·재생 실측은 남아 있다.
+> **녹화 워커**  [HS-5 접속 기록](docs/validation/tasks/HS-5.md). 12월 26일 현재 PC의 AOS16과 도쿄 DB의 실제 기기 ready 보고를 확인했다. 워커 권한 발급 이력은 녹화용 2건, 시범·정식 재생용 각 0건이었다. 운영 모델 참조와 연결도 각 0건이었다. 영상 부하와 HS-6 녹화·승인·재생 실측은 남아 있다.
 
 | 작업 묶음 | 계획 상태와 완료 증거 |
 |---|---|
-| [필수 회귀](docs/managed-pc/QUALITY_BASELINE.md) | [기존 35건](docs/validation/tasks/QR-35.md) 포함 QA-05 착수 전 전체 2,145건 통과, 실패·오류·건너뜀 0건. Node 69건 별도 통과. 보존 경계·증적·격리 및 [CI 검사](docs/validation/tasks/QR-08.md) 로컬 검증 완료. QR-09는 동일 커밋 기준 마감 대기 |
+| [필수 회귀](docs/managed-pc/QUALITY_BASELINE.md) | [기존 35건](docs/validation/tasks/QR-35.md) 포함 QA-05 착수 전 전체 2,145건 통과, 실패·오류·건너뜀 0건. Node 69건 별도 통과. 보존 경계·증적·격리 및 [CI 검사](docs/validation/tasks/QR-08.md) 로컬 검증 완료. [QR-09](docs/validation/tasks/QR-09.md) 첫 검사에서 실패한 5건 수정 후 최종 제품 커밋의 전체 2,281건 및 Node 71건 통과 |
 | [판정과 측정](docs/managed-pc/QUALITY_ASSERTIONS.md) | [QA-01](docs/validation/tasks/QA-01.md) 근거 없는 성공 차단, [QA-02~04](docs/validation/tasks/QA-02-04.md) 근거 결합·구조 비교·상품별 검증, [QA-05](docs/validation/tasks/QA-05.md) 사람의 판단을 먼저 저장한 뒤 자동 판정과 비교, [QB-01](docs/validation/tasks/QB-01.md) 합성 화면 6종과 [QB-02](docs/validation/tasks/QB-02.md) 오판 보고서 로컬 검증. 실서비스 측정은 QB-04 |
 | [재생과 동적 UI](docs/managed-pc/QUALITY_REPLAY.md) | 새 녹화의 요소 이동 허용 범위와 대기 상한을 고정했다. 모의 Android에서 이동한 대상의 OFF 시범 입력 1회, 재생 AI 호출 0회. 실제 앱은 HS-6에서 확인 |
 | [실무 생산성](docs/managed-pc/QUALITY_PRODUCTIVITY.md) | QS-01~05, QM·QD·QF·QW 각 01~02. 버전 영향과 선택 반영, 데이터 격리·분류·Web 결과 |
 
 > **개인 개발 배포**  `master`에 [Fly.io GitHub 배포 설정](docs/managed-pc/FLY_GITHUB_SETUP.md)을 추가했다. 초기 프록시 확인과 로그인 서버를 분리했다. 유휴 정지와 요청 시 시작을 설정했으며 실제 계정 수용은 [HS-4](docs/validation/tasks/HS-4.md)에서 추적한다.
 
-> **2026-12-25 로그인**  [HS-4](docs/validation/tasks/HS-4.md)에 Supabase 이메일 로그인과 첫 관리자 등록을 반영했다. 모의 인증과 임시 PostgreSQL에서 확인했다. 실제 Fly 배포와 운영 계정 확인은 [준비 체크리스트](docs/managed-pc/HOSTED_SETUP_CHECKLIST.md)를 따른다.
+> **2026-12-25 로그인**  [HS-4](docs/validation/tasks/HS-4.md)에 Supabase 이메일 로그인과 첫 관리자 등록을 반영했다. 모의 인증과 임시 PostgreSQL에서 확인했다. [준비 체크리스트](docs/managed-pc/HOSTED_SETUP_CHECKLIST.md)는 신규 설치 안내다. 도쿄 이관 이후의 실제 상태는 위 배포 기록을 따른다.
 
 
 > **2026-12-21 Android 녹화**  [플랫폼과 검증 스크립트의 탭 대상 검사](docs/validation/tasks/ANDROID_RECORDING_FRAME_GUARD.md)를 통일했다. 앱 준비 후 UI 트리와 화면을 함께 확인한다. 승인본과 재생 방식은 유지했다.
 
 
 
-> **등록 PC 전환:** [PC-01](docs/validation/tasks/PC-01.md)·[PC-02](docs/validation/tasks/PC-02.md)·[PC-03](docs/validation/tasks/PC-03.md)의 core와 [PC-04](docs/validation/tasks/PC-04.md)의 소스 조사·설계를 완료했다(전환 4/4). [등록 PC 구현과 실환경 수용](docs/managed-pc/IMPLEMENTATION_TASKS.json)은 별도 90/99이며 [NEXT_ACTION](NEXT_ACTION.md)에서 현재 작업을 확인한다. [RX-01](docs/validation/tasks/RX-01.md)~[RX-20](docs/validation/tasks/RX-20.md)·[RX-28](docs/validation/tasks/RX-28.md)·[RX-30](docs/validation/tasks/RX-30.md)~[RX-78](docs/validation/tasks/RX-78.md) 로컬/현재 PC 배선·제품 흐름 이력 보존. [기능 구현 RX-47~62](docs/managed-pc/PRODUCT_FLOW_TASKS.md)는 16/16, 실환경 수용 RX-21~27·RX-29는 0/8이다. [정상 진입점 보완 RX-63~71](docs/managed-pc/ENTRY_COMPLETION_TASKS.md)은 9/9이며 전체 기능 구현 트랙은 49/53다. [결과·자원 복귀·실제 driver RX-72~78](docs/managed-pc/RESULTS_AND_NATIVE_TASKS.md)은 7/7이다. [실행 준비 UI·회귀 보완 RX-79~91](docs/managed-pc/UI_EXECUTION_TASKS.md)은 12/13이다. 실제 외부 조건은 [ACCEPTANCE_RESUME](docs/validation/tasks/ACCEPTANCE_RESUME.md)에 보존한다.
+> **등록 PC 전환:** [PC-01](docs/validation/tasks/PC-01.md)·[PC-02](docs/validation/tasks/PC-02.md)·[PC-03](docs/validation/tasks/PC-03.md)의 core와 [PC-04](docs/validation/tasks/PC-04.md)의 소스 조사·설계를 완료했다(전환 4/4). [등록 PC 구현과 실환경 수용](docs/managed-pc/IMPLEMENTATION_TASKS.json)은 별도 91/99이며 [NEXT_ACTION](NEXT_ACTION.md)에서 현재 작업을 확인한다. [RX-01](docs/validation/tasks/RX-01.md)~[RX-20](docs/validation/tasks/RX-20.md)·[RX-28](docs/validation/tasks/RX-28.md)·[RX-30](docs/validation/tasks/RX-30.md)~[RX-78](docs/validation/tasks/RX-78.md) 로컬/현재 PC 배선·제품 흐름 이력 보존. [기능 구현 RX-47~62](docs/managed-pc/PRODUCT_FLOW_TASKS.md)는 16/16, 실환경 수용 RX-21~27·RX-29는 0/8이며 [RX-21](docs/validation/tasks/RX-21.md)은 도쿄 환경에서 진행 중이다. [정상 진입점 보완 RX-63~71](docs/managed-pc/ENTRY_COMPLETION_TASKS.md)은 9/9이며 전체 기능 구현 트랙은 53/53이다. [결과·자원 복귀·실제 driver RX-72~78](docs/managed-pc/RESULTS_AND_NATIVE_TASKS.md)은 7/7이다. [실행 준비 UI·회귀 보완 RX-79~91](docs/managed-pc/UI_EXECUTION_TASKS.md)은 13/13이다. 실제 외부 조건은 [ACCEPTANCE_RESUME](docs/validation/tasks/ACCEPTANCE_RESUME.md)에 보존한다.
 > Android 개발/누락 UI 보완 7개는 [별도 카드](docs/execution/11-development-follow-ups.md)·[별도 색인](docs/execution/DEV_FOLLOW_UP_INDEX.json)을 따른다. AD-01·UX-01·UX-02·UX-03 완료(4/7)와 기존 W 완료 126/163을 보존한다. AD-02~04의 실제 등록 PC 적용은 [RX 매핑](docs/managed-pc/RUNTIME_BOUNDARIES.md#카드-선택과-기존-이력)에 있고 UX는 공유 제품 보완이다.
 
 > UI 개선 및 병합 검증은 [결과](docs/validation/ux/README.md)를 참고한다. 아래 완료 수는 최신 master 작업 근거를 따르며 UI 변경으로 추가하지 않는다.

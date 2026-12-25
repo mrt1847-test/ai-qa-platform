@@ -65,12 +65,12 @@
 <a id="rx-21"></a>
 ## RX-21 · 별도 관리 호스트 수용
 
-**입력** RX-08 · RX-20 · RX-28 · RX-37 · RX-41 · RX-59 · RX-78 및 C00/C01/C03/C04/C08. **환경** `local_python` · `independent_server` · `tls_domain` · `oidc_tenant` · `second_client` · `deployment_authorized`.
+**입력** RX-08 · RX-20 · RX-28 · RX-37 · RX-41 · RX-59 · RX-78 및 C00/C01/C03/C04/C08. **환경** `local_python` · `independent_server` · `tls_domain` · `supabase_auth` · `second_client` · `deployment_authorized`. 별도 접속 PC와 추가 배포 권한은 각각 해당 검증에만 필요하다.
 
-**파일** `docs/managed-pc/HOST_RUNBOOK.md`, `docs/validation/tasks/RX-21.md`.
+**파일** [Fly 운영 절차](FLY_HOSTED_RUNBOOK.md), [현재 수용 기록](../validation/tasks/RX-21.md).
 
 - [ ] CA 실패·멤버십 없는 계정·worker의 관리 DB 접근 거절, 서비스 재부팅 뒤 credential 해석·저장본 조회·격리 restore 성공.
-- [ ] 승인된 독립 관리 호스트에서 별도 서비스 계정으로 API·DB·artifact·HTTPS·OIDC를 구동한다. worker 등록/폐기와 별도 운영 세션의 로그인/로그아웃을 확인한다. worker는 outbound로 연결하고 다른 접속 PC는 브라우저로 로그인한다.
+- [ ] 기존 Fly 도쿄 HTTPS와 Supabase AIQA Tokyo의 Postgres·비공개 Storage·이메일 인증을 사용한다. 별도 운영 세션의 로그인·로그아웃과 다른 접속 PC의 접근을 확인한다. 기존 녹화 연결은 유지하고 등록·폐기 확인에는 승인된 시험용 워커만 사용한다.
 - [ ] `Test-NetConnection <관리 DNS> -Port 443`, `curl.exe --fail --proto =https https://<관리 DNS>/api/v1/health`, 브라우저 로그인과 복구 runbook을 실행한다.
 - [ ] `docs/validation/tasks/RX-21.md`에 검증 등급·명령·결과와 설정 이름만 기록한 runbook·복원과 재기동 증거를 남긴다.
 

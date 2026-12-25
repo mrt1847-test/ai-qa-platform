@@ -58,6 +58,8 @@ worker claim의 additive `snapshot.case_context`는 `case-context-v1`의 project
 
 ## C02 · 케이스·정의·버전·선택 TC
 
+[QS-01~05](../validation/tasks/QS-01-05.md) · 공통 절차는 프로젝트와 버전을 고정한다. 연결한 변수 이름만 공유하며 각 케이스에 새 단계·검사 ID를 부여한다. 선택한 초안에서만 원래 구간과 최신 버전을 대조해 갱신한다. 검증 기대값 변경은 기존 원본의 검증 연결과 분리하며 새 녹화·OFF 시범·사후 승인 전에는 기존 승인본이 유지된다.
+
 ```text
 CaseDefinition = {raw_text, objective, preconditions: [str],
  variables: {name: typed_value}, secret_refs: {name: SecretRef},
@@ -222,6 +224,8 @@ RX-90: 시범·선택·묶음·재실행 준비는 1대상, 2환경·데이터, 
 
 RX-89: 묶음/선택 정식 준비의 healing 토글은 기본 OFF다. 켠 요청만 preview가 승인 capability·키·예산·episode/호출/시간 상한과 항목별 차단을 반환하고, 그 차단이 있으면 접수 버튼을 열지 않는다. 변경은 다시 검사하고, 응답 유실의 재시도는 같은 요청이다. trial 토글은 비활성이며 진행 중 수행 화면의 토글은 실행 중에 바뀌지 않는다. 서버가 ready로 주지 않은 복구 성공을 표시하지 않는다.
 
+QP-08 · 워커는 복구 예약 전 실패 원인과 전송 여부를 확인한다. 승인·JOB·lease 한도 내의 최초 유효 예약만 제안을 요청한다. 이미 사용한 예약, 만료·취소·판정 실패는 새 요청을 허용하지 않는다. 모델 제안 요청 수와 채택 여부를 구분한다.
+
 RX-88: Web replay는 claim의 healing pin과 max_actions를 재생 전에 적용한다. trial은 healing OFF다. regression ON은 recovery client가 있을 때만 시작한다. `target_not_found`/`layout_shift`만 원래 allowlisted step을 한 번 실행하게 하고, assertion 실패와 전송 후 실패는 재클릭하지 않는다. actor AI 호출은 0이고 package digest는 유지한다. 실 VM 수용은 RX-24다.
 
 RX87 D: locator 실패(`target_not_found`,`layout_shift`)만 한 번 재동작할 수 있다. 제품 assertion 실패, ambiguous, 이미 전송됐거나 unknown인 dispatch, 예약 소진, 취소된 제어, 다른 action/path는 재동작하지 않는다. 후보는 현재 관찰에서 유일한 visible/enabled 대상이고 승인된 action/input/path와 같아야 한다. 재동작은 원본 QA 결과를 바꾸지 않는다. ON pin은 recovery client가 있을 때만 재생을 시작하고, client가 없으면 `healing_runtime_unavailable`이다. 정상 재생의 healer 호출은 0이다.
@@ -338,6 +342,8 @@ review30일 pin/연장 append, 승인은 approved event+source/trial/package req
 `request_review`/`review_action`/`approve_case`/`reject_case`/`revoke_approval`은 이 exact snapshot을 소비한다.
 
 ## C09 · RUN/ITEM·묶음·결과
+
+QD-01~02 · `GET /api/v1/projects/{project_id}/datasets/{version_id}/choices?environment_revision_id=…&case_version_id=…`는 권한과 저장된 실행 조건을 확인한 뒤 `rows[{id,label}]`만 반환한다. 여러 행이면 실행 요청에 `row_id`를 지정한다. 단일 행은 자동 선택 가능하다. 선택 정식 실행은 각 행에 별도 entry_id와 ITEM을 배정한다. 데이터 버전·내용 해시·행·케이스·환경 개정·비밀 참조와 만료 시각을 dataset_pin에 넣고 execution_snapshot에 해시를 고정한다. 새 데이터 개정의 스키마·계정 참조·케이스 범위가 달라지면 기존 승인으로 교체할 수 없다. 승인된 케이스 변수 `row_input_<1~50 단계>_<열 이름>`의 값과 해당 단계에 녹화된 문자열이 같을 때만 Android text, Web fill에 적용한다. 선택 입력의 해시는 dataset_pin에, 필요한 열만 row_inputs로 인증된 claim에 포함한다. 앱 격리 미지원 시 승인 변수를 실행하지 않는다. [QD-02 인계](../validation/tasks/QD-01-02.md).
 
 **[QA-05 독립 검수](../managed-pc/QA05_REVIEW.md) · C06 연계**. 프로젝트 operator·admin과 해당 범위의 로컬 소유자는 최종 실행의 검사별 저장 화면을 검수할 수 있다. 제출 전에는 모델 답과 근거 영역, 타인 의견을 전달하지 않는다. 제출 시 권한·시도·동작·검사·기대값과 원본 PNG를 다시 확인한다. 검수자별 최초 의견은 별도로 보존하며 같은 키와 본문의 재시도는 최초 영수증을 반환한다. 수행 비교에서 들어온 사후 검토(`followup`)와 독립 검수(`blind`)를 구분한다. 검수 의견은 실행 결과·녹화 승인·테스트 버전을 변경하지 않는다.
 
@@ -649,3 +655,16 @@ worker heartbeat는 authoritative boot/session을 반환한다. 실제 prepared 
 정상 Android 녹화는 actual OpenAI gateway+estimate(quote 미구현)·OpenAI Luna 공식 endpoint와 immutable input 제약(민감 참조 제외/준비 포함2 actions/구성 goal12KB/literals)을 enqueue와 preview에서 대조한다. 키는 읽지 않는다. Web/명시 fixture는 별도이고 idempotent accepted pin은 기존값을 보존한다. marked 및 새 Android authoring pin의 claim은 lease 전에 selected physical owner/current report를 다시 검사한다. 다른 PC의 같은 emulator serial은 신원이 아니다. 운영 source 누락은 authoring만 비활성화한다.
 
 Settings UI official endpoint는 OpenAI provider를 유지하고 기존 동일 endpoint의 provider를 보존한다. canonical endpoint predicate는 normal send와 공유한다. source/control/저장본 human approval은 별개다. 실패 recording의 상태와 remote unknown log 공백은 MA05a에 남아 있으며 완료 QA로 해석하지 않는다. [인계](../validation/tasks/AI-LIVE-04-MA04C2.md).
+
+### 2026-12-26 · 반복 실행·복합 검증·분석 (C04/C05/C08/C09/C14)
+
+- QD-02 기준 AVD 스냅샷은 테스트 전용 워커의 로컬 설정이다. 일반 기기에서는 지정하지 않는다. 데이터 행은 새 세션과 승인한 입력만 사용하며 정리 실패는 `cleanup_failed`로 전달한다. Web은 승인 주소와 실행 환경 주소를 대조한다.
+- QA-06/07 `check_expression`은 선택 필드다. v1의 `operands`는 개별 필수 검사에서 분리해 식으로 평가할 ID다. `root`는 AND·OR·NOT 트리 또는 같은 상품의 판매가·단가·수량·합계 검증 CART_KRW다. 편집 시 ID와 구조를 검사하고 본문·검증 해시·워커 문맥에 고정한다. 개별 결과는 지우지 않는다. 서버는 확인된 증거만 집계한다.
+- QP-09/QF-01 결과 종료 요청의 선택 필드 `diagnostics`는 stop·locator·recovery 코드만 받는다. 위반 판정, 권한이나 재실행 허가로 사용하지 않는다. 분석의 reason_code와 retry_policy는 의견에만 추가한다. QF-02는 기존 실행·완료·호출·비용 기록을 읽고 비용 미확정을 0으로 바꾸지 않는다.
+
+### RX-87-E · 승인된 Android 요소의 전송 전 위치 이동 (C04·C05·C08·C14)
+
+- 승인된 Android native 패키지에서 등록 워커는 원래 탭을 전송하기 직전에 대상과 위치를 다시 확인한다. 같은 요소가 이동한 경우에 한해 정식 ON 실행에서 미전송 기록과 정제된 이동 화면을 별도 `-lookup` 식별자로 먼저 저장한다. 재생 동작과 별도이며 입력 수를 증가시키지 않는다.
+- `POST /api/v1/worker/healing-episodes`에는 프로젝트·작업·시도·동작 ID, 허용된 이유와 요청 키를 보낸다. 기존 UUID와 현재 시도의 재생 ID를 지원한다. 워커의 `max_seconds`와 `max_calls`는 서버 정책을 줄일 수만 있다. 만료·다른 lease·이미 전송한 동작·검증 위반·중복 예약으로 새 호출을 열지 않는다.
+- `POST /api/v1/worker/layout-proposals`는 같은 시도와 세대의 예약 ID, 동작 ID, 저장된 before 증거 ID·해시·geometry·시각만 받는다. 클라이언트가 모델·권한·기대값·동작을 보내지 않는다. 서버가 승인본, 선택 앱, 비밀 참조, 현재 임대와 남은 예산을 재검사한다. 한 예약에서 하나의 영속 요청 키와 호출 ID만 사용한다.
+- 응답은 `episode_id`, `provider_dispatched`, `replayed`, `bounds`로 제한한다. 정규화된 영역 [좌, 상, 우, 하]는 0~1000 정수이고 불명은 null이다. 워커는 유일한 구조상 대상, 승인된 변위, 영역 일치, 최종 제어 확인이 모두 성립할 때만 원본 탭을 한 번 보낸다. 원래 검사와 승인본은 그대로 보존한다. [인계와 실측 한계](../validation/tasks/RX-87-E.md)

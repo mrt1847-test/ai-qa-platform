@@ -4,17 +4,13 @@ Web과 Android에서 검증할 내용을 자연어로 입력하면 AI가 화면�
 
 [개발 현황](WORK_PROGRESS.md) · [다음 작업](NEXT_ACTION.md#current) · [문서 안내](docs/README.md)
 
-## Android에서 녹화하고 다시 실행하기
+## 헤드폰 색상을 고르면 장바구니에 담을 수 있을까요?
 
-> 무선 헤드폰을 장바구니에 담고, 헤드폰 카드에 차콜 옵션과 수량 1개가 함께 표시되는지 확인해 줘.
+[자막 영상 보기 · 2분](docs/media/android-target-demo.mp4) · [브라우저 녹화 원본 · 5분 24초](docs/media/android-target-original.webm) · [촬영 기록](docs/media/README.md)
 
-[![QA 스토어에서 상품과 색상을 선택하고 장바구니에 담는 과정](docs/media/android-target-demo.gif)](docs/media/android-target-demo.mp4)
+색상을 골라도 ‘장바구니 담기’ 버튼이 비활성 상태라면 구매를 이어갈 수 없습니다. [Android Target](https://github.com/mrt1847-test/ai-qa-android-target)에서 무선 헤드폰의 차콜 옵션을 선택한 뒤 **차콜이 선택됐는지, 담기 버튼이 활성화됐는지** 함께 확인했습니다. 실제로 상품을 담지는 않았습니다.
 
-[전체 영상 보기](docs/media/android-target-demo.mp4) · [녹화 화면 한눈에 보기](docs/media/android-target-poster.png) · [촬영 기록과 비교 시범](docs/media/README.md)
-
-Fly.io에 배포한 서비스에서 [Android Target](https://github.com/mrt1847-test/ai-qa-android-target)을 조작하고 Supabase에 저장한 후보를 다시 실행했습니다. Mobile-Agent가 녹화할 때 GPT-6 Luna를 4회 호출했습니다. **시범 A에서는 저장한 탭 3개를 AI 없이 재생하고 마지막 화면만 AI로 1회 검증해 PASS를 받았습니다.**
-
-영상은 사람이 승인하기 전까지의 과정입니다. 헤드폰이 이미 한 개 있던 [비교 시범 B](docs/media/android-target-trial-review.mp4)는 두 번 모두 판정 보류로 끝났습니다. 수량 오류를 검출했는지는 확인되지 않았습니다.
+시범 실행은 **PASS**였습니다. 저장한 탭 두 번을 AI 없이 재생했고, 마지막 화면을 판정할 때만 AI를 한 번 호출했습니다. 영상에는 Fly.io 웹에서 녹화한 절차와 시범 실행 결과를 대조하는 과정이 담겨 있습니다.
 
 ## PR에서 바뀐 기능 검증
 

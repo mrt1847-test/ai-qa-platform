@@ -126,6 +126,15 @@ def check_login(settings, monkeypatch, capsys):
             assert (await client.get('/api/v1/projects')).json()['items'][0]['project_id'] == project
             assert 'id="create-project"' not in (await client.get('/ui/projects')).text
             assert (await client.get('/api/v1/session/csrf')).json()['project_id'] == project
+            timeline = f'/api/v1/projects/{project}/recordings/{uuid4()}/timeline'
+            async def poll(site, token=client.cookies['aiqa_csrf']):
+                req = client.build_request('GET', timeline, headers={
+                    'Sec-Fetch-Site': site, 'X-CSRF-Token': token})
+                req.headers.pop('origin', None)
+                return (await client.send(req)).status_code
+            assert await poll('same-origin') == 404  # Authenticated, missing recording
+            assert await poll('cross-site') == 403
+            assert await poll('same-origin', 'invalid') == 403
             assert (await client.get('/api/v1/projects/' + str(uuid4()) + '/overview')).status_code == 404
             assert (await client.post('/ui/logout', headers={'Origin': 'https://other.test'})).status_code == 403
             cookie = client.cookies['aiqa_session']

@@ -215,6 +215,10 @@ def authorize_browser(request: Request, project_id: UUID, operation: str) -> Act
         raise CsrfRejected("csrf token is missing")
     settings = _settings(request)
     origin = request.headers.get("origin")
+    # Browsers omit Origin on same-origin GETs, including timeline polling.
+    if (origin is None and request.method == "GET" and settings.profile == PROFILE_HOSTED
+            and request.headers.getlist("sec-fetch-site") == ["same-origin"]):
+        origin = settings.public_origin
     if origin is None or not _origin_allowed(origin, settings):
         raise OriginRejected("origin was rejected")
     presented = request.headers.get("x-csrf-token")

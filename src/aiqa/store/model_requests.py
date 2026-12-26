@@ -29,7 +29,8 @@ def prior_request(connection,project_id,item_id,key,fingerprint,worker_id):
 
 
 def used_calls(connection,project_id,item_id):
-    return connection.execute('SELECT COALESCE(SUM(charged),0) FROM model_request_receipts WHERE project_id=? AND attempt_id=?',
+    # charged is a 0/1 flag. PostgreSQL SUM(bigint) returns a non-JSON Decimal.
+    return connection.execute('SELECT COUNT(*) FROM model_request_receipts WHERE project_id=? AND attempt_id=? AND charged=1',
         (str(project_id),item_id)).fetchone()[0]
 
 

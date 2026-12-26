@@ -62,6 +62,21 @@ def pg_recording(pg_store, tmp_path):
     root.close()
 
 
+def test_billed_calls_are_json_integers(pg_recording):
+    from aiqa.store.model_requests import used_calls
+    with pg_recording.store.transaction() as db:
+        project = pg_recording.project.project_id
+        attempt = db.execute("SELECT attempt_id FROM attempts WHERE project_id=?", (str(project),)).fetchone()[0]
+        for charged in (1, 0, 1):
+            db.execute("""INSERT INTO model_request_receipts
+                (project_id,attempt_id,request_key,call_id,worker_id,fingerprint,policy_ref,
+                 price_mode,state,charged,status_code,response_json,created_at,completed_at)
+                VALUES (?,?,?,?,?,?,?,'estimate','completed',?,200,'{}','now','now')""",
+                (str(project),attempt,str(uuid4()),str(uuid4()),'worker','fp','policy',charged))
+        calls = used_calls(db, project, attempt)
+        assert type(calls) is int and calls == 2
+
+
 def test_queued_recording_claim_and_private_upload_receipt(pg_recording):
     from tests.integration.test_review_evidence import test_worker_upload_http_key_replays_and_rejects_changed_body
     f = pg_recording

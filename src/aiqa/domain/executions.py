@@ -1439,28 +1439,29 @@ def _key_blockers(tx: Transaction, project_id: UUID, settings: dict[str, object]
     if method == "deterministic":
         return ()
     found: list[ExecutionBlocker] = []
-    if role.strip() == "":
-        found.append(ExecutionBlocker("ROLE_MISSING", "verifier role is missing"))
     if binding_id.strip() == "":
+        if role.strip() == "":
+            found.append(ExecutionBlocker("ROLE_MISSING", "verifier role is missing"))
         found.append(ExecutionBlocker("MODEL_BINDING_UNAVAILABLE", "ai key is missing"))
         return tuple(found)
+    # The wizard stores a binding id without a role. Match replay authorization
+    # against the project's active revision, even if a caller supplied a role.
     binding = tx.connection.execute(
         """
-        SELECT key_ref_id FROM binding_revisions
-        WHERE project_id = ? AND binding_id = ?
-        ORDER BY revision DESC LIMIT 1
+        SELECT r.role, r.compatibility_status, s.availability
+        FROM model_bindings m JOIN binding_revisions r
+          ON r.project_id=m.project_id AND r.binding_id=m.binding_id
+          AND r.revision_id=m.latest_revision_id
+        LEFT JOIN secret_refs s ON s.project_id=r.project_id
+          AND s.ref_id=r.key_ref_id AND s.revision=r.key_revision
+        WHERE m.project_id=? AND m.binding_id=?
         """,
         (str(project_id), binding_id),
     ).fetchone()
-    if binding is None:
-        found.append(ExecutionBlocker("MODEL_BINDING_UNAVAILABLE", "ai key is missing"))
-        return tuple(found)
-    secret = tx.connection.execute(
-        "SELECT 1 FROM secret_refs WHERE project_id = ? AND ref_id = ?",
-        (str(project_id), str(binding[0])),
-    ).fetchone()
-    if secret is None:
-        found.append(ExecutionBlocker("MODEL_BINDING_UNAVAILABLE", "ai key is missing"))
+    if binding is None or binding[1] not in {"compatible", "unchecked"} or binding[2] != "available":
+        found.append(ExecutionBlocker("MODEL_BINDING_UNAVAILABLE", "verification model or key is unavailable"))
+    elif binding[0] != "verification" or role.strip() not in {"", "verification"}:
+        found.append(ExecutionBlocker("ROLE_MISSING", "verification binding required"))
     return tuple(found)
 
 

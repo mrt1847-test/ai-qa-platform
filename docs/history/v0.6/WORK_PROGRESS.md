@@ -10,16 +10,16 @@
 
 **Tech Stack:** Python 3.11 잠정, FastAPI/Jinja2/HTMX, SQLAlchemy/Alembic/SQLite, 같은 PC 격리 Linux VM/Chromium·호스트 ADB, CUAWright + Mobile-Agent v3.5 연동. 구체 dependency/model lock은 W01–W03에서 확인한다.
 
-**Spec:** [재생·셀프힐링 상세](docs/superpowers/specs/2026-10-31-replay-and-self-healing-design.md), [중심 설계](DESIGN.md), [UI 명세](UI_SPEC.md), [데이터·승인·재녹화 설계](DATA_DESIGN.md), [기술 조사](RESEARCH.md), [상세 구현 계획 T0–T14](IMPLEMENTATION_PLAN.md).
+**Spec:** [재생·셀프힐링 상세](../2026-12-26/superpowers/specs/2026-10-31-replay-and-self-healing-design.md), [중심 설계](DESIGN.md), [UI 명세](UI_SPEC.md), [데이터·승인·재녹화 설계](DATA_DESIGN.md), [기술 조사](RESEARCH.md), [상세 구현 계획 T0–T14](IMPLEMENTATION_PLAN.md).
 
-v0.6은 사용자가 선택한 AI 녹화·기록 replay·선택 AI 검증·healing ON/OFF를 반영한다. [v0.5 진행표](docs/history/v0.5/WORK_PROGRESS.md)는 보관했다. 기존 W01–W28 ID는 유지하고 W29–W32를 추가했다. **ID는 식별자이고 실행 순서는 아래 선행 관계/단계표를 따른다.**
+v0.6은 사용자가 선택한 AI 녹화·기록 replay·선택 AI 검증·healing ON/OFF를 반영한다. [v0.5 진행표](../v0.5/WORK_PROGRESS.md)는 보관했다. 기존 W01–W28 ID는 유지하고 W29–W32를 추가했다. **ID는 식별자이고 실행 순서는 아래 선행 관계/단계표를 따른다.**
 
 ## 1. 지금 어디까지 되어 있나
 
 | 구분 | 현재 상태 | 근거 |
 |---|---|---|
 | 기술 조사·설계 | 검토용 문서 작성 완료 | DESIGN / RESEARCH / UI_SPEC / DATA_DESIGN |
-| 클릭 가능한 프런트 샘플 | 작성·주요 데스크톱 동선 확인 완료 | [체험 안내](prototype/README.md), [확인 기록](prototype/VALIDATION.md) |
+| 클릭 가능한 프런트 샘플 | 작성·주요 데스크톱 동선 확인 완료 | [체험 안내](../../../prototype/README.md), [확인 기록](../../../prototype/VALIDATION.md) |
 | 실제 제품 구현 | **완료 0 / 32개 작업 단위** | 아래 W01–W32 모두 미착수 |
 | 실제 AI·Web·Android 검증 | 미실행 | 모의 화면/결과를 실기기 근거로 계산하지 않음 |
 | 실제 DB·보관·복구 검증 | 미실행 | 논리 설계만 존재 |

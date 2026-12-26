@@ -63,7 +63,8 @@ def report_presence(
     now = _utc(now)
     if type(boot_id) is not str or not 1 <= len(boot_id) <= 128 or not boot_id.isascii() or not boot_id.isprintable() or not boot_id.strip():
         raise ValueError("boot id is invalid")
-    if len(worker.permitted_projects) != 1 or len(worker.permitted_purposes) != 1:
+    if len(worker.permitted_projects) != 1 or (len(worker.permitted_purposes) != 1
+            and worker.permitted_purposes != ("ci_android","recording","trial","regression")):
         raise PresenceDenied
     project_id = worker.permitted_projects[0]
     credential = connection.execute(

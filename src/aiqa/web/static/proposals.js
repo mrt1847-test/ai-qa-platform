@@ -34,7 +34,28 @@
     });
   }
 
-  bindPanel(document.getElementById("tc-import"), "proposal-status");
+  var panel = document.getElementById("tc-import");
+  bindPanel(panel, "proposal-status");
+  var picker = document.getElementById("import-source");
+  var preview = document.getElementById("preview-source");
+  if (panel && picker && preview) {
+    picker.addEventListener("change", function () {preview.disabled = !picker.value;});
+    preview.addEventListener("click", async function () {
+      if (!picker.value) return;
+      picker.disabled = preview.disabled = true;
+      try {
+        var url = "/api/v1/projects/" + panel.dataset.project + "/cases/" + panel.dataset.case + "/tc-import-proposals";
+        var response = await window.aiqaRequest(url, {method: "POST", body: JSON.stringify({
+          base_version_id: panel.dataset.head, tc_version_id: picker.value
+        })});
+        if (!response.ok) throw new Error();
+        window.location.reload();
+      } catch (_) {
+        document.getElementById("proposal-status").textContent = "가져올 내용을 확인하지 못했습니다. 초안과 시나리오를 다시 확인하세요.";
+        picker.disabled = preview.disabled = false;
+      }
+    });
+  }
   bindPanel(document.getElementById("structure-proposals"), "structure-proposal-status");
 
   var requestPanel = document.getElementById("structure-request");

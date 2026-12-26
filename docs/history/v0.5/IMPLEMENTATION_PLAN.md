@@ -1,6 +1,6 @@
 # AI QA 플랫폼 Implementation Plan v0.5
 
-개정일: **2026-10-31**. [v0.3 계획](docs/history/v0.3/IMPLEMENTATION_PLAN.md)과 [v0.4 계획](docs/history/v0.4/IMPLEMENTATION_PLAN.md)은 보관했다.
+개정일: **2026-10-31**. [v0.3 계획](../v0.3/IMPLEMENTATION_PLAN.md)과 [v0.4 계획](../v0.4/IMPLEMENTATION_PLAN.md)은 보관했다.
 
 **코드 작업의 착수 순서·작업 단위·완료 체크는 [WORK_PROGRESS.md](WORK_PROGRESS.md)가 담당한다.** 이 문서의 T0–T11은 상세 설계/인터페이스 추적 단위이며, 실제 진행은 W01–W28로 나누어 기록한다. 모의 프런트의 완료와 제품 구현 완료는 구분한다.
 
@@ -228,6 +228,6 @@ docs/validation/                      # 실제 측정/시나리오 근거
 
 ## 3. 현재 상태
 
-설계 문서와 v0.4 보관본이 있고, 후속 요청으로 [모의 프런트](prototype/README.md) 및 [그 확인 기록](prototype/VALIDATION.md)을 작성했다. 실제 제품의 DB/API/worker/기기·모델 연동/배포는 미착수다. 샘플의 화면/모의 상태 관리가 제품 구현 완료를 뜻하지 않는다. 구현 진행률·현재/다음 작업·완료 근거는 [WORK_PROGRESS](WORK_PROGRESS.md)에서 관리한다.
+설계 문서와 v0.4 보관본이 있고, 후속 요청으로 [모의 프런트](../../../prototype/README.md) 및 [그 확인 기록](../../../prototype/VALIDATION.md)을 작성했다. 실제 제품의 DB/API/worker/기기·모델 연동/배포는 미착수다. 샘플의 화면/모의 상태 관리가 제품 구현 완료를 뜻하지 않는다. 구현 진행률·현재/다음 작업·완료 근거는 [WORK_PROGRESS](WORK_PROGRESS.md)에서 관리한다.
 
 v0.5의 T0–T11이 상세 계획이며 필수 주 TC·TC version FK/변경차단은 제거했다. 이전 버전의 분리/동기화 규칙은 보관본 기록이며 구현하지 않는다. 화면/상태/API 요약은 UI_SPEC, 데이터 제약·원자성/재녹화·누적 facts/보관은 DATA_DESIGN, 운영/QA는 DESIGN, upstream 사실은 RESEARCH를 기준으로 삼는다.

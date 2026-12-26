@@ -201,8 +201,15 @@ def _require_secrets(connection: object, project_id: UUID, refs: object) -> None
             raise PreflightRejected("secret ref is missing")
 
 
+class AIPaused(PreflightRejected):
+    """New recordings cannot start while the project's AI is stopped."""
+
+
 def _require_authoring(connection: object, project_id: UUID) -> dict[str, object]:
+    from aiqa.models.safety import control, globally_paused
     from aiqa.recording.model_pin import current_authoring_binding
+    if globally_paused() or control(connection, project_id)[1]:
+        raise AIPaused('AI 호출이 중지되어 녹화를 시작할 수 없습니다. 관리자에게 문의하세요.')
     try:
         return current_authoring_binding(connection, project_id)
     except ValueError as exc:
@@ -213,13 +220,23 @@ def _recording_limits(connection, project_id, settings, version_id, version_hash
     from aiqa.recording.model_pin import freeze_authoring_limits
     from aiqa.domain.versions import SettingsRejected
     from aiqa.recording.mobile_agent_admission import engine_for_recording,MobileAgentAdmissionRejected,require_original_input
+    from aiqa.domain.android_builds import BuildUnavailable, resolve_build_pin
+    from aiqa.contracts.authoring import authoring_policy_ref
+
+    try:
+        build = resolve_build_pin(connection, project_id, settings)
+    except BuildUnavailable as exc:
+        raise PreflightRejected(str(exc)) from exc
     binding = _require_authoring(connection, project_id)
     try:
         engine=engine_for_recording(connection,project_id,binding,settings,resource_id,model_runtime)
         if engine is not None:
             require_original_input(connection,project_id,version_id,settings)
-            return freeze_authoring_limits(binding,settings.get("limits",{}),version_id,version_hash,engine_ref=engine)
-        return freeze_authoring_limits(binding,settings.get("limits",{}),version_id,version_hash)
+        limits = freeze_authoring_limits(binding, settings.get("limits", {}), version_id, version_hash, engine_ref=engine)
+        if build:
+            limits.update(build)
+            limits["policy_ref"] = authoring_policy_ref(limits)
+        return limits
     except MobileAgentAdmissionRejected as exc:
         raise PreflightRejected(str(exc)) from exc
     except (ValueError, SettingsRejected) as exc:
@@ -976,6 +993,8 @@ def inspect_recording(connection: object, project_id: UUID, spec: RecordingStart
             check()
         except (PreflightRejected, ResourceBusy, MobileAgentAdmissionRejected) as exc:
             label = {"base":"재녹화 기준과 사유·확인을 보완해 주세요.", "resource":"기기 연결·권한·점유 상태를 확인해 주세요.", "secrets":"사용할 계정의 비밀 참조를 확인해 주세요.", "authoring":"녹화 AI 모델 연결이 필요합니다.", "engine":"실행 PC의 원본 녹화 엔진 지원과 AI 모델 설정을 확인해 주세요.", "budget":"녹화 시간·비용 한도를 확인해 주세요."}[code]
+            if isinstance(exc, AIPaused):
+                label = str(exc)
             destination='settings' if code in {'authoring','budget','secrets'} or getattr(exc,'kind',None)=='settings' else 'environments'
             if getattr(exc,'kind',None)=='input':destination='cases/'+str(spec.case_id)
             reasons.append({"code":code, "message":label, "detail":str(exc), "href":f"/ui/projects/{project_id}/"+destination})

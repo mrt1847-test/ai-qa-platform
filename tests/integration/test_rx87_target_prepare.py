@@ -283,3 +283,18 @@ def test_recovery_reply_loss_never_turns_a_later_confirmation_into_execution_res
     with pytest.raises(AppPreparationFailed):recovered.prepare(job,pin,checkpoint=lambda:None)
     assert len(client.calls)==5 and counts=={'native':0,'capture':0}
     assert not (tmp_path/'prepare-spool'/job['attempt_id']).exists()
+
+
+def test_wrong_or_unknown_build_never_launches_or_captures(model_job, tmp_path):
+    from aiqa.environments.app_builds import AdbInstallDriver
+    from aiqa.worker.android_prepare import AppPreparationFailed
+    from test_rx_75 import ADB, SERIAL, _digest, _done
+    p, job, pin, counts, client, journal = setup(model_job, tmp_path)
+    snapshot = job["snapshot"]
+    snapshot["serial"] = SERIAL
+    snapshot["limits"].update(build_package=pin.target.android_package, build_id=str(uuid4()),
+                              build_hash=_digest(b"expected"))
+    p.build_driver = AdbInstallDriver(ADB, SERIAL, run=lambda *a, **k: _done(0, b"package:/data/app/foo/base.apk;bad"))
+    with pytest.raises(AppPreparationFailed, match="build_unverified"):
+        p.prepare(job, pin, checkpoint=lambda: None)
+    assert counts == {"native": 0, "capture": 0} and not client.calls

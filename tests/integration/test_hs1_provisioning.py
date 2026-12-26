@@ -205,7 +205,11 @@ def test_hosted_oidc_browser_mutations_and_restart_use_deployment_secrets(deploy
             assert page.status_code == 200
             assert '키는 서버 배포 설정에서 관리합니다' in page.text
             assert '<option value="replace"' not in page.text
-            assert '<option value="bind_ref"' in page.text
+            assert '현재 상태 유지' not in page.text and '등록된 키 참조로 연결' not in page.text
+            assert 'type="password"' not in page.text
+            assert f'value="{ref.ref_id}:1" selected' in page.text
+            assert 'value="fixture-model"' in page.text
+            assert 'fixture-browser-key' not in page.text
             assert 'data-secret-picker' in page.text
     asyncio.run(flow())
     assert 'fixture-browser-key' not in '\n'.join(store._connection.iterdump())

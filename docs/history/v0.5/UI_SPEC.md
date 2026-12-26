@@ -2,11 +2,11 @@
 
 개정일: **2026-10-31 (Asia/Seoul)** · 상태: 검토용 설계, 제품 코드 미구현.
 
-기준: 첨부 UI 문서보다 최신인 사용자 결정 — 검증 내용과 녹화 기록을 자동화 케이스 하나에 보관하고 TC 관리는 선택적으로 둔다. [DESIGN.md](DESIGN.md)는 중심 설계, [RESEARCH.md](RESEARCH.md)는 공개 엔진 근거, [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md)는 구현 준비 문서다. [v0.3 UI](docs/history/v0.3/UI_SPEC.md)와 [v0.4 UI](docs/history/v0.4/UI_SPEC.md)는 보관했다. DB 제약·원자 승인·전체 재녹화·장기 분석/보관은 [DATA_DESIGN.md](DATA_DESIGN.md)가 상세 규범이다. 아래 화면/API는 제안 플랫폼 계약이며 현재 엔진에 이미 있는 제품 기능이 아니다.
+기준: 첨부 UI 문서보다 최신인 사용자 결정 — 검증 내용과 녹화 기록을 자동화 케이스 하나에 보관하고 TC 관리는 선택적으로 둔다. [DESIGN.md](DESIGN.md)는 중심 설계, [RESEARCH.md](RESEARCH.md)는 공개 엔진 근거, [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md)는 구현 준비 문서다. [v0.3 UI](../v0.3/UI_SPEC.md)와 [v0.4 UI](../v0.4/UI_SPEC.md)는 보관했다. DB 제약·원자 승인·전체 재녹화·장기 분석/보관은 [DATA_DESIGN.md](DATA_DESIGN.md)가 상세 규범이다. 아래 화면/API는 제안 플랫폼 계약이며 현재 엔진에 이미 있는 제품 기능이 아니다.
 
 ## 1. 검토 결론과 저장·승인 순서
 
-**동작 체험용 샘플:** [로컬 프런트 실행·체험 안내](prototype/README.md), [샘플 HTML](prototype/index.html). 화면·기기·모델 결과는 모의 데이터이며 제품/DB 구현과 구분한다. 검증한 동선은 [샘플 확인 기록](prototype/VALIDATION.md)에 남겼다.
+**동작 체험용 샘플:** [로컬 프런트 실행·체험 안내](../../../prototype/README.md), [샘플 HTML](../../../prototype/index.html). 화면·기기·모델 결과는 모의 데이터이며 제품/DB 구현과 구분한다. 검증한 동선은 [샘플 확인 기록](../../../prototype/VALIDATION.md)에 남겼다.
 
 **자동화 케이스 하나가 검증 정의·실행 설정·녹화된 단계·동작별 증거를 함께 소유한다.** 사용자는 TC를 먼저 등록하지 않고 디바이스/테스트 브라우저 선택→필요 정보→자연어 검증 내용→AI 녹화→저장본 검토/승인으로 진행한다. 별도 TC 관리는 선택 기능이며 케이스 생성·녹화·저장·시범·승인·정식 실행의 선행 조건이 아니다. 엔진/로컬 실행/QA 원칙은 유지한다.
 

@@ -35,6 +35,8 @@ class MembershipDenied(Exception):
 
 MEMBERSHIP_ROLES = frozenset({"viewer", "operator", "admin"})
 CAPABILITY_ROLES = {
+    "project_write": frozenset({"operator", "admin"}),
+    "manage_ai": frozenset({"admin"}),
     "project_view": frozenset({"viewer", "operator", "admin"}),
     "evidence_download": frozenset({"viewer", "operator", "admin"}),
     "check_review": frozenset({"operator", "admin"}),

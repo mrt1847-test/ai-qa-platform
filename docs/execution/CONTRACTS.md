@@ -1,9 +1,9 @@
 # 실행 공통 계약 · 제품 설계 v0.6 / 작업계획 v0.8
 
-> **2026-11-02 배치 확정:** [중앙 관리·실행 PC 규범](../superpowers/specs/2026-11-02-managed-pc-execution-design.md)이 실행 위치/수명의 우선 규범이다. 관리 서버·DB·증거는 실행 PC와 분리한다. 초기 실행 자원은 현재 PC이며 추가 PC/선택 cloud adapter로 확장한다. 접속 PC는 웹만 사용한다. 실행 PC offline에도 서버 저장본 조회/승인은 가능하고 재녹화/테스트는 불가하다. 실제 분리 배포·단절 감지/원격 실행의 완료는 별도 근거가 필요하다.
+> **2026-11-02 배치 확정:** [중앙 관리·실행 PC 규범](../history/2026-12-26/superpowers/specs/2026-11-02-managed-pc-execution-design.md)이 실행 위치/수명의 우선 규범이다. 관리 서버·DB·증거는 실행 PC와 분리한다. 초기 실행 자원은 현재 PC이며 추가 PC/선택 cloud adapter로 확장한다. 접속 PC는 웹만 사용한다. 실행 PC offline에도 서버 저장본 조회/승인은 가능하고 재녹화/테스트는 불가하다. 실제 분리 배포·단절 감지/원격 실행의 완료는 별도 근거가 필요하다.
 
-규범 기준일: 2026-10-31. **구현·검증할 계약**이며 이 문서만으로 DTO/API/DB/VM/시험 전체가 완료됐다는 뜻은 아니다. 실제 완료 범위는 WORK_PROGRESS와 인계를 따른다. 2026-11-01 보완: [계약 수정 결과](../validation/reviews/2026-11-01-remediation-result.md).
-[읽는 순서](README.md) · [인계 양식](HANDOFF.md) · [검토·보완 기록](REVIEW.md).
+규범 기준일: 2026-10-31. **구현·검증할 계약**이며 이 문서만으로 DTO/API/DB/VM/시험 전체가 완료됐다는 뜻은 아니다. 실제 완료 범위는 WORK_PROGRESS와 인계를 따른다. 2026-11-01 보완: [계약 수정 결과](../history/2026-12-26/validation/reviews/2026-11-01-remediation-result.md).
+[읽는 순서](../history/2026-12-26/execution/README.md) · [인계 양식](HANDOFF.md) · [검토·보완 기록](../history/2026-12-26/execution/REVIEW.md).
 작업자는 담당 카드에 지정된 절과 선행 작업의 인계 기록을 읽는다. 이전 채팅은 필수 입력이 아니다.
 
 ## C00 · 실행 범위와 공통 완료 규칙
@@ -54,11 +54,11 @@ browser session/actor/project scope + mutation CSRF/Origin과 worker token/purpo
 
 실행 PC 접속 상태는 저장본 승인/반려의 선행이 아니다. 서버 commit/ACK된 ready 증거와 기존 필수 OFF trial·검토/hash/보관 조건으로 판정한다. 새 녹화/재녹화·trial/정식/rerun은 접수·claim/dispatch에서 현재 자원/worker 상태를 다시 검사하고 offline 자동 예약을 만들지 않는다. PC-01은 명시 inventory/quarantine admission, PC-02가 서버 수신 heartbeat/자동 단절 감지·claim을 소유한다.
 
-worker claim의 additive `snapshot.case_context`는 `case-context-v1`의 project/job/attempt/generation/purpose·REC/ITEM owner·고정 case version/hash·package ID/hash·objective/preconditions/steps/check/expected/path·target·참조-only secret descriptors/verifier SOURCE config와 `context_hash`다. 공급자는 [B2.1](../validation/tasks/RX-87-B2-CONTEXT.md), 소비/검사 시점은 [B2.2/B2.3](../managed-pc/CASE_CONTEXT_CONSUMER_TASKS.md)이다. context_hash는 metadata 식별자이며 새 lease/model grant가 아니다. 기존 main claim/finish digest를 소급 변경하지 않는다. 정상 worker의 current fence와 사후 저장본 승인 계약은 별도다. 정상 준비된 Android builder는 이 metadata를 필수로 요구하며 type/schema/context hash와 envelope·snapshot 중복 job/attempt ID, `revision_ref`의 REC/ITEM owner, 사용 가능한 version/content/manifest/package pin을 대조한다. 누락된 current fence는 준비/관찰을 허용하지 않는다. 직접 만든 개발 fixture의 없는 metadata seam만 별도 호환하며, 제공된 null/잘못된 metadata를 무시하지 않는다. metadata 수용은 앱 준비 완료나 실제 Check 수행을 뜻하지 않는다.
+worker claim의 additive `snapshot.case_context`는 `case-context-v1`의 project/job/attempt/generation/purpose·REC/ITEM owner·고정 case version/hash·package ID/hash·objective/preconditions/steps/check/expected/path·target·참조-only secret descriptors/verifier SOURCE config와 `context_hash`다. 공급자는 [B2.1](../history/2026-12-26/validation/tasks/RX-87-B2-CONTEXT.md), 소비/검사 시점은 [B2.2/B2.3](../history/2026-12-26/managed-pc/CASE_CONTEXT_CONSUMER_TASKS.md)이다. context_hash는 metadata 식별자이며 새 lease/model grant가 아니다. 기존 main claim/finish digest를 소급 변경하지 않는다. 정상 worker의 current fence와 사후 저장본 승인 계약은 별도다. 정상 준비된 Android builder는 이 metadata를 필수로 요구하며 type/schema/context hash와 envelope·snapshot 중복 job/attempt ID, `revision_ref`의 REC/ITEM owner, 사용 가능한 version/content/manifest/package pin을 대조한다. 누락된 current fence는 준비/관찰을 허용하지 않는다. 직접 만든 개발 fixture의 없는 metadata seam만 별도 호환하며, 제공된 null/잘못된 metadata를 무시하지 않는다. metadata 수용은 앱 준비 완료나 실제 Check 수행을 뜻하지 않는다.
 
 ## C02 · 케이스·정의·버전·선택 TC
 
-[QS-01~05](../validation/tasks/QS-01-05.md) · 공통 절차는 프로젝트와 버전을 고정한다. 연결한 변수 이름만 공유하며 각 케이스에 새 단계·검사 ID를 부여한다. 선택한 초안에서만 원래 구간과 최신 버전을 대조해 갱신한다. 검증 기대값 변경은 기존 원본의 검증 연결과 분리하며 새 녹화·OFF 시범·사후 승인 전에는 기존 승인본이 유지된다.
+[QS-01~05](../history/2026-12-26/validation/tasks/QS-01-05.md) · 공통 절차는 프로젝트와 버전을 고정한다. 연결한 변수 이름만 공유하며 각 케이스에 새 단계·검사 ID를 부여한다. 선택한 초안에서만 원래 구간과 최신 버전을 대조해 갱신한다. 검증 기대값 변경은 기존 원본의 검증 연결과 분리하며 새 녹화·OFF 시범·사후 승인 전에는 기존 승인본이 유지된다.
 
 ```text
 CaseDefinition = {raw_text, objective, preconditions: [str],
@@ -259,7 +259,7 @@ check method는 deterministic / ai_visual / deterministic_then_ai_unknown이다.
 
 서버의 Android 이미지 검증 응답에서 `satisfied`는 관찰 1~5개의 subject가 각각 고정한 기대 문구 전체와 일치해야 한다. 긍정 관찰은 이미지 기준 0~1000 정수 박스가 필요하고 텍스트·상태는 `matches`, 화면 관찰은 `visible` 또는 `matches`만 허용한다. 대상 이름 뒤에 공백과 `visible=false` 또는 `미노출`이 붙은 검사는 `absent`, `bounds=null`, `search_bounds=[0,0,1000,1000]`, `complete=true`가 모두 필요하다. 서버가 action·check·좌표계·이미지 해시를 결합하고 ITEM 확정 시 같은 작업의 ACK된 after PNG 참조와 대조한다. XML 박스는 원본 픽셀이다.
 
-Android 검증 연결의 각 check_targets에는 선택적으로 `product`를 둔다. `container_id`, `identity_id`, `ready_id`와 검증 대상 resource_id는 같은 앱의 서로 다른 ID다. `identity`는 승인할 상품 코드이며 `field`는 name, price 또는 image다. 텍스트 검사만 연결한다. 이미지 판정에는 앱의 렌더링 결과 loaded 또는 error가 필요하다. 같은 리소스에 다른 상품 범위를 중복 연결할 수 없다. 범위를 선언한 검사는 전역·시각 대체를 금지한다. 새 범위가 없는 기존 저장본의 직렬화는 유지한다. Web DOM은 승인한 단순 ID와 고유한 부모 안의 하위 ID만 결정적으로 비교한다. [관찰 조건과 예외](../validation/tasks/QA-02-04.md)를 따른다.
+Android 검증 연결의 각 check_targets에는 선택적으로 `product`를 둔다. `container_id`, `identity_id`, `ready_id`와 검증 대상 resource_id는 같은 앱의 서로 다른 ID다. `identity`는 승인할 상품 코드이며 `field`는 name, price 또는 image다. 텍스트 검사만 연결한다. 이미지 판정에는 앱의 렌더링 결과 loaded 또는 error가 필요하다. 같은 리소스에 다른 상품 범위를 중복 연결할 수 없다. 범위를 선언한 검사는 전역·시각 대체를 금지한다. 새 범위가 없는 기존 저장본의 직렬화는 유지한다. Web DOM은 승인한 단순 ID와 고유한 부모 안의 하위 ID만 결정적으로 비교한다. [관찰 조건과 예외](../history/2026-12-26/validation/tasks/QA-02-04.md)를 따른다.
 
 Android 시각 검증의 정상 응답 예시는 `{"status":"satisfied","evidence":[{"subject":"상품명","finding":"visible","bounds":[10,20,300,400]}]}`이다. 근거 누락·빈 목록·불확실하거나 상충하는 관찰은 `unknown / ai_visual_insufficient_evidence`로 기록한다. 형식 오류는 `unknown / provider_response_invalid`다. 자유 서술은 근거로 쓰지 않는다. 필수 미확정은 다른 확정 위반이 없을 때 ITEM INCONCLUSIVE다. 위반·취소·중복 요청 처리 규칙은 유지한다.
 unknown 보완은 사전 허용 check만, violated를 AI로 satisfied로 바꾸지 않는다.
@@ -289,7 +289,7 @@ model_request_receipts는 action/check와 독립된 authoring 전송 예약과 �
 
 ## C07 · source→package→trial→repair
 
-[QP-01~07](../validation/tasks/QP-01-07.md)에서 신규 Android 단계의 `target_binding`과 `wait_limit_seconds`를 원본 매핑에 포함한다. 과거 승인본에 이동 권한을 소급하지 않는다. 지정 앱에서 선택 정보·화면·문맥·이미지·제어 권한이 모두 일치할 때만 허용된 탭을 같은 크기 영역으로 평행 이동한다. 모호한 입력은 재전송하지 않는다. 단계 상한은 1~30초이며 실제 남은 작업 시간과 임대 여유, 실행 설정을 초과할 수 없다.
+[QP-01~07](../history/2026-12-26/validation/tasks/QP-01-07.md)에서 신규 Android 단계의 `target_binding`과 `wait_limit_seconds`를 원본 매핑에 포함한다. 과거 승인본에 이동 권한을 소급하지 않는다. 지정 앱에서 선택 정보·화면·문맥·이미지·제어 권한이 모두 일치할 때만 허용된 탭을 같은 크기 영역으로 평행 이동한다. 모호한 입력은 재전송하지 않는다. 단계 상한은 1~30초이며 실제 남은 작업 시간과 임대 여유, 실행 설정을 초과할 수 없다.
 
 `RecordingStartInput = {case_id, input_case_version_id, input_manifest_hash, resource_id}`다. input_manifest_hash는 저장된 입력 CaseVersion.content_hash와 비교하는 wire 이름이다. `RecordingReceipt = {recording_id, job_id, input_case_version_id, input_manifest_hash, status_href}`다.
 
@@ -343,9 +343,9 @@ review30일 pin/연장 append, 승인은 approved event+source/trial/package req
 
 ## C09 · RUN/ITEM·묶음·결과
 
-QD-01~02 · `GET /api/v1/projects/{project_id}/datasets/{version_id}/choices?environment_revision_id=…&case_version_id=…`는 권한과 저장된 실행 조건을 확인한 뒤 `rows[{id,label}]`만 반환한다. 여러 행이면 실행 요청에 `row_id`를 지정한다. 단일 행은 자동 선택 가능하다. 선택 정식 실행은 각 행에 별도 entry_id와 ITEM을 배정한다. 데이터 버전·내용 해시·행·케이스·환경 개정·비밀 참조와 만료 시각을 dataset_pin에 넣고 execution_snapshot에 해시를 고정한다. 새 데이터 개정의 스키마·계정 참조·케이스 범위가 달라지면 기존 승인으로 교체할 수 없다. 승인된 케이스 변수 `row_input_<1~50 단계>_<열 이름>`의 값과 해당 단계에 녹화된 문자열이 같을 때만 Android text, Web fill에 적용한다. 선택 입력의 해시는 dataset_pin에, 필요한 열만 row_inputs로 인증된 claim에 포함한다. 앱 격리 미지원 시 승인 변수를 실행하지 않는다. [QD-02 인계](../validation/tasks/QD-01-02.md).
+QD-01~02 · `GET /api/v1/projects/{project_id}/datasets/{version_id}/choices?environment_revision_id=…&case_version_id=…`는 권한과 저장된 실행 조건을 확인한 뒤 `rows[{id,label}]`만 반환한다. 여러 행이면 실행 요청에 `row_id`를 지정한다. 단일 행은 자동 선택 가능하다. 선택 정식 실행은 각 행에 별도 entry_id와 ITEM을 배정한다. 데이터 버전·내용 해시·행·케이스·환경 개정·비밀 참조와 만료 시각을 dataset_pin에 넣고 execution_snapshot에 해시를 고정한다. 새 데이터 개정의 스키마·계정 참조·케이스 범위가 달라지면 기존 승인으로 교체할 수 없다. 승인된 케이스 변수 `row_input_<1~50 단계>_<열 이름>`의 값과 해당 단계에 녹화된 문자열이 같을 때만 Android text, Web fill에 적용한다. 선택 입력의 해시는 dataset_pin에, 필요한 열만 row_inputs로 인증된 claim에 포함한다. 앱 격리 미지원 시 승인 변수를 실행하지 않는다. [QD-02 인계](../history/2026-12-26/validation/tasks/QD-01-02.md).
 
-**[QA-05 독립 검수](../managed-pc/QA05_REVIEW.md) · C06 연계**. 프로젝트 operator·admin과 해당 범위의 로컬 소유자는 최종 실행의 검사별 저장 화면을 검수할 수 있다. 제출 전에는 모델 답과 근거 영역, 타인 의견을 전달하지 않는다. 제출 시 권한·시도·동작·검사·기대값과 원본 PNG를 다시 확인한다. 검수자별 최초 의견은 별도로 보존하며 같은 키와 본문의 재시도는 최초 영수증을 반환한다. 수행 비교에서 들어온 사후 검토(`followup`)와 독립 검수(`blind`)를 구분한다. 검수 의견은 실행 결과·녹화 승인·테스트 버전을 변경하지 않는다.
+**[QA-05 독립 검수](../history/2026-12-26/managed-pc/QA05_REVIEW.md) · C06 연계**. 프로젝트 operator·admin과 해당 범위의 로컬 소유자는 최종 실행의 검사별 저장 화면을 검수할 수 있다. 제출 전에는 모델 답과 근거 영역, 타인 의견을 전달하지 않는다. 제출 시 권한·시도·동작·검사·기대값과 원본 PNG를 다시 확인한다. 검수자별 최초 의견은 별도로 보존하며 같은 키와 본문의 재시도는 최초 영수증을 반환한다. 수행 비교에서 들어온 사후 검토(`followup`)와 독립 검수(`blind`)를 구분한다. 검수 의견은 실행 결과·녹화 승인·테스트 버전을 변경하지 않는다.
 
 `ExecutionSelection = {items: list[ExecutionItemChoice]?, suite_version_id?}`다. choice는 `{entry_id, case_version_id, approval_id?, dataset_version_id?, row_id?, environment_revision_id, resource_id, install_policy}`다. preview가 hash와 승인/policy/binding/secret ref revision을 고정해 resolved_items로 반환한다. 접수의 `items`는 `ExecutionItemInput = choice + {manifest_hash, replay_package_id, replay_package_hash, healing_policy_hash}`다. manifest_hash는 CaseVersion.content_hash와 대조하는 wire 이름이고 client approval_id는 preview/exact scope와 일치할 때만 쓴다. request에 exact_items라는 별도 필드는 만들지 않는다.
 
@@ -632,13 +632,13 @@ MobileAgentModelPort는 exact engine의 detached claim과 canonical stripped fra
 
 ### MA04b1 · durable mobile evidence delivery (C05/C06)
 
-mobile namespace만 logical80+source81과 선택 durable journal을 사용한다. 정제 packet과 ACK를 owner·checksum·strict schema/cursor로 검증하고 atomic write 이후 HTTP를 보낸다. lost ACK/재시작은 같은 key/time/body의 metadata만 복구하며 capture/model/native는 호출하지 않는다. 기존 step/prepare51은 유지한다. clock은 aware이며 full-state checksum은 인증 수단이 아니다. native prefix의 독립 보존과 handler 연결은 MA04b2, runtime/admission 전환은 MA04c다. [인계](../validation/tasks/AI-LIVE-04-MA04B1.md).
+mobile namespace만 logical80+source81과 선택 durable journal을 사용한다. 정제 packet과 ACK를 owner·checksum·strict schema/cursor로 검증하고 atomic write 이후 HTTP를 보낸다. lost ACK/재시작은 같은 key/time/body의 metadata만 복구하며 capture/model/native는 호출하지 않는다. 기존 step/prepare51은 유지한다. clock은 aware이며 full-state checksum은 인증 수단이 아니다. native prefix의 독립 보존과 handler 연결은 MA04b2, runtime/admission 전환은 MA04c다. [인계](../history/2026-12-26/validation/tasks/AI-LIVE-04-MA04B1.md).
 
 ### MA04b2 · original session/native ACK/source (C04/C05/C06)
 
 MobileAgentRecordingSession은 새 attempt 전용 directory에서 실제 upstream child와 정상 model/evidence API를 연결하는 내부 포트다. 모델 제안과 dispatch typed action/frame을 대조하고 fresh frame guard→STARTED fsync→최종 authority→OS send를 지킨다. physical ACK를 journal/native-prefix에 독립 저장한 후 parent에 반환하고 after capture를 수행한다. 후속 실패에도 native count를 보존하며 unknown 재전송0이다. wait/terminal은 logical evidence만 저장하고 native0이다.
 
-같은 turn after/log ACK 후에만 다음 model을 요청한다. session cutoff는 finalization까지 유지하며 callback/capture/source ACK 뒤 authority를 재확인한다. source ACK 뒤 취소는 ACK/IDs를 보존하되 compile-ready mapping/review 후보를 반환하지 않는다. 원본 success·nonempty physical source-v2·전후 증거·현재 authority·source ACK가 모두 필요하며 사람 승인은 별도다. zero-native replay는 미지원이다. durable owner는 모델/native 전 검증한다. runtime target/lease/finish·접수 marker 등록은 MA04c, canonical attempt 경로도 그 소유다. [인계](../validation/tasks/AI-LIVE-04-MA04B2.md).
+같은 turn after/log ACK 후에만 다음 model을 요청한다. session cutoff는 finalization까지 유지하며 callback/capture/source ACK 뒤 authority를 재확인한다. source ACK 뒤 취소는 ACK/IDs를 보존하되 compile-ready mapping/review 후보를 반환하지 않는다. 원본 success·nonempty physical source-v2·전후 증거·현재 authority·source ACK가 모두 필요하며 사람 승인은 별도다. zero-native replay는 미지원이다. durable owner는 모델/native 전 검증한다. runtime target/lease/finish·접수 marker 등록은 MA04c, canonical attempt 경로도 그 소유다. [인계](../history/2026-12-26/validation/tasks/AI-LIVE-04-MA04B2.md).
 
 ### MA04c1 · original runtime handler/result/cleanup (C04/C05/C06)
 
@@ -646,7 +646,7 @@ OriginalAndroidRecordingHandler는 exact engine·owner·Android case/serial·유
 
 model before artifact IDs와 preparation/failure ACK IDs는 확인 경계에서 current owner/context에만 보존한다. HandlerResult의 source refs는 preparation+model before+after/log/source를 포함한다. wait/terminal은 PNG/log/action row를 저장하지만 physical event prefix를 늘리지 않는다. final_seq=2*physical native의 기존 server seal은 유지한다. 사람 승인 이벤트는 자동 생성하지 않는다.
 
-ProcessResult/SessionResult/HandlerResult cleanup_failed는 child teardown 실패를 known count/cursor와 함께 전달한다. runtime은 ambiguous_dispatch 또는 cleanup_failed일 때 generic attempt-closed proof로 대체하지 않고 빈 cleanup proof를 보내 기기를 격리한다. lost finish 확인에서도 이 분류를 보존한다. 기존 missing preparation after capture의 unknown 분류는 유지한다. 실제 operational factory/admission은 MA04c2다. [인계](../validation/tasks/AI-LIVE-04-MA04C1.md).
+ProcessResult/SessionResult/HandlerResult cleanup_failed는 child teardown 실패를 known count/cursor와 함께 전달한다. runtime은 ambiguous_dispatch 또는 cleanup_failed일 때 generic attempt-closed proof로 대체하지 않고 빈 cleanup proof를 보내 기기를 격리한다. lost finish 확인에서도 이 분류를 보존한다. 기존 missing preparation after capture의 unknown 분류는 유지한다. 실제 operational factory/admission은 MA04c2다. [인계](../history/2026-12-26/validation/tasks/AI-LIVE-04-MA04C1.md).
 
 ### MA04c2 · current authoring report and selected-PC claim (C04/C05/C06/C14)
 
@@ -654,7 +654,7 @@ worker heartbeat는 authoritative boot/session을 반환한다. 실제 prepared 
 
 정상 Android 녹화는 actual OpenAI gateway+estimate(quote 미구현)·OpenAI Luna 공식 endpoint와 immutable input 제약(민감 참조 제외/준비 포함2 actions/구성 goal12KB/literals)을 enqueue와 preview에서 대조한다. 키는 읽지 않는다. Web/명시 fixture는 별도이고 idempotent accepted pin은 기존값을 보존한다. marked 및 새 Android authoring pin의 claim은 lease 전에 selected physical owner/current report를 다시 검사한다. 다른 PC의 같은 emulator serial은 신원이 아니다. 운영 source 누락은 authoring만 비활성화한다.
 
-Settings UI official endpoint는 OpenAI provider를 유지하고 기존 동일 endpoint의 provider를 보존한다. canonical endpoint predicate는 normal send와 공유한다. source/control/저장본 human approval은 별개다. 실패 recording의 상태와 remote unknown log 공백은 MA05a에 남아 있으며 완료 QA로 해석하지 않는다. [인계](../validation/tasks/AI-LIVE-04-MA04C2.md).
+Settings UI official endpoint는 OpenAI provider를 유지하고 기존 동일 endpoint의 provider를 보존한다. canonical endpoint predicate는 normal send와 공유한다. source/control/저장본 human approval은 별개다. 실패 recording의 상태와 remote unknown log 공백은 MA05a에 남아 있으며 완료 QA로 해석하지 않는다. [인계](../history/2026-12-26/validation/tasks/AI-LIVE-04-MA04C2.md).
 
 ### 2026-12-26 · 반복 실행·복합 검증·분석 (C04/C05/C08/C09/C14)
 
@@ -667,4 +667,4 @@ Settings UI official endpoint는 OpenAI provider를 유지하고 기존 동일 e
 - 승인된 Android native 패키지에서 등록 워커는 원래 탭을 전송하기 직전에 대상과 위치를 다시 확인한다. 같은 요소가 이동한 경우에 한해 정식 ON 실행에서 미전송 기록과 정제된 이동 화면을 별도 `-lookup` 식별자로 먼저 저장한다. 재생 동작과 별도이며 입력 수를 증가시키지 않는다.
 - `POST /api/v1/worker/healing-episodes`에는 프로젝트·작업·시도·동작 ID, 허용된 이유와 요청 키를 보낸다. 기존 UUID와 현재 시도의 재생 ID를 지원한다. 워커의 `max_seconds`와 `max_calls`는 서버 정책을 줄일 수만 있다. 만료·다른 lease·이미 전송한 동작·검증 위반·중복 예약으로 새 호출을 열지 않는다.
 - `POST /api/v1/worker/layout-proposals`는 같은 시도와 세대의 예약 ID, 동작 ID, 저장된 before 증거 ID·해시·geometry·시각만 받는다. 클라이언트가 모델·권한·기대값·동작을 보내지 않는다. 서버가 승인본, 선택 앱, 비밀 참조, 현재 임대와 남은 예산을 재검사한다. 한 예약에서 하나의 영속 요청 키와 호출 ID만 사용한다.
-- 응답은 `episode_id`, `provider_dispatched`, `replayed`, `bounds`로 제한한다. 정규화된 영역 [좌, 상, 우, 하]는 0~1000 정수이고 불명은 null이다. 워커는 유일한 구조상 대상, 승인된 변위, 영역 일치, 최종 제어 확인이 모두 성립할 때만 원본 탭을 한 번 보낸다. 원래 검사와 승인본은 그대로 보존한다. [인계와 실측 한계](../validation/tasks/RX-87-E.md)
+- 응답은 `episode_id`, `provider_dispatched`, `replayed`, `bounds`로 제한한다. 정규화된 영역 [좌, 상, 우, 하]는 0~1000 정수이고 불명은 null이다. 워커는 유일한 구조상 대상, 승인된 변위, 영역 일치, 최종 제어 확인이 모두 성립할 때만 원본 탭을 한 번 보낸다. 원래 검사와 승인본은 그대로 보존한다. [인계와 실측 한계](../history/2026-12-26/validation/tasks/RX-87-E.md)

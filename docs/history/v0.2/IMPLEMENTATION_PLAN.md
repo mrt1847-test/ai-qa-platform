@@ -1,6 +1,6 @@
 # Web·Android AI QA 플랫폼 Implementation Plan
 
-문서 버전: **0.2**, 2026-10-30. 추가 프롬프트의 관리 UI·회귀 묶음·앱 빌드 요구를 반영했다. [v0.1 계획](docs/history/v0.1/IMPLEMENTATION_PLAN.md)은 보관한다.
+문서 버전: **0.2**, 2026-10-30. 추가 프롬프트의 관리 UI·회귀 묶음·앱 빌드 요구를 반영했다. [v0.1 계획](../v0.1/IMPLEMENTATION_PLAN.md)은 보관한다.
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 >

@@ -1,0 +1,39 @@
+{% set notices = {'permission':'실행 권한 없음', 'burst':'호출 급증', 'failures':'1분 내 3회 이상 실패'} %}
+{% set states = {'pause':'관리자 중지', 'resume':'관리자 재개', 'success':'응답 수신', 'sending':'전송 결과 미확인', 'failed':'호출 실패', 'paused':'중지 중 차단'} %}
+<section class="panel" data-ai-control aria-labelledby="ai-safety-title">
+  <h2 id="ai-safety-title">프로젝트 AI 호출 관리</h2>
+  <p><strong>{{ '서버 전체 중지' if safety.disabled else '프로젝트 중지' if safety.paused else '호출 허용' }}</strong> · 호출이 급증하면 관리자에게 알리고 실행을 계속합니다.</p>
+  <p class="hint">중지하면 이 프로젝트의 새 AI 녹화·검증·복구 호출을 차단합니다. 이미 전송한 요청과 AI 없는 재생은 계속됩니다.</p>
+  {% if safety.disabled %}<p>서버 운영자가 전체 중지를 해제한 후 변경할 수 있습니다.</p>
+  {% else %}
+  <button type="button" data-ai-toggle data-revision="{{ safety.revision }}" data-paused="{{ safety.paused|int }}">
+    {{ 'AI 호출 재개' if safety.paused else 'AI 호출 긴급 중지' }}
+  </button>
+  {% endif %}
+  <p role="status" data-ai-feedback></p>
+  {% if safety.alerts %}
+  <div role="alert"><strong>최근 15분 이상 사용 알림</strong>
+    <ul>{% for actor, stamp, reason in safety.alerts %}
+      <li>{{ notices[reason] }} · {{ stamp[11:19] }} UTC · 사용자 {{ actor }}</li>
+    {% endfor %}</ul>
+  </div>
+  {% endif %}
+  <details>
+    <summary>사용자별 AI 호출·비용 기록 (최근 50건)</summary>
+    <p class="hint">시간은 UTC 기준입니다. 비용은 서버에 설정된 토큰 단가로 추정합니다. 미확인 금액은 청구 내역에서 확인하세요.</p>
+    {% for user in safety.rows|groupby('0') %}
+    <h3>사용자 {{ user.grouper }}</h3>
+    <ul>
+    {% for actor, stamp, role, model, outcome, inputs, outputs, cost, call in user.list %}
+      <li>{{ stamp[:19]|replace('T',' ') }} · {{ states.get(outcome, notices.get(outcome, outcome)) }}
+      {% if role %} · {{ {'authoring':'녹화','verification':'검증','healing':'복구','maintenance':'유지보수'}.get(role,role) }} · {{ model }}{% endif %}
+      {% if outcome in ('success','failed','sending') %}
+        · 입력 {{ inputs if inputs is not none else '미확인' }} / 출력 {{ outputs if outputs is not none else '미확인' }} 토큰
+        · {{ '추정 $' ~ cost if cost is not none else '비용 미확인' }}
+      {% endif %}
+      {% if call %}<br><small>호출 ID {{ call }}</small>{% endif %}</li>
+    {% endfor %}
+    </ul>
+    {% else %}<p>아직 호출 기록이 없습니다.</p>{% endfor %}
+  </details>
+</section>

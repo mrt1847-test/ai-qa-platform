@@ -2,7 +2,7 @@
 
 대상은 Fly.io의 `ai-qa-platform` 앱과 GitHub `master`의 [fly.toml](../../fly.toml)이다. 이미 앱이 만들어져 있으면 그대로 사용한다. Fly가 첫 배포에서 제안한 자동 생성 파일은 병합하지 않는다.
 
-로그인과 화면 전환이 느릴 때는 [호스팅 응답 속도 점검](HOSTED_PAGE_PERFORMANCE.md)을 참고한다.
+로그인과 화면 전환이 느릴 때는 [호스팅 응답 속도 점검](../history/2026-12-26/managed-pc/HOSTED_PAGE_PERFORMANCE.md)을 참고한다.
 
 ## 1. 첫 배포 확인
 

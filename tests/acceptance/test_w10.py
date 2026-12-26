@@ -1677,7 +1677,10 @@ def test_w10_10(tmp_path: Path) -> None:
                 json=_version_body(definition),
                 headers=headers,
             )
-            empty = await client.get(f"/ui/projects/{first['project_id']}/tcs", headers=headers)
+            old = await client.get(f"/ui/projects/{first['project_id']}/tcs", headers=headers)
+            assert old.status_code == 303 and old.headers["location"] == f"/ui/projects/{first['project_id']}/cases"
+            empty = await client.get(old.headers["location"], headers=headers)
+            assert empty.status_code == 200
             return {
                 **first,
                 "case_id": case.json()["case_id"],
@@ -1845,9 +1848,8 @@ def test_w10_10(tmp_path: Path) -> None:
     assert result["archived"].status_code == 200 and result["archived"].json()["archived_at"] is not None
     assert result["turned_down"].status_code == 200 and result["turned_down"].json()["produced_version_id"] is None
     assert result["foreign_tc"].status_code == 201, result["foreign_tc"].text
-    assert "TC 없이도 케이스를 둘 수 있습니다." in seeded["empty"]
-    assert "선택 TC가 없습니다." in seeded["empty"]
-    assert "가져오기는 차이를 확인한 뒤에만 수락합니다." in seeded["empty"]
+    assert "TC 없이도 케이스를 둘 수 있습니다." not in seeded["empty"]
+    assert "TC 원문 관리" not in seeded["empty"] and "/tcs" not in seeded["empty"]
     assert observed == {
         "tc_required": False,
         "reference_changes_approval": False,

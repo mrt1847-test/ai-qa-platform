@@ -98,6 +98,7 @@ class WorkerHttpClient:
         *,
         transport: httpx.BaseTransport | None = None,
     ) -> None:
+        self.ci_android = False
         self._base_url = settings.base_url.rstrip("/")
         self._token = settings.token
         verify: bool | str
@@ -161,6 +162,8 @@ class WorkerHttpClient:
         if type(idempotency_key) is not str or idempotency_key.strip() == "":
             raise WorkerHttpError("claim idempotency key is required", retry_class=RetryClass.fatal)
         body: dict[str, Any] = {"boot_id": boot_id, "now": now}
+        if self.ci_android:
+            body["ci_android"] = "apk-reset-v1"
         if project_id is not None:
             body["project_id"] = project_id
         result = self._request(
@@ -529,6 +532,7 @@ class WorkerHttpClient:
                         value=error.get("message")
                         if type(value) is str and value in {"provider_timeout","provider_quota","provider_unauthorized","provider_http_error",
                             "provider_response_invalid","provider_transport","provider_unreachable","dispatch_unknown","quota","secret",
+                            "ai_paused","ai_permission","ai_safety_unavailable",
                             "lease_unavailable","stale_generation","deadline","response_late","unknown_price","recording_authorization",
                             "recording_policy_invalid","binding_unavailable","binding_revision","intent_invalid","intent_hash_required",
                             "provider_endpoint","provider_unavailable","policy_conflict","idempotency_conflict","recording_policy_missing","cancelled",

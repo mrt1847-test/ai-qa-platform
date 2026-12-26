@@ -81,6 +81,10 @@ def _needs_browser(request: Request) -> bool:
     path = request.scope['path']
     if path in {'/', '/ui/login', '/api/v1/health'} or path.startswith(('/static/', '/api/v1/worker/')):
         return False
+    if ((request.method in ('GET','POST') and re.fullmatch(r'/api/v1/ci/runs/[^/]+/feature-tests',path))
+            or (request.method == 'POST' and path == '/api/v1/ci/runs')
+            or (request.method == 'GET' and re.fullmatch(r'/api/v1/ci/runs/[^/]+', path))):
+        return False  # CI routes independently require their own bearer credential.
     # APK reads authenticate worker tokens in app_builds._authorize_read.
     if (request.method == 'GET' and request.headers.get('authorization', '').lower().startswith('bearer ')
             and re.fullmatch(r'/api/v1/projects/[^/]+/app-builds/[^/]+(?:/content)?', path)):

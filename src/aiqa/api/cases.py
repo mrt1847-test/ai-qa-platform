@@ -54,6 +54,8 @@ from aiqa.domain.proposals import (
     bind_proposal_store,
     create_case_proposal,
     get_case_proposal,
+    import_sources,
+    saved_source_proposal,
     pending_proposal_text,
     reject_case_proposal,
 )
@@ -296,6 +298,7 @@ def _pending_proposals(actor, case_id):
                 "base_version_id": str(row[2]),
                 "kind": str(row[3]),
                 "changed_fields": definition_field_diff(current, body),
+                "previous": current,
             }
         )
     return items
@@ -695,6 +698,9 @@ async def _create_proposal(
     if isinstance(payload, JSONResponse):
         return payload
     body = payload.get("body")
+    from_source = forced_kind == "tc_import" and set(payload) == {"base_version_id", "tc_version_id"}
+    if from_source:
+        body = {}
     kind = forced_kind if forced_kind is not None else payload.get("kind")
     if type(body) is not dict or kind not in {"structure", "tc_import"}:
         return _error(422, "validation", "invalid proposal", {})
@@ -713,6 +719,10 @@ async def _create_proposal(
     with _bound(request):
         try:
             actor = authorize_browser(request, project, "case")
+            if from_source:
+                if proposal.tc_version_id is None:
+                    raise ProposalSource("missing source")
+                proposal = saved_source_proposal(actor, parsed_case, proposal.base_version_id, proposal.tc_version_id)
             created = create_case_proposal(actor, proposal)
         except CsrfRejected:
             return _error(403, "permission", "csrf token was rejected", {})
@@ -1133,6 +1143,41 @@ async def post_revoke(approval_id: str, request: Request) -> JSONResponse:
             "fallback": receipt.fallback,
         },
     )
+
+
+@pages.get("/ui/projects/{project_id}/ai-tests", response_class=HTMLResponse)
+def feature_tests_page(project_id: str, request: Request, feature: UUID | None = None, page: int = 1):
+    from aiqa.domain.versions import _bound_store
+    from aiqa.domain.pr_features import project_report
+    from aiqa.domain.pr_execution import expire
+    from datetime import datetime, timezone
+
+    project = _uuid(project_id)
+    if isinstance(project, JSONResponse) or not 1 <= page <= 100000:
+        return HTMLResponse("프로젝트를 찾지 못했습니다.",status_code=404)
+    with _bound(request):
+        try:
+            authorize_page(request,project)
+        except (AuthRequired,ProjectHidden,OriginRejected):
+            return HTMLResponse("프로젝트 접근 권한이 필요합니다.",status_code=403)
+        store = _bound_store()
+        with store.transaction() as c:
+            expire(c,datetime.now(timezone.utc))
+        with store.read_transaction() as c:
+            query = """SELECT f.feature_id,f.document_json,f.state,s.commit_sha,s.scope_hash,s.resource_id,s.run_id
+                FROM pr_features f JOIN ci_runs s ON s.run_id=f.run_id AND s.project_id=f.project_id
+                WHERE f.project_id=?"""
+            rows = c.execute(query+" ORDER BY f.created_at DESC LIMIT 21 OFFSET ?",
+                             (str(project),(page-1)*20)).fetchall()
+            selected = (c.execute(query+" AND f.feature_id=?",(str(project),str(feature))).fetchone()
+                        if feature else rows[0] if rows else None)
+            if feature and not selected:
+                return HTMLResponse("실행을 찾지 못했습니다.",status_code=404)
+            detail = (project_report(c,store.config.artifacts_dir,str(project),*selected[4:7],"")
+                      if selected else None)
+            items = [dict(id=r[0],doc=json.loads(r[1]),state=r[2],commit=r[3][:9]) for r in rows[:20]]
+        return render_template(request,"ai_tests.html",dict(project_id=str(project),detail=detail,items=items,
+            page=page,more=len(rows)>20,crumbs=(("AI 생성 테스트",""),)),navigation_store=store)
 
 
 @pages.get("/ui/projects/{project_id}/cases/{case_id}/review", response_class=HTMLResponse)
@@ -1598,6 +1643,7 @@ async def case_steps_page(project_id: str, case_id: str, request: Request) -> HT
             loaded = _stored_steps(actor, parsed)
             proposal = pending_proposal_text(actor, parsed)
             proposals = _pending_proposals(actor, parsed)
+            sources = import_sources(actor) if loaded and loaded[0] else []
         except _CATALOG_ERRORS:
             return _case_screen(request, project, query, (), "forbidden")
     if loaded is None:
@@ -1611,6 +1657,7 @@ async def case_steps_page(project_id: str, case_id: str, request: Request) -> HT
     context["checks"].extend(("최종 검증",check) for check in final_checks)
     context["proposal_text"] = proposal
     context["proposals"] = proposals
+    context["sources"] = sources
     return render_template(request, "case_steps.html", context)
 
 

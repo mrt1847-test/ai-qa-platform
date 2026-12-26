@@ -9,7 +9,7 @@ Windows에서 성능 수정 도중 실행한 전체 검사와 수정 전 `093c33
 
 실패·오류 식별자 150건이 양쪽에서 일치했다. 같은 원인이라는 판정은 보류한다. XML 대용량 인자 한 개에서 setup과 teardown 오류가 각각 발생했다. 해당 입력은 길이와 식별값으로 축약했다. 환경 변수 길이 오류는 테스트 본문 진입 여부와 구분한다. 로컬 PostgreSQL 집중 검사 수는 합산하지 않는다.
 
-[12월 21일 별도 실행](ANDROID_RECORDING_FRAME_GUARD.md)의 138건과 실행 조건이 달라 증감으로 해석하지 않는다. [복구 카드](../../managed-pc/QUALITY_BASELINE.md)에서 현재 브랜치와 비교하고 이 목록은 보존한다.
+[12월 21일 별도 실행](../../history/2026-12-26/validation/tasks/ANDROID_RECORDING_FRAME_GUARD.md)의 138건과 실행 조건이 달라 증감으로 해석하지 않는다. [복구 카드](../../history/2026-12-26/managed-pc/QUALITY_BASELINE.md)에서 현재 브랜치와 비교하고 이 목록은 보존한다.
 
 ## 실패와 오류 식별자
 

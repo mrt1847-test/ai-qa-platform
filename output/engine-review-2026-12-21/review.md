@@ -23,7 +23,7 @@
 
 ## 2. 설계 문서와 실행 코드의 차이
 
-[README](../../README.md)와 [설계](../../DESIGN.md#L15-L31)는 제품 목표를 설명한다. [T12~T14](../../IMPLEMENTATION_PLAN.md#L248-L282), [저장·승인 규칙](../../DATA_DESIGN.md#L199-L255), [기존 엔진 조사](../../RESEARCH.md#L104-L174), [공통 계약](../../docs/execution/CONTRACTS.md)을 현재 소스와 대조했다. 현황과 배치는 [진행표](../../WORK_PROGRESS.md), [작업 순서](../../NEXT_ACTION.md), [최신 배치안](../../docs/superpowers/specs/2026-11-20-render-supabase-worker-design.md)을 우선했다. 루트에 AGENTS.md는 없었다. [개발 지침](../../docs/execution/README.md)과 [CUAWright 하위 지침](../../third_party/cuawright/upstream/AGENTS.md)에서 작업 범위와 Web·Desktop 분리 원칙도 확인했다.
+[README](../../README.md)와 [설계](../../docs/design/DESIGN.md#L15-L31)는 제품 목표를 설명한다. [T12~T14](../../docs/history/2026-12-26/IMPLEMENTATION_PLAN.md#L248-L282), [저장·승인 규칙](../../docs/design/DATA_DESIGN.md#L199-L255), [기존 엔진 조사](../../docs/history/2026-12-26/RESEARCH.md#L104-L174), [공통 계약](../../docs/execution/CONTRACTS.md)을 현재 소스와 대조했다. 현황과 배치는 [진행표](../../WORK_PROGRESS.md), [작업 순서](../../NEXT_ACTION.md), [최신 배치안](../../docs/design/DEPLOYMENT.md)을 우선했다. 루트에 AGENTS.md는 없었다. [개발 지침](../../docs/history/2026-12-26/execution/README.md)과 [CUAWright 하위 지침](../../third_party/cuawright/upstream/AGENTS.md)에서 작업 범위와 Web·Desktop 분리 원칙도 확인했다.
 
 | 영역 | 확인한 구현 | 일반화하면 안 되는 부분 |
 |---|---|---|
@@ -40,7 +40,7 @@
 3. **행동과 증거**　[녹화 세션](../../src/aiqa/worker/mobile_agent_recording.py#L111-L203)은 모델이 본 화면과 직전 재캡처를 비교한다. 선택한 단일 행동, 화면 크기와 회전, 제어 권한을 확인하고 전송 시작을 기록한다. [AndroidDeterministicDriver](../../src/aiqa/replay/android_runner.py#L134-L206)는 고정 serial에 `tap / swipe / keyevent / text`를 인자 배열로 전달한다. 물리 응답과 후속 관찰·서버 증거 수신을 구분한다. 대기·종료 응답은 물리 입력 횟수에 넣지 않는다.
 4. **저장과 반복**　[저장 처리](../../src/aiqa/recording/service.py#L440-L506)가 원본과 미승인 버전, 준비된 패키지를 연결한다. [android-native-trace-v2](../../src/aiqa/replay/android_native_trace.py#L10-L68)에 물리 동작, 좌표계, 선택적 준비 조건과 대기가 담긴다. [원본 재검사](../../src/aiqa/worker/native_source.py#L21-L54)가 claim의 소스와 계획을 대조한다. [재생](../../src/aiqa/worker/android_jobs.py#L1357-L1393)은 원본 모델을 다시 실행하지 않는다. [준비 대기](../../src/aiqa/worker/android_jobs.py#L1716-L1742)는 입력 전에 읽기를 반복하고 조건이 맞지 않으면 중단한다.
 
-**확장 지점**　현재 [세션 생성자](../../src/aiqa/worker/mobile_agent_recording.py#L56-L73)는 실제 `AndroidDeterministicDriver` 타입을 요구한다. 단순히 CLI 경로를 바꾸는 방식은 맞지 않는다. 첫 비교는 [hierarchy_observer](../../src/aiqa/worker/android_jobs.py#L2234-L2264)가 받는 대상 집합과 시점을 활용한다. [기존 리더](../../src/aiqa/environments/android_hierarchy_reader.py#L35-L114)에는 이미 serial 확인, 전경 확인, UIAutomator XML 수집과 시간 제한이 있다. [기존 중복 검토](../../docs/managed-pc/MOBILE_AGENT_RESPONSIBILITY_AUDIT.md)도 이 경계를 지지한다.
+**확장 지점**　현재 [세션 생성자](../../src/aiqa/worker/mobile_agent_recording.py#L56-L73)는 실제 `AndroidDeterministicDriver` 타입을 요구한다. 단순히 CLI 경로를 바꾸는 방식은 맞지 않는다. 첫 비교는 [hierarchy_observer](../../src/aiqa/worker/android_jobs.py#L2234-L2264)가 받는 대상 집합과 시점을 활용한다. [기존 리더](../../src/aiqa/environments/android_hierarchy_reader.py#L35-L114)에는 이미 serial 확인, 전경 확인, UIAutomator XML 수집과 시간 제한이 있다. [기존 중복 검토](../../docs/history/2026-12-26/managed-pc/MOBILE_AGENT_RESPONSIBILITY_AUDIT.md)도 이 경계를 지지한다.
 
 ### Web 실행 경로
 
@@ -131,7 +131,7 @@
 ### Assertion과 Self-healing의 경계
 
 - **기본 재생**은 actor 0회다. 결정적 검증과 치유 OFF를 조합한 경우 전체 모델 호출도 0이어야 한다. 명시된 `ai_visual` 또는 허용된 `deterministic_then_ai_unknown`의 unknown 보완은 별도 검증 호출이다. 실제 text/state 위반은 보완하지 않는다.
-- **판정**은 승인된 논리 단계와 실제 action ID, 검증 대상 및 ACK 증거를 기준으로 삼는다. 필수 위반은 FAIL, 판정 불가·필수 누락은 INCONCLUSIVE, 필수 검사 충족과 동작·증거 완결이 모두 확인될 때 PASS다. 앱 로딩 완료는 Assertion 충족과 별개다. [검증·준비 조건 설계](../../docs/superpowers/specs/2026-11-19-assertion-readiness-design.md)와 [ITEM 결과 처리](../../src/aiqa/store/queue.py#L1703-L1719)를 함께 적용한다.
+- **판정**은 승인된 논리 단계와 실제 action ID, 검증 대상 및 ACK 증거를 기준으로 삼는다. 필수 위반은 FAIL, 판정 불가·필수 누락은 INCONCLUSIVE, 필수 검사 충족과 동작·증거 완결이 모두 확인될 때 PASS다. 앱 로딩 완료는 Assertion 충족과 별개다. [검증·준비 조건 설계](../../docs/history/2026-12-26/superpowers/specs/2026-11-19-assertion-readiness-design.md)와 [ITEM 결과 처리](../../src/aiqa/store/queue.py#L1703-L1719)를 함께 적용한다.
 - **치유**는 [정책](../../src/aiqa/healing/policy.py#L24-L66)상 기본 및 trial OFF다. 허용한 회귀 실행에서도 ITEM당 1 episode, 모델 2회, 30초의 상한과 더 엄격한 승인·요청·전역·잔여 한도를 적용한다. [복구 판단](../../src/aiqa/healing/recovery.py#L8-L39)은 `target_not_found` 또는 `layout_shift`, 미전송, 동일 대상 입증과 유효한 예약을 요구한다. [Android](../../src/aiqa/worker/android_jobs.py#L1382-L1389) 및 [Web](../../src/aiqa/worker/web_jobs.py#L609-L644)은 이 판단을 통과한 뒤 원래 동작을 허용하는 형태다. 새 selector를 자동으로 승인하지 않는다.
 - **실행 여부가 불명확할 때**는 후속 입력·다른 엔진 재시도·치유를 모두 중단한다. 물리 ACK 뒤 증거 ACK만 잃었다면 동일한 증거 요청만 재확인한다. 두 상황을 같은 재시도 규칙으로 처리하지 않는다. 기존 실패와 변경 제안을 분리하고, 사용한 치유는 통계에도 표시한다.
 
@@ -140,14 +140,14 @@
 
 | 근거 | 직접 확인한 범위 | 해석 |
 |---|---|---|
-| [AI-LIVE-03](../../docs/validation/tasks/AI-LIVE-03.md) · [녹화 JSON](../../docs/validation/evidence/AI-LIVE-03/recording-run/recording/report.json) · [재생 JSON](../../docs/validation/evidence/AI-LIVE-03/replay-run/replay/report.json) | 실제 Mobile-Agent main 1회, 성공 녹화 시 모델 5회·동작 4개, 별도 재생 모델 0회. 두 보고서의 source SHA-256과 4개 argv가 각각 일치했다. | 저장된 물리 동작 재현의 근거다. product_approval은 false다. 성공 시도 5회와 개발 과정 전체 유료 14회를 혼동하지 않는다. |
+| [AI-LIVE-03](../../docs/history/2026-12-26/validation/tasks/AI-LIVE-03.md) · [녹화 JSON](../../docs/validation/evidence/AI-LIVE-03/recording-run/recording/report.json) · [재생 JSON](../../docs/validation/evidence/AI-LIVE-03/replay-run/replay/report.json) | 실제 Mobile-Agent main 1회, 성공 녹화 시 모델 5회·동작 4개, 별도 재생 모델 0회. 두 보고서의 source SHA-256과 4개 argv가 각각 일치했다. | 저장된 물리 동작 재현의 근거다. product_approval은 false다. 성공 시도 5회와 개발 과정 전체 유료 14회를 혼동하지 않는다. |
 | [Android 데모 증거](../../docs/media/android-no-code-demo-evidence.json) · [설명](../../docs/media/README.md) | 녹화 모델 3회·탭 1회. trial 모델 0회·탭 1회. healing OFF, 승인 없음. 결과는 `INCONCLUSIVE`, 사유는 `deterministic_subject_missing`이다. | 대상 연결이 없는 자연어 기대는 트리를 바꿔도 자동 해결되지 않는다. 이 사례는 관찰 도구의 한계를 평가하는 대조군이다. |
-| [RX-61](../../docs/validation/tasks/RX-61.md) · [RX-76](../../docs/validation/tasks/RX-76.md) · [RX-88](../../docs/validation/tasks/RX-88.md) | 임시 DB, 로컬 guest, Web 패키지·허용 동작·정책 거절 검사. | 실제 외부 VM과 유료 모델을 사용한 전체 Web 녹화·승인의 근거로 쓰지 않는다. |
-| [MA05B2 과거 인계](../../docs/validation/tasks/AI-LIVE-04-MA05B2.md) | 당시 fixture에서 승인 후 5동작 AI 0회 재생 1건 통과. | 이번 동일 테스트는 승인에서 중단됐다. 아래에 시점 차이를 기록했다. |
+| [RX-61](../../docs/history/2026-12-26/validation/tasks/RX-61.md) · [RX-76](../../docs/history/2026-12-26/validation/tasks/RX-76.md) · [RX-88](../../docs/history/2026-12-26/validation/tasks/RX-88.md) | 임시 DB, 로컬 guest, Web 패키지·허용 동작·정책 거절 검사. | 실제 외부 VM과 유료 모델을 사용한 전체 Web 녹화·승인의 근거로 쓰지 않는다. |
+| [MA05B2 과거 인계](../../docs/history/2026-12-26/validation/tasks/AI-LIVE-04-MA05B2.md) | 당시 fixture에서 승인 후 5동작 AI 0회 재생 1건 통과. | 이번 동일 테스트는 승인에서 중단됐다. 아래에 시점 차이를 기록했다. |
 
 ### 이번 실행 결과
 
-프로젝트 가상환경에서 기존 모의 테스트만 실행했다. 아래 세 묶음은 겹치지 않는다. 총 **308 통과, 1 실패, 실브라우저 1건 선택 제외**다. 실패 단독 재실행은 총계에 더하지 않았다. [이전 전체 회귀](../../docs/validation/tasks/REGRESSION_BASELINE_2026-11-09.md)와 범위가 다르다.
+프로젝트 가상환경에서 기존 모의 테스트만 실행했다. 아래 세 묶음은 겹치지 않는다. 총 **308 통과, 1 실패, 실브라우저 1건 선택 제외**다. 실패 단독 재실행은 총계에 더하지 않았다. [이전 전체 회귀](../../docs/history/2026-12-26/validation/tasks/REGRESSION_BASELINE_2026-11-09.md)와 범위가 다르다.
 
 | 묶음 | 검사 범위 | 결과 |
 |---|---|---|

@@ -130,19 +130,40 @@ def test_mutation_receipt_survives_reconnect_and_detects_changed_body(ui):
     run(exercise())
 
 
-def test_tc_buttons_have_explicit_operation_targets(ui):
+def test_source_import_is_only_offered_inside_the_case(ui):
     async def exercise():
         async with client(ui) as c:
-            case,version,_=await seed(ui,c)
-            created=await c.post(f'/api/v1/projects/{ui.project}/tcs',json={'name':'TC','body':{'raw_text':'TC','steps':[]},'reason':'draft'},headers={**ui.headers,'Idempotency-Key':'tc'})
-            assert created.status_code==201,created.text
-            response=await c.get(f'/ui/projects/{ui.project}/tcs?case_id={case}')
-            assert f'data-tc="{created.json()["tc_id"]}"' in response.text
-            assert 'data-action="clone"' in response.text
-            assert 'data-action="archive"' in response.text
-            assert 'data-action="link"' in response.text
-            assert 'data-action="unlink"' in response.text
-            assert '/static/tcs.js' in response.text
+            case, version, _ = await seed(ui, c)
+            project = f'/ui/projects/{ui.project}'
+            detail = f'{project}/cases/{case}'
+            old = await c.get(f'{project}/tcs?case_id={case}')
+            assert old.status_code == 303 and old.headers['location'] == detail + '/definition'
+            page = await c.get(detail + '/definition')
+            assert page.status_code == 200
+            assert 'TC 원문 관리' not in page.text and '선택 TC' not in page.text and '/tcs' not in page.text
+            empty = await c.get(detail + '/steps')
+            assert empty.status_code == 200 and '기존 시나리오 가져오기' not in empty.text
+            api = f'/api/v1/projects/{ui.project}'
+            created = await c.post(api + '/tcs', json={'name':'Payment','body':{'raw_text':'Updated payment'},'reason':'draft'},
+                                   headers={**ui.headers,'Idempotency-Key':'tc'})
+            assert created.status_code == 201, created.text
+            steps = await c.get(detail + '/steps')
+            assert '기존 시나리오 가져오기' in steps.text and 'Payment · v1' in steps.text
+            assert steps.text.count('/static/proposals.js') == 1 and '참조 연결' not in steps.text
+            response = await c.post(f'{api}/cases/{case}/tc-import-proposals',
+                                    json={'base_version_id':version['id'],'tc_version_id':created.json()['id']},
+                                    headers={**ui.headers,'Idempotency-Key':'tc-preview'})
+            assert response.status_code == 201, response.text
+            review = await c.get(detail + '/steps')
+            assert '현재 초안' in review.text and 'Updated payment' in review.text and '새 초안에 적용' in review.text
+            with sqlite3.connect(ui.database) as con:
+                assert con.execute('SELECT latest_draft_version_id FROM automation_cases WHERE case_id=?',(case,)).fetchone()[0] == version['id']
+            accepted = await c.post(f'{api}/cases/{case}/proposal-acceptances',
+                                    json={'expected_head':version['id'],'proposal_id':response.json()['proposal_id']},
+                                    headers={**ui.headers,'Idempotency-Key':'apply-import'})
+            assert accepted.is_success, accepted.text
+            assert accepted.json()['id'] != version['id']
+            assert 'Updated payment' in (await c.get(detail + '/definition')).text
     run(exercise())
 
 

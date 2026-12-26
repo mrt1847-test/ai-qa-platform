@@ -9,6 +9,7 @@
 <label>버전 <select name="case_version_id"><option value="">버전 선택</option>{% for item in versions %}<option value="{{ item.id }}" data-package="{{ item.package_id or '' }}">v{{ item.revision }} · {{ '재생 준비됨' if item.package_id else '재생 준비 필요' }}</option>{% endfor %}</select></label>
 </div></section>
 <section class="panel" data-prep-panel="2"><h2>2 환경·데이터</h2>
+{% include 'components/execution_build.html' %}
 {% include 'components/element_wait.html' %}<div class="form-grid">
 <label>환경 <select name="environment_revision_id"><option value="">환경 선택</option>{% for item in profiles %}<option value="{{ item.id }}">{{ item.name }} · v{{ item.revision }} · {{ item.profile.target_kind }}</option>{% endfor %}</select></label>
 <label>기기 <select name="resource_id" aria-describedby="trial-device-note"><option value="">기기 선택</option>{% for item in resources %}<option value="{{ item.resource_id }}" data-kind="{{ item.target_kind }}">{{ item.display_name }} · {{ item.kind_label }} · {{ item.state_label }}</option>{% endfor %}</select></label>

@@ -2,7 +2,7 @@
 
 개정일: **2026-10-31 (Asia/Seoul)** · 상태: 검토용 설계, 제품 코드 미구현.
 
-기준: 첨부 `AI_QA_UI_design.md`와 후속 사용자 설명. [DESIGN.md](DESIGN.md)는 중심 설계, [RESEARCH.md](RESEARCH.md)는 공개 엔진 근거, [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md)는 구현 준비 문서다. [v0.2 UI](docs/history/v0.2/UI_SPEC.md)는 보관했다. 아래 화면/API는 제안 플랫폼 계약이며 현재 엔진에 이미 있는 제품 기능이 아니다.
+기준: 첨부 `AI_QA_UI_design.md`와 후속 사용자 설명. [DESIGN.md](DESIGN.md)는 중심 설계, [RESEARCH.md](RESEARCH.md)는 공개 엔진 근거, [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md)는 구현 준비 문서다. [v0.2 UI](../v0.2/UI_SPEC.md)는 보관했다. 아래 화면/API는 제안 플랫폼 계약이며 현재 엔진에 이미 있는 제품 기능이 아니다.
 
 ## 1. 검토 결론과 저장·승인 순서
 

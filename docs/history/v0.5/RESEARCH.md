@@ -193,7 +193,7 @@ FastAPI는 관리 API와 서버 렌더링 진입점으로 선택한다. 긴 실�
 
 ## 8. v0.2 추가 요구의 조사·개발 경계
 
-추가 프롬프트는 관리 UI/회귀 묶음·APK 빌드·실행 환경 adapter·로컬 운영 수명을 구체화했다. MobileAgent/CUAWright의 출처 SHA는 §2의 기존 조사 기준을 유지한다. 이번 개정에서 HEAD가 새로 검증됐다고 주장하지 않으며, UI/묶음/APK 기능이 해당 engine에 존재하는 것으로 소급하지 않는다. [v0.1 조사 보관본](docs/history/v0.1/RESEARCH.md)과 비교 가능하다.
+추가 프롬프트는 관리 UI/회귀 묶음·APK 빌드·실행 환경 adapter·로컬 운영 수명을 구체화했다. MobileAgent/CUAWright의 출처 SHA는 §2의 기존 조사 기준을 유지한다. 이번 개정에서 HEAD가 새로 검증됐다고 주장하지 않으며, UI/묶음/APK 기능이 해당 engine에 존재하는 것으로 소급하지 않는다. [v0.1 조사 보관본](../v0.1/RESEARCH.md)과 비교 가능하다.
 
 | 추가 영역 | 사실/기능 상태 | 반영 위치 |
 |---|---|---|
@@ -215,7 +215,7 @@ FastAPI는 관리 API와 서버 렌더링 진입점으로 선택한다. 긴 실�
 
 공개 engine에는 이 플랫폼의 TC/케이스 registry·원본 REC 보관·action별 전후 캡처/정제 로그 보장·완료 후 review/approval·공통 RUN report가 이미 있다고 확인한 바 없다. 검토한 Mobile-Agent의 pre-step PNG/history/stdout은 자료가 될 수 있으나, 각 tap/swipe/type/back 직전/직후 capture와 log/event의 신뢰 경계는 **별도 개발·실행 검증 필요**다. 녹화라는 UI 명칭으로 무모델 replay나 수동 입력 capture 지원을 가정하지 않는다.
 
-v0.3은 기존 SHA의 source 검토를 재사용하며 새 HEAD/모델 호환성/수동 녹화 기능을 추가 확인했다고 주장하지 않는다. 공개 코드 설치·실행·모델 호출 없이 문서만 수정했다. [v0.2 조사](docs/history/v0.2/RESEARCH.md)는 보관했다. 중단·누락 기록도 저장하되 저장장치 장애 시 수집 못 한 파일을 저장 완료라고 표시하지 않으며, 보관/승인/QA 판정을 각각 구분한다.
+v0.3은 기존 SHA의 source 검토를 재사용하며 새 HEAD/모델 호환성/수동 녹화 기능을 추가 확인했다고 주장하지 않는다. 공개 코드 설치·실행·모델 호출 없이 문서만 수정했다. [v0.2 조사](../v0.2/RESEARCH.md)는 보관했다. 중단·누락 기록도 저장하되 저장장치 장애 시 수집 못 한 파일을 저장 완료라고 표시하지 않으며, 보관/승인/QA 판정을 각각 구분한다.
 
 ## 10. v0.4 케이스 통합·선택 TC 결정
 
@@ -223,11 +223,11 @@ v0.3은 기존 SHA의 source 검토를 재사용하며 새 HEAD/모델 호환성
 
 케이스 version은 원문·검증 정의·실행 설정·실제 절차/binding·증거 ref를 함께 가진다. REC/RUN/ITEM·사용량/artifact는 물리적으로 나누되 케이스의 조회/승인/재실행 단위는 하나다. 선택 TC 참조는 nullable metadata이며 TC가 없거나 변경/보관되어도 케이스를 차단·자동수정하지 않는다. 명시 내용 가져오기/diff 수락으로 case.definition이 바뀐 경우에만 새 case version·재승인한다.
 
-이것은 플랫폼 제품/데이터 모델 결정이며 Mobile-Agent/CUAWright의 검증된 SDK 기능이 아니다. 기존 upstream SHA·실기기/모델·동작별 capture hook의 미확인 사항은 그대로 유지한다. 추가 공개 코드 조회/제품 실행 없이 UI_SPEC·DESIGN·IMPLEMENTATION_PLAN 계약을 개정했다. [v0.3 조사](docs/history/v0.3/RESEARCH.md)는 보관했다.
+이것은 플랫폼 제품/데이터 모델 결정이며 Mobile-Agent/CUAWright의 검증된 SDK 기능이 아니다. 기존 upstream SHA·실기기/모델·동작별 capture hook의 미확인 사항은 그대로 유지한다. 추가 공개 코드 조회/제품 실행 없이 UI_SPEC·DESIGN·IMPLEMENTATION_PLAN 계약을 개정했다. [v0.3 조사](../v0.3/RESEARCH.md)는 보관했다.
 
 ## 11. v0.5 저장·승인·재녹화·누적 분석 점검
 
-2026-10-31 기존 설계를 점검했다. 불변 버전/원본 선저장 방향은 있었으나 DB 제약·원자 승인/pin·재녹화 교체·부분 기록의 완성 판정·복구 receipt·장기 분석/보관이 충분히 구체적이지 않았다. [DATA_DESIGN.md](DATA_DESIGN.md)에 소속 composite FK·UNIQUE/CHECK·manifest별 멱등 materialization·source/trial evidence membership·승인/default/pin 원자성·전체 재녹화 branch·누적 최소 facts·commit cursor/usage ledger·보관/backup 규범을 추가했다. [v0.4 조사](docs/history/v0.4/RESEARCH.md)는 보관했다.
+2026-10-31 기존 설계를 점검했다. 불변 버전/원본 선저장 방향은 있었으나 DB 제약·원자 승인/pin·재녹화 교체·부분 기록의 완성 판정·복구 receipt·장기 분석/보관이 충분히 구체적이지 않았다. [DATA_DESIGN.md](DATA_DESIGN.md)에 소속 composite FK·UNIQUE/CHECK·manifest별 멱등 materialization·source/trial evidence membership·승인/default/pin 원자성·전체 재녹화 branch·누적 최소 facts·commit cursor/usage ledger·보관/backup 규범을 추가했다. [v0.4 조사](../v0.4/RESEARCH.md)는 보관했다.
 
 이번에 재확인한 공식 근거와 제안의 구분:
 

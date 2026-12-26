@@ -52,6 +52,9 @@
       line(list, item.entry_id + ' 초기화', item.reset_policy || '저장된 원본');
       line(list, item.entry_id + ' 검증', item.verifier_method || '저장된 검증');
       var limits = item.execution_limits || {};
+      if (limits.build_id) {
+        line(list, item.entry_id + ' APK', limits.build_package + ' · ' + limits.build_version_name + ' (' + limits.build_version_code + ') · ' + limits.build_hash);
+      }
       line(list, item.entry_id + ' 행동 상한', limits.max_actions);
       line(list, item.entry_id + ' 검증 호출 상한', limits.max_model_calls);
       line(list, item.entry_id + ' 시간 상한', limits.timeout_seconds);

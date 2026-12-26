@@ -154,10 +154,11 @@ def test_rx_68_worker_entry_probe_and_install(tmp_path: Path, monkeypatch) -> No
     actor = Actor(owner.actor_id, project.project_id, True)
     project_id = str(project.project_id)
     probe_worker = "worker-rx68-probe"
-    install_worker = "worker-rx68-install"
+    install_worker = probe_worker
     with bound_auth_store(store):
         probe_token = enroll_worker(actor, probe_worker, "resource_probe")
         install_token = enroll_worker(actor, install_worker, "app_install")
+        other_token = enroll_worker(actor, "another-pc", "app_install")
 
     physical = str(uuid4())
     # Keep server/presence clock on wall time so enqueue online checks stay valid.
@@ -273,9 +274,14 @@ def test_rx_68_worker_entry_probe_and_install(tmp_path: Path, monkeypatch) -> No
             transport=httpx.ASGITransport(app=app), base_url="http://127.0.0.1"
         ) as http:
             headers = await session(http, project_id)
+            status = await http.get(f"/api/v1/projects/{project_id}/jobs/{probe_job}")
+            assert status.status_code == 200 and status.json()["status"] == "completed"
+            missing = await http.get(f"/api/v1/resources/{physical}/installed-apps",
+                                     params={"project_id": project_id, "job_id": str(uuid4())})
+            assert missing.json()["apps"] == []
             response = await http.get(
                 f"/api/v1/resources/{physical}/installed-apps",
-                params={"project_id": project_id},
+                params={"project_id": project_id, "job_id": probe_job},
                 headers=headers,
             )
             assert response.status_code == 200, response.text
@@ -309,17 +315,16 @@ def test_rx_68_worker_entry_probe_and_install(tmp_path: Path, monkeypatch) -> No
                 },
                 headers={**headers, "Idempotency-Key": key},
             )
-            assert response.status_code == 201, response.text
+            assert response.status_code == (422 if serial == "forged-serial" else 201), response.text
             return response.json()
 
-    # Keep the physical-key owner online for enqueue; claim can use a different purpose worker.
+    # Keep the selected execution PC online while switching between its purpose-scoped credentials.
     with WorkerHttpClient(probe_settings, transport=transport) as client:
         client.heartbeat("boot-rx68-probe")
 
     forged = asyncio.run(_api_install(serial="forged-serial", key="rx68-forged"))
-    assert forged.get("ready") is False
-    assert forged.get("status") == "queued"
-    install_job = str(forged["job_id"])
+    assert forged["error"]["message"] == "serial does not match selected device"
+    assert driver.install_calls == driver.unapproved_mutations == 0
 
     install_settings = WorkerClientSettings(
         base_url="https://127.0.0.1",
@@ -330,54 +335,18 @@ def test_rx_68_worker_entry_probe_and_install(tmp_path: Path, monkeypatch) -> No
     )
     before_mutations = driver.unapproved_mutations
     before_installs = driver.install_calls
-    with WorkerHttpClient(install_settings, transport=transport) as client:
-        client.heartbeat("boot-rx68-install")
-        runtime = WorkerRuntime(
-            client,
-            WorkerRuntimeConfig(
-                boot_id="boot-rx68-install",
-                prepared_adapters=android_worker_prepared_adapters(),
-                max_cycles=1,
-            ),
-            handler,
-            registered_serial=_SERIAL,
-            now=now,
-            mono=lambda: 100.0,
-        )
-        runtime._registered_physical_key_id = physical
-        forged_report = runtime.run_once()
-    assert forged_report.claimed is True
-    assert forged_report.finished is True
-    assert driver.install_calls == before_installs
-    assert driver.unapproved_mutations == before_mutations
-    _release_physical_lease(
-        app, token=install_token, physical=physical, now=now(), key="rx68-forged-cleanup"
-    )
-
-    store = app.state.open_store()
-    try:
-        with store.transaction() as connection:
-            row = connection.execute(
-                "SELECT status, limits FROM jobs WHERE job_id = ?",
-                (install_job,),
-            ).fetchone()
-    finally:
-        store.close()
-    forged_limits = json.loads(str(row[1]))
-    assert forged_limits.get("ready") is False
-    assert int(forged_limits.get("install_calls") or 0) == 0
-    assert int(forged_limits.get("unapproved_mutations") or 0) == 0
-
-    with WorkerHttpClient(probe_settings, transport=transport) as client:
-        client.heartbeat("boot-rx68-probe")
-    ok = asyncio.run(_api_install(serial=_SERIAL, key="rx68-ok"))
+    ok = asyncio.run(_api_install(serial="", key="rx68-ok"))
     ok_job = str(ok["job_id"])
+    from dataclasses import replace
+    with WorkerHttpClient(replace(install_settings, token=other_token), transport=transport) as other:
+        other.heartbeat("another-boot")
+        assert other.claim(boot_id="another-boot", now=now().isoformat(), idempotency_key="wrong-pc") is None
     with WorkerHttpClient(install_settings, transport=transport) as client:
-        client.heartbeat("boot-rx68-install-2")
+        client.heartbeat("boot-rx68-probe")
         runtime = WorkerRuntime(
             client,
             WorkerRuntimeConfig(
-                boot_id="boot-rx68-install-2",
+                boot_id="boot-rx68-probe",
                 prepared_adapters=android_worker_prepared_adapters(),
                 max_cycles=1,
             ),

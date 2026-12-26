@@ -32,4 +32,4 @@ Android emulator는 Android 개발·자동화의 실제 대상이지만 USB 연�
 
 ## 2026-11-02 AD-01 구현
 
-개발용 spike 뒤 [읽기 관찰 제공자 AD-01](../tasks/AD-01.md)을 구현·검증했다. [최종 실제 관찰](2026-11-02/ad-01/observation.json)·[absent serial](2026-11-02/ad-01/absent-serial.json). 현재720×1600/density280/rotation0. 새 provider는 raw PNG를 메모리에만 반환하며 `sanitized=False`다. 웹 기기 선택 연결은 다음 AD-02가 소유한다. 기존2026-11-01 동작 기록과 이번 읽기 관찰 검증은 구분한다.
+개발용 spike 뒤 [읽기 관찰 제공자 AD-01](../../history/2026-12-26/validation/tasks/AD-01.md)을 구현·검증했다. [최종 실제 관찰](2026-11-02/ad-01/observation.json)·[absent serial](2026-11-02/ad-01/absent-serial.json). 현재720×1600/density280/rotation0. 새 provider는 raw PNG를 메모리에만 반환하며 `sanitized=False`다. 웹 기기 선택 연결은 다음 AD-02가 소유한다. 기존2026-11-01 동작 기록과 이번 읽기 관찰 검증은 구분한다.

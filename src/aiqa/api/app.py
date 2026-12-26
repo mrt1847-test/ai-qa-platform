@@ -117,6 +117,8 @@ def create_app(
     install_resources(application)
     install_jobs(application)
     install_worker(application)
+    from aiqa.api.ci import install_ci
+    install_ci(application)
     from aiqa.api.check_evaluations import install_check_evaluations
     install_check_evaluations(application)
     from aiqa.api.video import install_video

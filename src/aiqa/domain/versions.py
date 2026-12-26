@@ -84,13 +84,13 @@ def bind_case_store(store: Store) -> Iterator[None]:
         _store.reset(token)
 
 
-def create_case(actor: Actor, name: str, tc_reference: str | None, *, folder_id: UUID | None = None) -> CaseMetadata:
+def create_case(actor: Actor, name: str, tc_reference: str | None, *, folder_id: UUID | None = None, transaction=None) -> CaseMetadata:
     if actor.project_scope is None:
         raise CaseNotFound("case was not found")
     if type(name) is not str or name.strip() == "":
         raise ValueError("case name is required")
     case_id = uuid4()
-    with _bound_store().transaction() as connection:
+    with (_bound_store().transaction() if transaction is None else nullcontext(transaction)) as connection:
         if folder_id and not connection.execute(
             "SELECT 1 FROM folders WHERE project_id=? AND folder_id=?", (str(actor.project_scope), str(folder_id))
         ).fetchone():
@@ -182,6 +182,11 @@ def parse_case_settings(payload: dict[str, object], project_id: UUID | None) -> 
         document["resource_id"] = str(payload.get("resource_id", ""))
         document["definition_buffer"] = str(payload.get("definition_buffer", ""))
         document["build"] = str(payload.get("build", ""))
+        if target == "android" and payload.get("build_id"):
+            try:
+                document["build_id"] = str(UUID(str(payload["build_id"])))
+            except ValueError as exc:
+                raise SettingsRejected("invalid Android build", submitted) from exc
         document["account_ref"] = str(payload.get("account_ref", ""))
     mode = payload.get("execution_mode", "recorded_replay")
     if mode != "recorded_replay":

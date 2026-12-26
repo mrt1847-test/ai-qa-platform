@@ -161,6 +161,7 @@ class OperationalProviderHttp:
     """Live HTTPS provider. Disabled unless explicitly enabled with an approved origin."""
 
     kind = "operational"
+    supports_send_boundary = True
     supports_observation = True
 
     def __init__(
@@ -193,6 +194,7 @@ class OperationalProviderHttp:
         sanitized_inputs: tuple[str, ...],
         token_output_limit: int,
         request_key: str | None = None,
+        before_send=None,
         observation: ProviderObservation | None = None,
     ) -> ProviderHttpResult:
         if type(secret) is not str or secret.strip() == "":
@@ -217,16 +219,6 @@ class OperationalProviderHttp:
         cached = self._idempotent.get(idempotency_key)
         if cached is not None:
             return cached
-        self.calls.append(
-            ProviderHttpCall(
-                model=model,
-                role=role,
-                secret_present=True,
-                token_output_limit=token_output_limit,
-                sanitized_inputs=inputs,
-                observation_hash=None if observation is None else observation.image_hash,
-            )
-        )
         verify: bool | ssl.SSLContext = False
         if self.verify_tls:
             if self.ca_bundle is not None:
@@ -247,6 +239,18 @@ class OperationalProviderHttp:
                 transport=self._transport,
                 trust_env=False,
             ) as client:
+                if before_send is not None:
+                    before_send()
+                self.calls.append(
+                    ProviderHttpCall(
+                        model=model,
+                        role=role,
+                        secret_present=True,
+                        token_output_limit=token_output_limit,
+                        sanitized_inputs=inputs,
+                        observation_hash=None if observation is None else observation.image_hash,
+                    )
+                )
                 response = client.post(self.complete_path, json=body, headers=headers)
         except httpx.TimeoutException as exc:
             raise ProviderHttpError("provider_timeout") from exc

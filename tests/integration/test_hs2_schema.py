@@ -34,20 +34,20 @@ def test_full_snapshot_matches_current_domain_and_manifest(migrated):
     module = schema_module()
     statements = module.compile_sqlite_schema(migrated)
     rendered = module.render_schema(statements)
-    manifest = module.build_manifest(migrated, statements, "0056_step_templates")
-    assert manifest["counts"] == {"tables": 135, "indexes": 35, "foreign_keys": 198, "triggers": 120}
+    manifest = module.build_manifest(migrated, statements, "0060_pr_features")
+    assert manifest["counts"] == {"tables": 141, "indexes": 38, "foreign_keys": 205, "triggers": 120}
     assert module.load_schema_sql() == rendered
     assert module.load_manifest() == manifest
     assert manifest["rendered_sha256"] == hashlib.sha256(rendered.encode()).hexdigest()
     assert tuple(statements) == module.schema_statements()
-    assert len(manifest["tables"]) == len(set(manifest["tables"])) == 135
+    assert len(manifest["tables"]) == len(set(manifest["tables"])) == 141
 
 
 def test_snapshot_preserves_guards_and_circular_claim_constraints(migrated):
     module = schema_module()
     statements = module.compile_sqlite_schema(migrated)
     sql = "\n".join(statements)
-    assert sql.count("GENERATED ALWAYS AS IDENTITY UNIQUE") == 135
+    assert sql.count("GENERATED ALWAYS AS IDENTITY UNIQUE") == 141
     assert sql.count("DEFERRABLE INITIALLY DEFERRED") == 13
     assert sql.count("UPDATE OF") == 5
     assert "(action_id IS NOT NULL)::integer" in sql

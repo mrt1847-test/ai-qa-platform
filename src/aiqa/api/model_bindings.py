@@ -135,6 +135,52 @@ async def post_binding_check(binding_id: str, request: Request) -> JSONResponse:
     return JSONResponse(status_code=201, content=body)
 
 
+@checks.post("/projects/{project_id}/model-bindings/{binding_id}/access-check")
+def check_openai_access(project_id: UUID, binding_id: UUID, revision: int, request: Request) -> JSONResponse:
+    """Administrator-initiated metadata request. Never send a prompt or follow a stored URL."""
+    import re
+    import httpx
+    from aiqa.contracts.mobile_agent_engine import is_openai_endpoint
+    from aiqa.models.safety import control, globally_paused
+
+    with _bound(request):
+        try:
+            actor = authorize_browser(request, project_id, "model_check")
+            detail = load_binding_row(project_id, binding_id)
+            if detail["revision"] != revision:
+                return _error(409, "conflict", "연결이 변경되었습니다. 새로고침해 주세요.", {})
+            model = str(detail["model"])
+            if (request.app.state.settings.model_provider.mode != "openai"
+                    or detail["provider"] != "openai" or not is_openai_endpoint(detail["endpoint"])
+                    or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._:-]{0,127}", model)):
+                return _error(422, "unsupported", "OpenAI 서버 설정과 모델 ID를 확인해 주세요.", {})
+            ref = SecretRef(project_id, detail["key_ref_id"], int(detail["key_revision"]))
+            secret = request.app.state.secret_resolver.resolve_for_server(ref, RuntimeScope(project_id, actor.actor_id))
+            if globally_paused() or control(current_model_store()._connection, project_id)[1]:
+                return _error(409, "ai_paused", "AI 호출이 중지되어 있습니다.", {})
+        except (OriginRejected, CsrfRejected):
+            return _error(403, "permission", "관리자 권한이 필요합니다.", {})
+        except AuthRequired:
+            return _error(401, "unauthorized", "다시 로그인해 주세요.", {})
+        except (ProjectHidden, BindingNotFound):
+            return _error(404, "not_found", "저장된 연결을 찾을 수 없습니다.", {})
+        except (SecretScopeDenied, SecretUnavailable):
+            return _error(422, "unavailable", "저장된 키를 사용할 수 없습니다.", {})
+    try:
+        with httpx.Client(timeout=6, trust_env=False, follow_redirects=False) as client:
+            response = client.get("https://api.openai.com/v1/models/" + model,
+                                  headers={"Authorization": "Bearer " + secret.value})
+            if response.status_code == 200:
+                data = response.json()
+                if isinstance(data, dict) and data.get("id") == model and data.get("object") == "model":
+                    return JSONResponse({"status": "accessible", "revision": revision})
+            reason = {401: "키 인증에 실패했습니다.", 403: "모델 조회 권한을 확인해 주세요.",
+                      404: "모델 ID와 접근 권한을 확인해 주세요."}.get(response.status_code)
+    except (httpx.HTTPError, ValueError, RecursionError):
+        reason = None
+    return _error(502, "check_failed", reason or "OpenAI 모델 접근을 확인하지 못했습니다.", {})
+
+
 @checks.get("/model-bindings/{binding_id}/compatibility")
 async def get_binding_compatibility(binding_id: str, request: Request) -> JSONResponse:
     parsed = _uuid(binding_id)

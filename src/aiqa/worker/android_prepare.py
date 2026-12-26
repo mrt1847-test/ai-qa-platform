@@ -25,7 +25,10 @@ class PreparedTarget:
 
 
 class AndroidTargetPreparer:
-    def __init__(self,*,capture,launch,client,journal):
+    def __init__(self,*,capture,launch,client,journal,build_driver=None,ci_sources=None):
+        self.ci_sources = ci_sources
+        self.build_driver = build_driver
+        self._verified = {}
         self.capture,self.launch,self.client,self.journal=capture,launch,client,journal
         self._context_hash=None;self._owner=None;self._pending=None;self._result=None;self._failure=None;self._folder=None;self._committed_ids=()
 
@@ -51,7 +54,7 @@ class AndroidTargetPreparer:
 
     def _build_pending(self,claim,pin,before,after,*,state,activity='',reason=''):
         doc=pin.to_document();action='prepare-'+claim['attempt_id']
-        log=json.dumps({'operation':'app_prepare','state':state,'package':pin.target.android_package,
+        log=json.dumps({**self._verified,'operation':'app_prepare','state':state,'package':pin.target.android_package,
             'activity':activity,'reason':reason,'case_context_hash':pin.context_hash,
             'attempt_id':claim['attempt_id'],'model_calls':0},sort_keys=True,separators=(',',':')).encode()
         self._save('prepare.log',log)
@@ -102,6 +105,24 @@ class AndroidTargetPreparer:
         except OSError:logging.getLogger(__name__).warning('Preparation spool cleanup deferred')
         return frame,ids
 
+    def verify_build(self, claim, package):
+        snapshot = claim["snapshot"]
+        limits = snapshot.get("limits", {})
+        if isinstance(limits, str):
+            limits = json.loads(limits)
+        if not limits.get("build_id") and not limits.get("build_hash"):
+            return {}
+        driver = self.build_driver
+        if (driver is None or not limits.get("build_id") or not limits.get("build_hash")
+                or limits.get("build_package") != package):
+            raise AppPreparationFailed("build_unverified")
+        result = driver.verify_build(package, snapshot.get("serial") or snapshot.get("native_id"),
+                                     limits["build_hash"], limits.get("build_version_code"))
+        if result != "verified":
+            raise AppPreparationFailed(result)
+        return {"build_id": limits["build_id"], "verified_apk": limits["build_hash"],
+                "version_code": limits.get("build_version_code")}
+
     def prepare(self,claim,pin,*,checkpoint,before_native_send=None):
         action='prepare-'+str(claim.get('attempt_id'));before=after=None;sent=False;launched=None
         try:
@@ -132,7 +153,19 @@ class AndroidTargetPreparer:
             if self._pending is None:
                 if self.journal.states(action,claim['attempt_id']):
                     raise AppPreparationFailed('preparation_already_recorded',ambiguous=self.journal.is_ambiguous(claim['attempt_id'],action))
-                self.journal.append(claim['attempt_id'],action,'planned')
+                ci_proof = {}
+                ci = claim["snapshot"].get("limits", {})
+                if isinstance(ci, dict) and ("ci" in ci or "feature" in ci):
+                    from aiqa.worker.ci_android import prepare_ci_case
+                    if not self.ci_sources:
+                        raise AppPreparationFailed("precondition_failed")
+                    self.journal.append(claim['attempt_id'],action,'planned')
+                    ci_proof = prepare_ci_case(claim, pin.target.android_package, self.build_driver,
+                                              *self.ci_sources, lambda: self._gate(checkpoint))
+                self._verified = {**ci_proof, **self.verify_build(claim, pin.target.android_package)}
+                if not ci_proof:
+                    self.journal.append(claim['attempt_id'],action,'planned')
+                self._gate(checkpoint)
                 before=self._observe(checkpoint);self._save('before.png',before.png)
                 def before_send():
                     nonlocal sent

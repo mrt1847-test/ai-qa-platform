@@ -248,7 +248,7 @@ _FAILURE_REASONS = {
     'DEVICE_ERROR': {'device_error','hierarchy_unavailable','row_reset_failed','lost','crash'},
     'MODEL_ERROR': {'model_error','verifier_not_connected','provider_response_invalid','verifier_response_invalid'},
     'TEST_DATA_ERROR': {'dataset_input_mismatch','dataset_expired'},
-    'PRECONDITION_FAILED': {'case_context_invalid','precondition_failed','row_isolation_unavailable'},
+    'PRECONDITION_FAILED': {'build_unverified','build_mismatch','case_context_invalid','precondition_failed','row_isolation_unavailable'},
 }
 
 

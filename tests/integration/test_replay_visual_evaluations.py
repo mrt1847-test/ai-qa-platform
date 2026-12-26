@@ -299,3 +299,29 @@ def test_completed_response_is_not_reused_after_cancellation(visual_job):
     repeated = post(f)
     assert repeated.status_code == 403
     assert f['provider'].call_count == 1
+
+
+@pytest.mark.parametrize("operational", [False, True])
+def test_ci_screen_assertion_needs_operation_receipt_for_this_exact_image(visual_job, monkeypatch, operational):
+    from aiqa.domain.ci_results import _assertion
+    f = visual_job
+    if operational:
+        # Simulate the server's provider check before the immutable receipt is written.
+        monkeypatch.setattr("aiqa.models.replay_verification._production_provider", lambda p: p is f["provider"])
+    reply = post(f).json()
+    assert reply["result"]["status"] == "satisfied" and reply["provider_dispatched"]
+    project, attempt = str(f["project"]), f["job"]["attempt_id"]
+    payload = f["payload"]
+    frames = {payload["action_id"]: [dict(artifact_id=payload["artifact_id"],sha256=payload["image_hash"])]}
+    check = dict(id="final",expected="visible",kind="state")
+    with f["store"].transaction() as c:
+        rows = c.execute("""SELECT check_id,action_id,status,method,expected_snapshot,reason,
+            sanitized_observed,artifact_refs FROM check_results WHERE attempt_id=?""",(attempt,)).fetchall()
+        def verdict():
+            return _assertion(c,project,attempt,check,"ai_visual",rows,frames)
+        if not operational:
+            assert verdict()["reason"] == "unverified_model_result"
+            return
+        assert verdict()["verdict"] == "PASS" and verdict()["model_call_id"] == reply["call_id"]
+        frames[payload["action_id"]][0]["sha256"] = "sha256:"+"0"*64
+        assert verdict()["verdict"] == "INCONCLUSIVE"

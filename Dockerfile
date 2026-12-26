@@ -13,6 +13,8 @@ COPY third_party/mobile_agent/upstream/run_gui_owl_1_5_for_mobile.py ./third_par
 COPY third_party/mobile_agent/upstream/utils.py ./third_party/mobile_agent/upstream/
 COPY third_party/mobile_agent/upstream/packages.py ./third_party/mobile_agent/upstream/
 COPY third_party/mobile_agent/upstream/LICENSE ./third_party/mobile_agent/upstream/
+RUN apt-get update && apt-get install -y --no-install-recommends aapt apksigner default-jre-headless \
+    && rm -rf /var/lib/apt/lists/*
 RUN pip install --no-cache-dir '.[hosted]' \
     && useradd --create-home --uid 10001 aiqa \
     && mkdir -p /tmp/aiqa \

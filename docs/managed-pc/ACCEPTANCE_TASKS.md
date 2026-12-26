@@ -1,10 +1,22 @@
 # 실환경 수용·계측 계획
 
-이 문서의 환경 제약과 최종 판정은 출시 수용에 적용한다. 동일 기능의 코드는 [제품 동선](PRODUCT_FLOW_TASKS.md)과 [독립 구현](SUPPORT_FEATURE_TASKS.md) 카드에서 로컬 계약을 검증하며 먼저 진행한다. RX-29는 RX-23과 RX-24 이후 계측한다.
+이 문서의 환경 제약과 최종 판정은 출시 수용에 적용한다. 동일 기능의 코드는 [제품 동선](../history/2026-12-26/managed-pc/PRODUCT_FLOW_TASKS.md)과 [독립 구현](../history/2026-12-26/managed-pc/SUPPORT_FEATURE_TASKS.md) 카드에서 로컬 계약을 검증하며 먼저 진행한다. RX-29는 RX-23과 RX-24 이후 계측한다.
 
 > [경계와 공통 검증 규칙](RUNTIME_BOUNDARIES.md) · [직접 선행 및 환경 색인](IMPLEMENTATION_TASKS.json) · [공통 계약](../execution/CONTRACTS.md). NEXT_ACTION의 Current 절 하나만 실행한다. TDD로 실패 조건을 확인하고 기능을 연결한 뒤 같은 검사를 반복한다. 선행 인계와 구현의 필드명이 다르면 계약을 먼저 대조한다. 카드의 파일은 기존 파일과 생성 예정 파일을 함께 지정한다.
 
-2026-12-26 기준 아래 `tests/operational` 6개 모듈은 작성 전이다. 각 모듈은 실제 대상·권한과 관찰 가능한 영수증을 확인한 뒤 해당 수용 단계에서 작성한다. 기존 [운영 관찰](../validation/tasks/ACCEPTANCE_RESUME.md)은 유지하고, 코드가 없다는 이유로 가능한 실환경 관찰을 건너뛰지 않는다.
+2026-12-26 기준 아래 `tests/operational` 6개 모듈은 작성 전이다. 각 모듈은 실제 대상·권한과 관찰 가능한 영수증을 확인한 뒤 해당 수용 단계에서 작성한다. [현재 서버 수용 기록](../validation/tasks/RX-21.md)을 유지하고, 코드가 없다는 이유로 가능한 실환경 관찰을 건너뛰지 않는다.
+
+<a id="rx-21"></a>
+## RX-21 · 별도 관리 호스트 수용
+
+**입력** RX-08 · RX-20 · RX-28 · RX-37 · RX-41 · RX-59 · RX-78 및 C00/C01/C03/C04/C08. **환경** `local_python` · `independent_server` · `tls_domain` · `supabase_auth` · `second_client` · `deployment_authorized`. 별도 접속 PC와 추가 배포 권한은 각각 해당 검증에만 필요하다.
+
+**파일** [Fly 운영 절차](FLY_HOSTED_RUNBOOK.md), [현재 수용 기록](../validation/tasks/RX-21.md).
+
+- [ ] CA 실패·멤버십 없는 계정·worker의 관리 DB 접근 거절, 서비스 재부팅 뒤 credential 해석·저장본 조회·격리 restore 성공.
+- [ ] 기존 Fly 도쿄 HTTPS와 Supabase AIQA Tokyo의 Postgres·비공개 Storage·이메일 인증을 사용한다. 별도 운영 세션의 로그인·로그아웃과 다른 접속 PC의 접근을 확인한다. 기존 녹화 연결은 유지하고 등록·폐기 확인에는 승인된 시험용 워커만 사용한다.
+- [ ] `Test-NetConnection <관리 DNS> -Port 443`, `curl.exe --fail --proto =https https://<관리 DNS>/api/v1/health`, 브라우저 로그인과 복구 runbook을 실행한다.
+- [ ] `docs/validation/tasks/RX-21.md`에 검증 등급·명령·결과와 설정 이름만 기록한 runbook·복원과 재기동 증거를 남긴다.
 
 <a id="rx-22"></a>
 ## RX-22 · 실제 Web 격리 공격 검증
@@ -25,7 +37,7 @@
 
 **파일** `tests/operational/test_rx_23.py`, `docs/validation/tasks/RX-23.md`.
 
-현재 PC 모의 HTTPS·워커 배선 사전 검증은 [RX-46](RUNTIME_WIRING_TASKS.md#rx-46)에서 완료한다. 이 카드는 독립 관리 호스트와 **실제 운영 모델 키**로 최종 수용한다.
+현재 PC 모의 HTTPS·워커 배선 사전 검증은 [RX-46](../history/2026-12-26/managed-pc/RUNTIME_WIRING_TASKS.md#rx-46)에서 완료한다. 이 카드는 독립 관리 호스트와 **실제 운영 모델 키**로 최종 수용한다.
 
 - [ ] 녹화 종료 후 증거가 먼저 저장되며, OFF replay actor/healer 0회, 화면 불일치 시 오탭 0회, 명시 ON 실패에서만 제한된 healer.
 - [ ] 전용 AVD를 등록 PC에서 선택하고 녹화→정제 증거 ACK→검토→승인→기록 기반 replay를 수행한다. 검증과 healing은 실제 사용량을 목적별로 구분한다.

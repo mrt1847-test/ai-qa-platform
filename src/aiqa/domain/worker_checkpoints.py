@@ -56,6 +56,9 @@ def read_worker_checkpoint(connection, worker, project_id, job_id, attempt_id, g
         if type(seconds) is not int or not 1 <= seconds <= 600 or started.tzinfo is None or expires.tzinfo is None:
             raise ValueError('invalid deadline')
         deadline = started + timedelta(seconds=seconds)
+        for name in ("feature","ci"):
+            if name in limits:
+                deadline = min(deadline,datetime.fromisoformat(limits[name]["deadline"]))
         remaining = (expires-now).total_seconds()
     except (ValueError,TypeError,KeyError,AttributeError) as exc:
         raise CheckpointRejected('job_deadline_invalid') from exc

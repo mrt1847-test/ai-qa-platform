@@ -1,16 +1,19 @@
 {
   "snapshot_version": "hosted_v1",
-  "migration_head": "0056_step_templates",
+  "migration_head": "0060_pr_features",
   "counts": {
-    "tables": 135,
-    "indexes": 35,
-    "foreign_keys": 198,
+    "tables": 141,
+    "indexes": 38,
+    "foreign_keys": 205,
     "triggers": 120
   },
   "tables": [
     "action_reviews",
     "actions",
+    "ai_call_audit",
+    "ai_controls",
     "analysis_records",
+    "app_build_identities",
     "app_builds",
     "approval_events",
     "approval_pin_releases",
@@ -46,6 +49,7 @@
     "case_versions",
     "check_results",
     "check_reviews",
+    "ci_runs",
     "claim_receipts",
     "cleanup_confirmations",
     "dataset_versions",
@@ -88,6 +92,8 @@
     "package_version_links",
     "payload_retention_events",
     "physical_resource_keys",
+    "pr_candidates",
+    "pr_features",
     "project_audit_links",
     "project_audits",
     "project_commit_clock",
@@ -145,6 +151,8 @@
     "worker_tokens"
   ],
   "indexes": [
+    "ai_call_audit_actor",
+    "ai_call_audit_recent",
     "app_builds_project_content_hash",
     "approval_events_case",
     "approval_events_one_revoke",
@@ -160,6 +168,7 @@
     "case_runs_requested",
     "case_tag_links_tag",
     "check_results_status",
+    "ci_runs_active",
     "claim_receipts_attempt",
     "gc_claims_one_pending",
     "item_finalizations_seq",
@@ -303,7 +312,7 @@
     "tc_versions_no_update",
     "usage_adjustments_immutable"
   ],
-  "statement_count": 613,
-  "source_sha256": "d6823342f29d108a53994d14e698a9bdbf23818b6580334178390f432fa22de7",
-  "rendered_sha256": "4d6afe04fdb6b97e17fc6c81641be2dc1b2be1c6e559c68d322c28e4d46e5cbf"
+  "statement_count": 629,
+  "source_sha256": "a1f102b3d1016740c055a4f241bc45d89d3ed0d255bafd702c5ffabc7edb7dbb",
+  "rendered_sha256": "31944cedfbd69451e9db2fb2029de0d43b019ec2dba0b6d9d86b85941eda87c1"
 }

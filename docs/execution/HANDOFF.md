@@ -1,6 +1,6 @@
-# 작은 컨텍스트 모델 인계 · v0.8
+# 작업 인계 방법
 
-[전체 작업서](README.md) · [공통 계약](CONTRACTS.md) · [상위 진행표](../../WORK_PROGRESS.md).
+[문서 안내](../README.md) · [공통 계약](CONTRACTS.md) · [상위 진행표](../../WORK_PROGRESS.md).
 이 양식은 특정 모델의 기억·skill·플러그인을 전제로 하지 않는다.
 
 매 실행은 [NEXT_ACTION](../../NEXT_ACTION.md)의 Current에서 시작한다. 그 파일의 최소 입력/종료 규칙으로 충분하면 이 문서 전체를 읽지 않는다. Current/실행 우선순위는 NEXT_ACTION만 관리한다.
@@ -29,9 +29,9 @@ W06-07/W27/W28 같은 audit 작업은 여러 문서를 **축별로 순차 대조
 현재 제품 상태: {실제 근거만, prototype을 제품으로 세지 않음}
 
 읽을 자료:
-- docs/execution/{영역 문서}.md의 {ID} 카드
+- NEXT_ACTION에서 연결한 {ID} 카드
 - CONTRACTS C00/C01 및 카드에 지정한 절
-- docs/validation/tasks/{직접 선행 ID}.md
+- 직접 선행의 검증 기록. RX는 색인의 evidence_path를 따르고 완료된 이력은 보관함에서 ID로 찾는다.
 - 저장소 지침과 아래 관련 현재 코드: {경로}
 
 진행:
@@ -41,7 +41,7 @@ W06-07/W27/W28 같은 audit 작업은 여러 문서를 **축별로 순차 대조
 4. 지정 검사와 UI/실환경 확인을 수행한다. 필수 실환경 시험이 불가하면
    코드 검사 결과와 차단된 gate를 구분한다. SKIP/mock을 PASS로 적지 않는다.
 5. 카드의 verification_scope에 맞게 diff와 UI/DB 계약을 검토한다. core fixture와 실제 native 증거를 구별한다.
-6. 아래 완료 인계를 저장하고 카드/TASK_INDEX/root 진행률을 일치시킨다.
+6. 아래 완료 인계를 저장하고 카드와 해당 작업 색인, 개발 현황을 일치시킨다.
 7. NEXT_ACTION의 Current/Next를 갱신한다. 일반 미완료면 재개 지점을 유지하고, 외부 차단이면 대기에 남긴 뒤 준비된 독립 후보로 Current를 전환한다.
 
 모호/충돌:
@@ -56,7 +56,10 @@ W06-07/W27/W28 같은 audit 작업은 여러 문서를 **축별로 순차 대조
 
 ## 완료 인계 파일
 
-경로는 `docs/validation/tasks/{ID}.md`다. **구현 때 생성하며 이번 개정에서 빈 PASS 파일을 만들지 않는다.**
+진행 중인 작업은 `docs/validation/tasks/{ID}.md`에 실제로 확인한 결과만 기록한다. 완료 후에는 같은 기록을 `docs/history/YYYY-MM-DD/validation/tasks/`로 옮긴다. 완료한 작업서도 같은 날짜의 보관함으로 옮기되, 진행 중인 항목이 섞여 있으면 해당 항목의 담당 문서를 먼저 정한다.
+
+관련 링크와 색인의 `doc_file`·`evidence_path`를 함께 갱신한다. [RX 색인](../managed-pc/IMPLEMENTATION_TASKS.json)과 [보관함 안내](../history/README.md)에서 다시 찾을 수 있는지 확인한다. 자동 검사에서 직접 읽는 기준선과 필수 입력 파일은 기존 경로에 둔다. 미실행 항목의 완료 기록을 미리 만들지 않는다.
+
 
 ```markdown
 # {ID} 구현 인계
@@ -92,8 +95,8 @@ secret 값·키·원문 화면·hidden reasoning을 인계 문서에 붙이지 �
 
 ## 상태 동기화와 인계 중단
 
-카드 체크·TASK_INDEX.status·root 요약·NEXT_ACTION의 Current/Next는 한 변경 묶음으로 수정한다.
+카드 체크·해당 색인의 상태·개발 현황·NEXT_ACTION의 Current/Next는 한 변경 묶음으로 수정한다.
 구현 도중 모델 context가 부족하면 새 기능을 더 하지 않고 현재 diff/검증/미완료를 인계한다.
 새 모델은 그 인계와 직접 선행만 읽고 같은 ID를 이어간다. 새 ID를 만들어 진행률을 부풀리지 않는다.
 
-외부 차단은 [C14](CONTRACTS.md#c14--차단된-가지와-독립-구현의-진행)/[SCHEDULING](SCHEDULING.md)을 따른다. VM 부재 때문에 이미 독립인 bootstrap/DB/queue/UI 작업을 계속 대기시키지 않는다.
+외부 차단은 [C14](CONTRACTS.md#c14--차단된-가지와-독립-구현의-진행)/[SCHEDULING](../history/2026-12-26/execution/SCHEDULING.md)을 따른다. VM 부재 때문에 이미 독립인 bootstrap/DB/queue/UI 작업을 계속 대기시키지 않는다.

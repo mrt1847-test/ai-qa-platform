@@ -102,6 +102,30 @@ CREATE TABLE actions (
     rowid BIGINT GENERATED ALWAYS AS IDENTITY UNIQUE
 );
 
+CREATE TABLE ai_call_audit (
+    event_id TEXT PRIMARY KEY NOT NULL,
+    project_id TEXT NOT NULL,
+    actor_id TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    call_id TEXT,
+    role TEXT,
+    model TEXT,
+    outcome TEXT NOT NULL,
+    alert TEXT,
+    input_tokens BIGINT,
+    cached_tokens BIGINT,
+    output_tokens BIGINT,
+    estimated_usd TEXT,
+    rowid BIGINT GENERATED ALWAYS AS IDENTITY UNIQUE
+);
+
+CREATE TABLE ai_controls (
+    project_id TEXT PRIMARY KEY NOT NULL,
+    revision BIGINT NOT NULL CHECK (revision >= 0),
+    paused BIGINT NOT NULL CHECK (paused IN (0,1)),
+    rowid BIGINT GENERATED ALWAYS AS IDENTITY UNIQUE
+);
+
 CREATE TABLE analysis_records (
     project_id TEXT NOT NULL,
     record_id TEXT NOT NULL,
@@ -109,6 +133,16 @@ CREATE TABLE analysis_records (
     commit_seq BIGINT NOT NULL,
     body TEXT NOT NULL,
     PRIMARY KEY (project_id, record_id),
+    rowid BIGINT GENERATED ALWAYS AS IDENTITY UNIQUE
+);
+
+CREATE TABLE app_build_identities (
+    project_id TEXT NOT NULL,
+    build_id TEXT NOT NULL,
+    version_code TEXT,
+    signer_sha256 TEXT,
+    registered_by TEXT,
+    PRIMARY KEY (project_id, build_id),
     rowid BIGINT GENERATED ALWAYS AS IDENTITY UNIQUE
 );
 
@@ -619,6 +653,28 @@ CREATE TABLE check_reviews (
     PRIMARY KEY (project_id, receipt_id),
     UNIQUE (project_id, actor_id, request_key),
     UNIQUE (project_id, actor_id, attempt_id, check_id),
+    rowid BIGINT GENERATED ALWAYS AS IDENTITY UNIQUE
+);
+
+CREATE TABLE ci_runs (
+    run_id TEXT PRIMARY KEY NOT NULL,
+    project_id TEXT NOT NULL,
+    scope_hash TEXT NOT NULL,
+    request_key TEXT NOT NULL,
+    request_hash TEXT NOT NULL,
+    github_run_id TEXT NOT NULL,
+    commit_sha TEXT NOT NULL,
+    build_id TEXT NOT NULL,
+    apk_hash TEXT NOT NULL,
+    suite_version_id TEXT NOT NULL,
+    resource_id TEXT NOT NULL,
+    worker_id TEXT NOT NULL,
+    native_id TEXT NOT NULL,
+    item_count BIGINT NOT NULL CHECK (item_count > 0),
+    created_at TEXT NOT NULL,
+    deadline TEXT NOT NULL,
+    state TEXT NOT NULL CHECK (state IN ('active','finished','timed_out')),
+    UNIQUE(scope_hash,request_key),
     rowid BIGINT GENERATED ALWAYS AS IDENTITY UNIQUE
 );
 
@@ -1207,6 +1263,42 @@ CREATE TABLE physical_resource_keys (
     worker_id TEXT NOT NULL,
     native_id TEXT NOT NULL,
     UNIQUE (worker_id, native_id),
+    rowid BIGINT GENERATED ALWAYS AS IDENTITY UNIQUE
+);
+
+CREATE TABLE pr_candidates (
+    candidate_id TEXT PRIMARY KEY NOT NULL,
+    feature_id TEXT NOT NULL,
+    position BIGINT NOT NULL,
+    plan_json TEXT NOT NULL,
+    case_id TEXT NOT NULL UNIQUE,
+    input_version_id TEXT NOT NULL,
+    recording_id TEXT UNIQUE,
+    recording_job TEXT UNIQUE,
+    version_id TEXT,
+    trial_id TEXT UNIQUE,
+    trial_job TEXT UNIQUE,
+    state TEXT NOT NULL CHECK (state IN ('queued','recording','trial','finished','error','timed_out')),
+    reason TEXT NOT NULL DEFAULT '',
+    UNIQUE(feature_id,position),
+    rowid BIGINT GENERATED ALWAYS AS IDENTITY UNIQUE
+);
+
+CREATE TABLE pr_features (
+    feature_id TEXT PRIMARY KEY NOT NULL,
+    run_id TEXT NOT NULL UNIQUE,
+    project_id TEXT NOT NULL,
+    request_key TEXT NOT NULL,
+    request_hash TEXT NOT NULL,
+    document_json TEXT NOT NULL,
+    actor_id TEXT NOT NULL,
+    environment_id TEXT NOT NULL,
+    stage TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    deadline TEXT NOT NULL,
+    state TEXT NOT NULL CHECK (state IN ('planning','running','finished','error','timed_out')),
+    reason TEXT NOT NULL DEFAULT '',
+    UNIQUE(project_id,request_key),
     rowid BIGINT GENERATED ALWAYS AS IDENTITY UNIQUE
 );
 
@@ -1901,6 +1993,10 @@ CREATE TABLE worker_tokens (
     rowid BIGINT GENERATED ALWAYS AS IDENTITY UNIQUE
 );
 
+CREATE INDEX ai_call_audit_actor ON ai_call_audit(project_id, actor_id, created_at);
+
+CREATE INDEX ai_call_audit_recent ON ai_call_audit(project_id, created_at);
+
 CREATE UNIQUE INDEX app_builds_project_content_hash
         ON app_builds (project_id, content_hash)
         WHERE content_hash != '' AND object_key IS NOT NULL;
@@ -1945,6 +2041,8 @@ CREATE INDEX case_tag_links_tag ON case_tag_links(project_id, tag_id, case_id);
 
 CREATE INDEX check_results_status
         ON check_results(project_id, check_id, status, attempt_id);
+
+CREATE INDEX ci_runs_active ON ci_runs(state,native_id);
 
 CREATE UNIQUE INDEX claim_receipts_attempt
         ON claim_receipts (project_id, attempt_id);
@@ -2011,7 +2109,13 @@ ALTER TABLE actions ADD FOREIGN KEY (project_id, attempt_id) REFERENCES attempts
 ALTER TABLE actions ADD FOREIGN KEY (project_id, case_id, case_version_id)
                 REFERENCES case_versions(project_id, case_id, version_id);
 
+ALTER TABLE ai_call_audit ADD FOREIGN KEY (project_id) REFERENCES projects(project_id);
+
+ALTER TABLE ai_controls ADD FOREIGN KEY (project_id) REFERENCES projects(project_id);
+
 ALTER TABLE analysis_records ADD FOREIGN KEY (project_id, case_run_id) REFERENCES case_runs(project_id, case_run_id);
+
+ALTER TABLE app_build_identities ADD FOREIGN KEY (project_id, build_id) REFERENCES app_builds(project_id, build_id);
 
 ALTER TABLE app_builds ADD FOREIGN KEY (project_id) REFERENCES projects(project_id);
 
@@ -2136,6 +2240,10 @@ ALTER TABLE check_reviews ADD FOREIGN KEY (project_id, case_run_id) REFERENCES c
 
 ALTER TABLE check_reviews ADD FOREIGN KEY (project_id, attempt_id, check_id) REFERENCES check_results(project_id, attempt_id, check_id);
 
+ALTER TABLE ci_runs ADD FOREIGN KEY (project_id,run_id) REFERENCES executions(project_id,execution_id);
+
+ALTER TABLE ci_runs ADD FOREIGN KEY (project_id,build_id) REFERENCES app_builds(project_id,build_id);
+
 ALTER TABLE claim_receipts ADD FOREIGN KEY (project_id, attempt_id) REFERENCES attempts(project_id, attempt_id);
 
 ALTER TABLE claim_receipts ADD FOREIGN KEY (project_id, job_id) REFERENCES jobs(project_id, job_id);
@@ -2247,6 +2355,10 @@ ALTER TABLE package_version_links ADD FOREIGN KEY (project_id, case_id, package_
                 DEFERRABLE INITIALLY DEFERRED;
 
 ALTER TABLE payload_retention_events ADD FOREIGN KEY (project_id) REFERENCES projects(project_id);
+
+ALTER TABLE pr_candidates ADD FOREIGN KEY (feature_id) REFERENCES pr_features(feature_id);
+
+ALTER TABLE pr_features ADD FOREIGN KEY (run_id) REFERENCES ci_runs(run_id);
 
 ALTER TABLE project_audit_links ADD FOREIGN KEY (project_id, audit_id)
                 REFERENCES project_audits(project_id, audit_id);

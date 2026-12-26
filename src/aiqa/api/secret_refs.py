@@ -17,6 +17,8 @@ from aiqa.api.auth import (
     OriginRejected,
     ProjectHidden,
     authorize_browser,
+    authorize_page,
+    require_browser_access,
     bound_auth_store,
 )
 from aiqa.security.secrets import (
@@ -116,7 +118,7 @@ async def list_secret_choices(project_id: str, request: Request) -> JSONResponse
     try:
         migrate_store(store)
         with bound_auth_store(store):
-            authorize_browser(request, project, "secret")
+            require_browser_access(authorize_page(request, project), project, "manage_ai")
         rows = store._connection.execute(
             """SELECT r.ref_id,r.revision,r.name,r.availability FROM secret_refs r
             WHERE r.project_id=? AND NOT EXISTS (
@@ -143,7 +145,7 @@ async def read_secret(project_id: str, ref_id: str, request: Request) -> JSONRes
     project, ref = parsed
     with _bound(request):
         try:
-            authorize_browser(request, project, "secret")
+            require_browser_access(authorize_page(request, project), project, "manage_ai")
             view = latest_secret(project, ref)
         except CsrfRejected:
             return _error(403, "permission", "csrf token was rejected", {})

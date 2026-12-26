@@ -25,6 +25,7 @@ from aiqa.environments.app_builds import (
     AdbInstallDriver,
     AppPreparationSpec,
     FixtureInstallDriver,
+    apk_digest,
     prepare_app,
 )
 from aiqa.environments.usb_android import list_installed_apps
@@ -171,15 +172,15 @@ class AppInstallHandler:
         build = self.build
         if build is None and self.build_lookup is not None:
             build = self.build_lookup(project_id, build_id)
-        if build is None:
+        if build is None and self.build_fetcher is None:
             from aiqa.environments.app_builds import get_app_build
 
             build = get_app_build(project_id, build_id)
         pinned = str(limits.get("content_hash", ""))
         claim_build_hash = str(limits.get("build_hash") or pinned)
+        if pinned == "" or claim_build_hash != pinned:
+            return _fail_closed("digest_mismatch")
         if build is None and self.build_fetcher is not None:
-            if pinned == "" or claim_build_hash != pinned:
-                return _fail_closed("digest_mismatch")
             try:
                 build = self.build_fetcher(project_id, build_id, pinned)
             except Exception:
@@ -192,23 +193,10 @@ class AppInstallHandler:
         if build is None:
             return _fail_closed("build_missing")
         serial = str(limits.get("serial") or snapshot.get("serial") or self.expected_serial)
+        if any(value and value != self.expected_serial for value in (snapshot.get("serial"), snapshot.get("native_id"))):
+            return _fail_closed("serial_mismatch")
         policy = str(limits.get("policy", "use_installed"))
-        apk_path: Path | None = None
-        if (
-            self.apk_provider is not None
-            and policy in {"install_if_needed", "force_reinstall"}
-            and bool(limits.get("confirmed", False))
-            and self.lease_held
-            and serial == self.expected_serial
-            and getattr(build, "ready", False) is True
-            and pinned != ""
-            and getattr(build, "content_hash", None) == pinned
-            and not snapshot.get("cancel_requested")
-        ):
-            try:
-                apk_path = self.apk_provider(project_id, build_id, pinned)
-            except Exception:
-                return _fail_closed("apk_fetch_failed")
+        provider = self.apk_provider
         result = prepare_app(
             AppPreparationSpec(
                 project_id,
@@ -217,9 +205,9 @@ class AppInstallHandler:
                 str(limits.get("content_hash", "")),
                 serial,
                 policy,
-                bool(limits.get("confirmed", False)),
-                apk_path,
+                limits.get("confirmed") is True,
             ),
+            fetch_apk=(lambda: provider(project_id, build_id, pinned)) if provider else None,
             build=build,  # type: ignore[arg-type]
             driver=self.driver,
             enrolled_serial=self.expected_serial,
@@ -243,7 +231,7 @@ class AppInstallHandler:
             "content_hash": str(limits.get("content_hash", "")),
             "policy": str(limits.get("policy", "use_installed")),
             "serial": serial,
-            "confirmed": bool(limits.get("confirmed", False)),
+            "confirmed": limits.get("confirmed") is True,
             "resource_id": str(resource_id),
         }
         return HandlerResult(
@@ -283,7 +271,7 @@ def resolve_android_claim_target(
     if type(snapshot) is not dict:
         return claim
     present = str(snapshot.get("serial") or snapshot.get("native_id") or "")
-    if present == serial:
+    if present:
         return claim
     target = snapshot.get("target_ref")
     physical = claim.get("physical_key_id")
@@ -294,9 +282,8 @@ def resolve_android_claim_target(
             matched = True
     if not matched and str(target or "") == serial:
         matched = True
-    if not matched and present == "" and physical is not None:
-        # Claim already fenced to a physical key; entry serial is the only registered device.
-        matched = True
+    if registered_physical_key_id and physical and str(physical) != str(registered_physical_key_id):
+        return claim
     if not matched:
         return claim
     enriched = dict(snapshot)
@@ -1060,6 +1047,23 @@ def build_android_support_handlers(
 _DIGEST_FORM = re.compile(r"^sha256:[0-9a-f]{64}$")
 
 
+def _expire_apks(root: Path, keep: Path) -> None:
+    """One serial per worker. Retain at most 2 GiB and seven idle days."""
+    import time
+    try:
+        files = [p for p in root.glob("*.apk") if p != keep and not p.is_symlink()
+                 and _DIGEST_FORM.fullmatch("sha256:" + p.stem) and p.is_file()]
+        total = keep.stat().st_size
+        for path in sorted(files, key=lambda p: p.stat().st_mtime, reverse=True):
+            info = path.stat()
+            if total + info.st_size > 2 * 1024**3 or time.time() - info.st_mtime > 7 * 86400:
+                path.unlink()
+            else:
+                total += info.st_size
+    except OSError:
+        pass  # A busy file can be retried on the next cache access.
+
+
 def http_apk_provider(client: object, spool_dir: Path) -> Callable[[UUID, UUID, str], Path | None]:
     """Download the pinned APK over the worker HTTP client into ``spool_dir`` (RX-75).
 
@@ -1072,6 +1076,14 @@ def http_apk_provider(client: object, spool_dir: Path) -> Callable[[UUID, UUID, 
     def provide(project_id: UUID, build_id: UUID, pinned_hash: str) -> Path | None:
         if type(pinned_hash) is not str or _DIGEST_FORM.fullmatch(pinned_hash) is None:
             raise ValueError("pinned hash is invalid")
+        target = root / f"{pinned_hash.split(':', 1)[1]}.apk"
+        try:
+            if apk_digest(target) == pinned_hash:
+                target.touch()
+                _expire_apks(root, target)
+                return target
+        except OSError:
+            pass
         body, digest = getattr(client, "fetch_app_build_content")(
             str(project_id), str(build_id), expected_hash=pinned_hash
         )
@@ -1079,11 +1091,11 @@ def http_apk_provider(client: object, spool_dir: Path) -> Callable[[UUID, UUID, 
         if digest != pinned_hash or actual != pinned_hash:
             raise ValueError("apk bytes do not match the pinned hash")
         root.mkdir(parents=True, exist_ok=True)
-        target = root / f"{pinned_hash.split(':', 1)[1]}.apk"
         temp = root / f".{uuid4().hex}.tmp"
         try:
             temp.write_bytes(body)
             temp.replace(target)
+            _expire_apks(root, target)
         finally:
             if temp.exists():
                 temp.unlink()
@@ -1095,9 +1107,7 @@ def http_apk_provider(client: object, spool_dir: Path) -> Callable[[UUID, UUID, 
 def http_app_build_fetcher(client: object) -> Callable[[UUID, UUID, str], object | None]:
     """Fetch a pinned build over the authenticated worker HTTP client (RX-74).
 
-    Downloads the APK bytes, verifies their sha256 against the claim-pinned hash, and returns
-    an ``AppBuildView`` whose hash comes from the verified bytes. A 404 returns None; any
-    hash problem raises so the handler fails closed.
+    The install path obtains and verifies bytes lazily after device checks.
     """
 
     from aiqa.environments.app_builds import AppBuildView
@@ -1110,10 +1120,9 @@ def http_app_build_fetcher(client: object) -> Callable[[UUID, UUID, str], object
             if exc.status_code == 404:
                 return None
             raise
-        _, digest = getattr(client, "fetch_app_build_content")(
-            str(project_id), str(build_id), expected_hash=pinned_hash
-        )
-
+        digest = meta.get("content_hash")
+        if digest != pinned_hash or meta.get("build_id") != str(build_id):
+            raise ValueError("build metadata does not match the claim")
         def text(name: str) -> str | None:
             value = meta.get(name)
             return None if value is None or str(value) == "" else str(value)
@@ -1130,6 +1139,7 @@ def http_app_build_fetcher(client: object) -> Callable[[UUID, UUID, str], object
             digest,
             int(meta.get("byte_length") or 0),
             str(meta.get("created_at") or ""),
+            text("version_code"), text("signer_sha256"),
         )
 
     return fetch
@@ -1333,7 +1343,8 @@ def build_fixture_android_recording_handler(
             lease_remaining_seconds=120.0,
             mono_seconds=None,
             live_capture=capture,
-            target_preparer=AndroidTargetPreparer(capture=capture,launch=prepare,client=client,journal=journal),
+            target_preparer=AndroidTargetPreparer(capture=capture, launch=prepare, client=client, journal=journal,
+                build_driver=AdbInstallDriver(adb_path, serial)),
         ),
     )
 
@@ -1377,7 +1388,9 @@ def build_operational_android_recording_handler(
             lease_remaining_seconds=120.0,
             mono_seconds=None,
             live_capture=capture,
-            target_preparer=AndroidTargetPreparer(capture=capture,launch=prepare,client=client,journal=journal),
+            target_preparer=AndroidTargetPreparer(capture=capture, launch=prepare, client=client, journal=journal,
+                build_driver=AdbInstallDriver(adb_path, serial),
+                ci_sources=(http_app_build_fetcher(client),http_apk_provider(client,runtime_root / "apk-spool"))),
         ),
     )
 
@@ -1440,7 +1453,9 @@ def build_approved_android_replay_handler(
             verification_client=client,
             episode_transport=client,
             readiness_enabled=True,
-            target_preparer=AndroidTargetPreparer(capture=capture,launch=prepare,client=client,journal=journal),
+            target_preparer=AndroidTargetPreparer(capture=capture, launch=prepare, client=client, journal=journal,
+                build_driver=AdbInstallDriver(adb_path, serial),
+                ci_sources=(http_app_build_fetcher(client), http_apk_provider(client, runtime_root / "apk-spool"))),
         ),
     )
 

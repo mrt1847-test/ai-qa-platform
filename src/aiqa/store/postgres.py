@@ -234,29 +234,73 @@ _BASE_0055 = (
 )
 
 
-def _upgrade_review_and_templates(raw, schema, manifest, installed, previous_guard):
+_BASE_0056 = (
+    "d6823342f29d108a53994d14e698a9bdbf23818b6580334178390f432fa22de7",
+    "4d6afe04fdb6b97e17fc6c81641be2dc1b2be1c6e559c68d322c28e4d46e5cbf",
+)
+
+
+_BASE_0057 = (
+    "edc97cb158cb1c720df5534d5e538d4c0552434862fa0c59508dc5c35c82d56c",
+    "b6a4d5b7d054397dd243e936ee0abd5f7b9cb550263444768c0a9ea4f3f6ae83",
+)
+
+
+_BASE_0058 = (
+    "fd7dc4ce76fc582115e6148517a59f534f0bd66633361674b57419a3eaac2e35",
+    "7620adca15f351e7b7277a2422afb2c2111c90829b03e13cf63de5b49b5818d3",
+)
+
+
+_BASE_0059 = (
+    "37e3f43e72253209bfd130fbdf28d547afa3cb4bd96b54057d3637fe36106434",
+    "f9f8859cb640897101bf70e79f084a14aa2578c91acf1fbf30617bbb4e04787e",
+)
+
+
+def _upgrade_known_schema(raw, schema, manifest, installed, previous_guard):
     """Allow only additive migrations from a known, intact installation."""
     from aiqa.store.postgres_schema import render_schema, schema_statements
 
-    names = ('step_template_versions', 'step_template_uses')
+    names = ('pr_features', 'pr_candidates')
+    if installed != _BASE_0059:
+        names += ('ci_runs',)
+    if installed not in (_BASE_0058, _BASE_0059):
+        names += ('app_build_identities',)
+    if installed not in (_BASE_0057, _BASE_0058, _BASE_0059):
+        names += ('ai_controls', 'ai_call_audit')
+    if installed in (_BASE_0054, _BASE_0055):
+        names += ('step_template_versions', 'step_template_uses')
     if installed == _BASE_0054:
         names += ('check_reviews',)
     prefixes = tuple(prefix + name + suffix for name in names for prefix,suffix in (
         ('CREATE TABLE ', ' ('), ('ALTER TABLE ', ' '),
         ('CREATE FUNCTION aiqa_guard_', '_no_'), ('CREATE TRIGGER ', '_no_')))
+    if installed != _BASE_0059:
+        prefixes += ('CREATE INDEX ci_runs_',)
+    if installed not in (_BASE_0057, _BASE_0058, _BASE_0059):
+        prefixes += ('CREATE INDEX ai_call_audit_',)
     old, additions = [], []
     for statement in schema_statements():
         (additions if statement.startswith(prefixes) else old).append(statement)
     previous = {'triggers': [t for t in manifest['triggers'] if not t.startswith(tuple(n+'_no_' for n in names))]}
-    if (manifest['migration_head'] != '0056_step_templates'
-            or len(additions) != (20 if installed == _BASE_0054 else 13)
+    if (manifest['migration_head'] != '0060_pr_features'
+            or len(additions) != 4 + {_BASE_0054: 32, _BASE_0055: 25, _BASE_0056: 12, _BASE_0057: 6, _BASE_0058: 4, _BASE_0059: 0}[installed]
             or hashlib.sha256(render_schema(old).encode()).hexdigest() != installed[1]
             or previous_guard != _guard_digest(raw, schema, previous)):
-        raise StorageError('Postgres schema differs; cannot extend review and template tables')
+        raise StorageError('Postgres schema differs; cannot apply additive migrations')
     for statement in additions:
         raw.execute(statement)
     if installed == _BASE_0054:
         raw.execute('INSERT INTO schema_migrations(id,applied_at) VALUES(%s,clock_timestamp()::text)', ('0055_check_reviews',))
+    if installed in (_BASE_0054, _BASE_0055):
+        raw.execute('INSERT INTO schema_migrations(id,applied_at) VALUES(%s,clock_timestamp()::text)', ('0056_step_templates',))
+    if installed not in (_BASE_0057, _BASE_0058, _BASE_0059):
+        raw.execute('INSERT INTO schema_migrations(id,applied_at) VALUES(%s,clock_timestamp()::text)', ('0057_ai_safety',))
+    if installed not in (_BASE_0058, _BASE_0059):
+        raw.execute('INSERT INTO schema_migrations(id,applied_at) VALUES(%s,clock_timestamp()::text)', ('0058_apk_identity',))
+    if installed != _BASE_0059:
+        raw.execute('INSERT INTO schema_migrations(id,applied_at) VALUES(%s,clock_timestamp()::text)', ('0059_ci_runs',))
     raw.execute('UPDATE aiqa_schema_version SET source_hash=%s,rendered_hash=%s,guard_hash=%s WHERE version=1',
                 (manifest['source_sha256'], manifest['rendered_sha256'], _guard_digest(raw, schema, manifest)))
     raw.execute('INSERT INTO schema_migrations(id,applied_at) VALUES(%s,clock_timestamp()::text)',
@@ -279,8 +323,8 @@ def migrate_postgres(store) -> str:
             if not {'source_hash', 'rendered_hash', 'guard_hash'} <= columns:
                 raise StorageError('Postgres schema metadata requires an explicit migration')
             row = raw.execute('SELECT source_hash,rendered_hash,guard_hash FROM aiqa_schema_version WHERE version=1').fetchone()
-            if row and tuple(row[:2]) in (_BASE_0054, _BASE_0055) and manifest['migration_head'] == '0056_step_templates':
-                _upgrade_review_and_templates(raw, schema, manifest, tuple(row[:2]), row[2])
+            if row and tuple(row[:2]) in (_BASE_0054, _BASE_0055, _BASE_0056, _BASE_0057, _BASE_0058, _BASE_0059) and manifest['migration_head'] == '0060_pr_features':
+                _upgrade_known_schema(raw, schema, manifest, tuple(row[:2]), row[2])
                 return manifest['migration_head']
             if (row is None or tuple(row[:2]) != (manifest['source_sha256'], manifest['rendered_sha256'])
                     or row[2] != _guard_digest(raw, schema, manifest)):

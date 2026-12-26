@@ -10,6 +10,7 @@
     <ol>{% for item in choices %}<li>{{ item.name }} · {% if item.version_id %}승인 버전 v{{ item.revision }}{% else %}승인 전{% endif %}</li>{% endfor %}</ol>
   </section>
   <section class="panel" data-prep-panel="2"><h2>2 환경·데이터</h2>
+{% include 'components/execution_build.html' %}
 {% include 'components/element_wait.html' %}
     <label>배포 라벨 <input name="release_label" placeholder="예: 2026.11" autocomplete="off"></label>
     <label>항목 실패 시 <select name="failure_policy"><option value="stop_on_non_pass">나머지 실행 중단</option><option value="continue">다음 항목 계속 실행</option></select></label>

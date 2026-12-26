@@ -19,6 +19,7 @@ def remote_job(model_job, tmp_path, monkeypatch):
     f = model_job
     remote = Remote()
     root = make_root(tmp_path, remote)
+    monkeypatch.setattr(f['app'].state, 'apk_metadata_tool', 'fixture-meta', raising=False)
     original = f['app'].state.open_store
     def open_store():
         store = original()
@@ -134,7 +135,7 @@ def test_remote_publish_does_not_block_loop_or_heartbeat_writer(remote_job, monk
         apk = _apk_bytes(b'private-remote-apk-upload')
         path = f"/api/v1/projects/{f['project']}/app-builds"
         body = {'filename': 'remote.apk', 'body_base64': base64.b64encode(apk).decode(),
-                'declared_length': len(apk), 'tool_path': 'fixture-meta'}
+                'declared_length': len(apk)}
     else:
         with sqlite3.connect(f['database']) as c:
             recording_id = c.execute('SELECT recording_id FROM jobs WHERE job_id=?', (f['job']['job_id'],)).fetchone()[0]
@@ -230,7 +231,7 @@ def test_apk_lost_response_keeps_stage_without_ready_build_and_retry_reuses_obje
     root._client.close()
     root._client = httpx.Client(transport=httpx.MockTransport(lose_response))
     body = {'filename': 'remote.apk', 'body_base64': base64.b64encode(apk).decode(),
-            'declared_length': len(apk), 'tool_path': 'fixture-meta'}
+            'declared_length': len(apk)}
     async def run():
         async with httpx.AsyncClient(transport=httpx.ASGITransport(app=f['app']), base_url='http://127.0.0.1') as client:
             headers = await session(client, f['project'])
@@ -307,8 +308,9 @@ def test_registered_apk_download_survives_cache_loss(remote_job):
     shutil.rmtree(f['remote_root'].cache_dir)
     async def read():
         async with httpx.AsyncClient(transport=httpx.ASGITransport(app=f['app']), base_url='http://127.0.0.1') as client:
-            return await client.get(f"/api/v1/projects/{f['project']}/app-builds/{view.build_id}/content",
-                                    headers={'Authorization': 'Bearer ' + f['token']})
+            from ux_support import session
+            await session(client, f['project'])
+            return await client.get(f"/api/v1/projects/{f['project']}/app-builds/{view.build_id}/content")
     result = asyncio.run(read())
     assert result.status_code == 200 and result.content == body
 

@@ -4,7 +4,7 @@
 
 [DESIGN.md](DESIGN.md)는 전체 아키텍처, [UI_SPEC.md](UI_SPEC.md)는 화면/동선, [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md)는 후속 작업이다. 이 문서는 세 문서의 **저장·무결성·승인/재녹화 transaction·분석/보관 계약**을 구체화한다. 물리 저장소를 나누어도 사용자의 기본 관리 단위는 검증 정의·설정·녹화 절차·증거를 함께 가진 케이스 하나다. TC는 계속 선택 사항이다.
 
-v0.6은 code/action replay·선택 verifier·healing ON/OFF를 추가한다. [실행 상세](docs/superpowers/specs/2026-10-31-replay-and-self-healing-design.md)가 실행/격리/dispatch/한도 규범이며 이 문서가 DB·불변성/보관 규범이다. [v0.5 데이터 설계](docs/history/v0.5/DATA_DESIGN.md)는 보관했다. 제품 DB·모델/기기는 아직 실행/검증하지 않았다.
+v0.6은 code/action replay·선택 verifier·healing ON/OFF를 추가한다. [실행 상세](../2026-12-26/superpowers/specs/2026-10-31-replay-and-self-healing-design.md)가 실행/격리/dispatch/한도 규범이며 이 문서가 DB·불변성/보관 규범이다. [v0.5 데이터 설계](../v0.5/DATA_DESIGN.md)는 보관했다. 제품 DB·모델/기기는 아직 실행/검증하지 않았다.
 
 ## 1. 점검 결과와 보완 범위
 
@@ -106,7 +106,7 @@ case hash에는 package hash를 넣고 package body에는 produced case ID/hash�
 
 action의 dispatch journal은 planned/lookup_failed/dispatch_started/acknowledged/observed/unknown이다. read-only lookup 실패와 command 전달을 분리하고 command API 호출 전에 dispatch_started를 flush한다. 이후 click navigation timeout/ADB timeout·post capture 실패는 미dispatch로 되돌리지 않는다. DB/worker ACK 여부와 별개로 durable local journal이 없으면 행동 금지다. 치유는 dispatch_started 이력이 없는 lookup 실패에만 가능하다.
 
-episode 예약+case_run healing counter/모델 예약+audit는 같은 transaction/CAS로 처리하고 이벤트 재전송이 추가 호출/동작을 만들지 않게 한다. ITEM당 episode1·healer 합계2호출(전송 retry 포함)·30초 초기 제안, job/lease/예산 우선. runtime ON/OFF는 execution 접수 snapshot이며 scope 확대는 새 version/승인이다. 정상 lookup 재생은 model actor0, verifier/healer 권한은 별도 broker가 검사한다. [실행 상세](docs/superpowers/specs/2026-10-31-replay-and-self-healing-design.md)의 deterministic 동일 target 증명과 신뢰 driver 경계를 따른다.
+episode 예약+case_run healing counter/모델 예약+audit는 같은 transaction/CAS로 처리하고 이벤트 재전송이 추가 호출/동작을 만들지 않게 한다. ITEM당 episode1·healer 합계2호출(전송 retry 포함)·30초 초기 제안, job/lease/예산 우선. runtime ON/OFF는 execution 접수 snapshot이며 scope 확대는 새 version/승인이다. 정상 lookup 재생은 model actor0, verifier/healer 권한은 별도 broker가 검사한다. [실행 상세](../2026-12-26/superpowers/specs/2026-10-31-replay-and-self-healing-design.md)의 deterministic 동일 target 증명과 신뢰 driver 경계를 따른다.
 
 ### 3.3 실행·동작·결과
 

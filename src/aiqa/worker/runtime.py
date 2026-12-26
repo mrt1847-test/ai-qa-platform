@@ -826,6 +826,8 @@ def run_worker_process(
                         runtime_root=runtime_root,
                         client=client,
                     )
+                if isinstance(client, WorkerHttpClient):
+                    client.ci_android = True
                 # Claim carries package id/digest/plan. Env pins stay optional fallbacks only.
                 replay = build_approved_android_replay_handler(
                     adb_path=Path(binding.adb_path),

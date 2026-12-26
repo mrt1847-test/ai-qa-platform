@@ -41,7 +41,7 @@
       return sessionFor(project && project[1]).then(function (token) {
         var headers=Object.assign({}, options.headers, {'Origin':window.location.origin});
         if (token) headers['X-CSRF-Token']=token;
-        if (mutation) {headers['Idempotency-Key']=requestKey;headers['content-type']='application/json';}
+        if (mutation) {headers['Idempotency-Key']=requestKey;headers['content-type']=headers['content-type'] || 'application/json';}
         return fetch(url,Object.assign({},options,{credentials:'same-origin',headers:headers}));
       }).then(function (response) {
         if (response.status===403 && !retry) {csrf=null;return send(true);}

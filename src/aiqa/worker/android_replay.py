@@ -148,6 +148,15 @@ class AndroidReplayHandler:
                     self.dispatch_count = 0
                     raise RowResetFailed()
                 result = self._handle(claim, sessions)
+                if result.outcome == "completed" and claim["snapshot"].get("limits", {}).get("build_id"):
+                    try:
+                        self._replay_gate(claim, phase="before_lookup", read_only=True)
+                        if self.context.target_preparer is None or self._case_context is None:
+                            raise AppPreparationFailed("build_unverified")
+                        self.context.target_preparer.verify_build(claim, self._case_context.target.android_package)
+                    except (AppPreparationFailed, _ReplayCaptureFailed) as exc:
+                        self.stopped_reason = getattr(exc, "reason", "build_unverified")
+                        result = replace(result, outcome="error", evidence_complete=False)
         except RowResetFailed:
             self.stopped_reason = 'row_reset_failed'
             if result is None:
@@ -202,6 +211,10 @@ class AndroidReplayHandler:
         if serial == "" or serial != self.context.expected_serial:
             return _fail_closed("serial_mismatch")
 
+        if isinstance(snapshot.get("limits"), dict) and snapshot["limits"].get("build_id"):
+            if self.context.target_preparer is None or self._case_context is None:
+                self.stopped_reason = "build_unverified"
+                return _fail_closed(self.stopped_reason, evidence_complete=False)
         try:
             self._limits = resolve_replay_limits(snapshot,
                 worker_actions=self.context.max_actions, worker_seconds=self.context.max_seconds)

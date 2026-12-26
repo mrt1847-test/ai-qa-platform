@@ -4,12 +4,28 @@
 <header class="page-heading"><div><p class="eyebrow">환경 / 앱</p><h1>앱 등록</h1><p class="muted">단일 APK만 받습니다. 앱 코드는 실행하지 않습니다. 설치·초기화는 확인된 명시 요청과 lease가 있을 때만 진행합니다.</p></div></header>
 
 <section class="panel">
+  <h2>APK 등록</h2>
+  <form id="apk-upload" action="/api/v1/projects/{{ project_id }}/app-builds" method="post">
+    <label>APK 파일 <input type="file" name="apk" accept=".apk" required></label>
+    <button type="submit">등록</button>
+    <p role="status"></p>
+  </form>
+</section>
+
+<section class="panel">
   <h2>등록된 빌드</h2>
-  {% for item in builds %}
+  {% for item in builds|reverse %}
   <article data-ready="{{ 'true' if item.ready else 'false' }}" data-build-id="{{ item.build_id }}" data-hash="{{ item.content_hash }}">
     <h3>{{ item.filename }}</h3>
-    <p>패키지 {{ item.package_name or '미확인' }} · 서명 {{ item.signature_status }} · hash {{ item.content_hash }}</p>
-    {% if not item.ready %}<p>분석 도구가 없어 등록할 수 없습니다.</p>{% endif %}
+    <p>{{ item.package_name or '패키지 미확인' }} · 버전 {{ item.version_name or '미확인' }} ({{ item.version_code or '번호 미확인' }}) · 서명 {{ item.signature_status }}</p>
+    <p class="muted">{{ item.created_at }} · {{ (item.byte_length / 1048576)|round(1) }} MiB · 최소 SDK {{ item.min_sdk or '미확인' }} · ABI {{ item.abi or '제한 정보 없음' }}</p>
+    <details><summary>등록 정보와 파일 확인</summary>
+      <p>등록자 {{ item.registered_by or '기록 없음' }}</p>
+      <p>파일 {{ item.content_hash }}</p><p>서명 SHA-256 {{ item.signer_sha256 or '미확인' }}</p>
+      <a href="/ui/projects/{{ project_id }}/executions?build={{ item.build_id }}">실행 이력 보기</a>
+    </details>
+    {% if item.ready and not item.signer_sha256 %}<p>실행 빌드로 선택하려면 같은 APK를 다시 등록해 서명을 확인하세요.</p>{% endif %}
+    {% if not item.ready %}<p>패키지 정보 또는 서명을 확인할 수 없어 설치할 수 없습니다.</p>{% endif %}
   </article>
   {% else %}
   <p class="muted">등록된 빌드가 없습니다.</p>
@@ -18,14 +34,14 @@
 
 <section class="panel">
   <h2>명시 설치·초기화</h2>
-  <p class="hint">기본은 설치 앱 사용(use_installed)이며 설치 횟수는 0입니다. force_reinstall·clear는 확인 후에만 실행합니다.</p>
+  <p class="hint">필요 시 설치는 앱이 없거나 다른 빌드가 설치된 경우에만 설치합니다. 설치본을 확인할 수 없으면 중단합니다. 기기와 APK를 확인한 후 요청하세요.</p>
   <form id="app-install-form" data-project="{{ project_id }}" novalidate>
     <div class="form-grid">
       <label>빌드
         <select name="build_id" required>
           <option value="">선택</option>
-          {% for item in builds %}
-          <option value="{{ item.build_id }}" data-hash="{{ item.content_hash }}" data-ready="{{ 'true' if item.ready else 'false' }}">{{ item.filename }} · {{ item.package_name or '미확인' }}</option>
+          {% for item in builds|reverse %}
+          <option value="{{ item.build_id }}" data-hash="{{ item.content_hash }}" {% if not item.ready %}disabled{% endif %}>{{ item.filename }} · {{ item.package_name or '미확인' }} · {{ item.version_name or '' }} ({{ item.version_code or '?' }}) · {{ item.content_hash[7:19] }}</option>
           {% endfor %}
         </select>
       </label>
@@ -33,19 +49,19 @@
         <select name="resource_id" required>
           <option value="">선택</option>
           {% for item in resources %}
-          <option value="{{ item.resource_id }}" data-serial="{{ item.display_name }}">{{ item.display_name }} · {{ item.state_label }}</option>
+          <option value="{{ item.resource_id }}">{{ item.display_name }} ({{ item.common_physical_scope }}) · PC {{ item.worker_id }} · {{ item.state_label }}</option>
           {% endfor %}
         </select>
       </label>
       <label>정책
         <select name="policy">
           <option value="use_installed">설치 앱 사용</option>
-          <option value="install_if_needed">필요 시 설치</option>
+          <option value="install_if_needed" selected>필요 시 설치</option>
           <option value="force_reinstall">강제 재설치</option>
           <option value="clear">앱 데이터 초기화</option>
         </select>
       </label>
-      <label>대상 serial <input name="serial" placeholder="emulator-5580" required></label>
+
     </div>
     <label class="checkbox-label"><input type="checkbox" name="confirmed">설치·초기화 영향과 대상 기기·빌드 hash를 확인했습니다.</label>
     <input type="hidden" name="content_hash" value="">
@@ -58,7 +74,11 @@
   <h2>설치 작업</h2>
   {% for item in installs %}
   <article data-state="{{ item.state }}">
-    <p>상태 {{ item.state or item.status }} · ready {{ item.ready }} · 사유 {{ item.reason }}</p>
+    {% if item.package %}<strong>{{ item.package }}</strong>{% endif %}
+    {% if item.provider == "worker" and item.ready and item.resource_id and item.policy != "clear" %}<a href="/ui/projects/{{ project_id }}/recordings/wizard?resource_id={{ item.resource_id }}&amp;build_id={{ item.build_id }}&amp;installed_apps=refresh">이 기기로 녹화 준비</a>{% endif %}
+    {% if item.reason == 'build_mismatch' %}<p>설치된 앱이 선택한 APK와 다릅니다. 빌드를 확인한 뒤 필요 시 설치를 요청하세요.</p>
+    {% elif item.reason == 'build_unverified' %}<p>기기에서 APK를 확인할 수 없습니다. 단일 APK 설치 여부와 기기 연결을 확인하세요.</p>
+    {% else %}<p>상태 {{ item.state or item.status }} · ready {{ item.ready }} · 사유 {{ item.reason }}</p>{% endif %}
     <p class="muted">관찰 {{ item.observed_at or '없음' }} · 설치 {{ item.install_calls }} · 초기화 {{ item.reset_calls }} · 정책 {{ item.policy }}</p>
   </article>
   {% else %}
@@ -66,47 +86,6 @@
   {% endfor %}
 </section>
 
-<section class="panel">
-  <h2>APK 등록</h2>
-  <form method="post" action="/api/v1/projects/{{ project_id }}/app-builds">
-    <label>파일 이름 <input name="filename" value="app.apk"></label>
-    <input type="submit" value="앱 등록">
-  </form>
-</section>
-
-<script>
-(function(){
-  var form=document.getElementById('app-install-form');if(!form)return;
-  var build=form.elements.namedItem('build_id');
-  var hash=form.elements.namedItem('content_hash');
-  var status=document.getElementById('install-status');
-  function syncHash(){var option=build.options[build.selectedIndex];hash.value=option&&option.dataset.hash||'';}
-  build.addEventListener('change',syncHash);syncHash();
-  form.addEventListener('submit',async function(event){
-    event.preventDefault();
-    var resource=form.elements.namedItem('resource_id').value;
-    if(!resource||!build.value||!hash.value){status.textContent='빌드와 기기를 선택해 주세요.';return;}
-    status.textContent='설치 요청을 접수하는 중입니다.';
-    try{
-      var key=(crypto.randomUUID&&crypto.randomUUID())||('install-'+Date.now());
-      var response=await window.aiqaRequest('/api/v1/resources/'+encodeURIComponent(resource)+'/app-installs?project_id='+form.dataset.project,{
-        method:'POST',
-        headers:{'Idempotency-Key':key},
-        body:JSON.stringify({
-          provider:'fixture',
-          build_id:build.value,
-          content_hash:hash.value,
-          policy:form.elements.namedItem('policy').value,
-          serial:form.elements.namedItem('serial').value,
-          confirmed:form.elements.namedItem('confirmed').checked
-        })
-      });
-      var body=await response.json();
-      if(!response.ok){status.textContent=(body.error&&body.error.message)||'설치 요청이 거절되었습니다.';return;}
-      status.textContent='상태 '+body.state+' · ready '+body.ready+' · 설치 '+body.install_calls+' · 초기화 '+body.reset_calls+(body.observed_at?' · 관찰 '+body.observed_at:'');
-      if(body.ready||body.state==='cleanup_pending'||body.state==='failed')location.reload();
-    }catch(_){status.textContent='설치 요청 응답을 받지 못했습니다.';}
-  });
-})();
-</script>
+<script src="/static/android_jobs_ui.js?v={{ ui_asset_version }}"></script>
+<script src="/static/app_builds.js?v={{ ui_asset_version }}"></script>
 {% endblock %}

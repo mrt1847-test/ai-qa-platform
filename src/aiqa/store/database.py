@@ -30,6 +30,7 @@ class StorageConfig:
     database_backend: str = 'sqlite'
     database_url: str | None = field(default=None, repr=False, compare=False)
     database_schema: str = 'aiqa'
+    hosted: bool = False
 
     @classmethod
     def from_settings(cls, settings: AppSettings) -> StorageConfig:
@@ -49,6 +50,7 @@ class StorageConfig:
             backups_dir=settings.backups_dir,
             receipt_key_provider=EnvironmentReceiptKey() if settings.profile == PROFILE_HOSTED else None,
             database_backend=settings.database_backend,
+            hosted=settings.profile == PROFILE_HOSTED,
             database_url=settings.database_url,
         )
 

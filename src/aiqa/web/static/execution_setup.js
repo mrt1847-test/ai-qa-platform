@@ -2,7 +2,7 @@
   var form=document.getElementById('trial-setup');if(!form)return;
   var base='/api/v1/projects/'+form.dataset.project,check=document.getElementById('preview-trial'),enqueue=document.getElementById('enqueue-trial'),status=document.getElementById('trial-status'),blockers=document.getElementById('trial-blockers'),pins=document.getElementById('trial-pins'),prepared=null,preparing=false,frozen=null,locked=[];
   function value(name){return form.elements.namedItem(name).value;}
-  function read(){return {...window.aiqaPrep?.waitSetting?.(),purpose:'trial',source:'single',failure_policy:value('failure_policy'),self_healing_enabled:false,exclusions:[],selection:{items:[{entry_id:form.dataset.case,case_version_id:value('case_version_id'),environment_revision_id:value('environment_revision_id'),resource_id:value('resource_id'),dataset_version_id:value('dataset_version_id')||null,row_id:form.querySelector('[data-row-choice]:checked')?.value||null}]}};}
+  function read(){return {build_id:form.querySelector('#execution-build')?.value||undefined,...window.aiqaPrep?.waitSetting?.(),purpose:'trial',source:'single',failure_policy:value('failure_policy'),self_healing_enabled:false,exclusions:[],selection:{items:[{entry_id:form.dataset.case,case_version_id:value('case_version_id'),environment_revision_id:value('environment_revision_id'),resource_id:value('resource_id'),dataset_version_id:value('dataset_version_id')||null,row_id:form.querySelector('[data-row-choice]:checked')?.value||null}]}};}
   var handle=window.aiqaForms.register(form,{read:read,saveBeforeLeave:false,persist:async function(){throw Error('explicit admission required');}});
   var gate=window.aiqaCommand(function(body,key){return window.aiqaRequest(base+'/executions',{method:'POST',headers:{'Idempotency-Key':key},body:JSON.stringify(body)});});
   function invalidate(){prepared=null;enqueue.disabled=true;blockers.replaceChildren();pins.textContent='';if(window.aiqaPrep)window.aiqaPrep.reset();status.textContent='선택 내용이 바뀌었습니다. 준비 상태를 다시 확인해 주세요.';}
@@ -34,7 +34,7 @@
       body.blockers.forEach(function(reason){var li=document.createElement('li');li.textContent=labels[reason.code]||reason.message;blockers.appendChild(li);});
       var ready=body.ready&&(!availability||availability.allowed());
       pins.textContent=JSON.stringify(body.resolved_items,null,2);status.textContent=ready?'준비되었습니다. 최종 확인에서 명시 접수하세요.':'위 항목을 보완한 뒤 다시 검사하세요.';
-      if(ready){prepared={wait:payload.element_wait_seconds,preview:body,selection:payload.selection.items[0]};enqueue.disabled=false;if(window.aiqaPrep)window.aiqaPrep.showFinal(body);}
+      if(ready){prepared={build:payload.build_id,wait:payload.element_wait_seconds,preview:body,selection:payload.selection.items[0]};enqueue.disabled=false;if(window.aiqaPrep)window.aiqaPrep.showFinal(body);}
     }catch(_){status.textContent='검사 응답을 받지 못했습니다. 다시 확인해 주세요.';}
     finally{preparing=false;check.disabled=false;}
   });
@@ -43,7 +43,7 @@
     if(sending||(availability&&!(retry?availability.connected():availability.allowed()))||(!retry&&!prepared))return;
     sending=true;enqueue.disabled=true;
     if(!gate.pending()){
-      frozen={element_wait_seconds:prepared.wait,name:'시범 · '+document.title,purpose:'trial',source:'single',failure_policy:value('failure_policy'),self_healing_enabled:false,exclusions:[],preview_hash:prepared.preview.preview_hash,items:prepared.preview.resolved_items.map(function(item){return Object.assign({},prepared.selection,item);})};
+      frozen={build_id:prepared.build,element_wait_seconds:prepared.wait,name:'시범 · '+document.title,purpose:'trial',source:'single',failure_policy:value('failure_policy'),self_healing_enabled:false,exclusions:[],preview_hash:prepared.preview.preview_hash,items:prepared.preview.resolved_items.map(function(item){return Object.assign({},prepared.selection,item);})};
       locked=Array.from(form.querySelectorAll('input,select')).filter(function(node){return node!==enqueue&&!node.disabled;});locked.forEach(function(node){node.disabled=true;});
     }
     try{

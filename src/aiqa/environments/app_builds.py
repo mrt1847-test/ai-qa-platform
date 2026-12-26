@@ -6,14 +6,17 @@ Install/reset run only through an approved driver call with an explicit policy.
 
 from __future__ import annotations
 
+import hashlib
 import io
+import os
+import tempfile
 import re
 import shutil
 import sqlite3
 import subprocess
 import zipfile
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime, timezone
 from pathlib import Path, PureWindowsPath
 from uuid import UUID, uuid4
@@ -36,6 +39,13 @@ _MUTATING = frozenset({"install_if_needed", "force_reinstall", "clear"})
 _POLICIES = frozenset({"use_installed", "install_if_needed", "force_reinstall", "clear"})
 
 
+def apk_digest(path: Path) -> str:
+    if path.is_symlink() or not path.is_file() or not 0 < path.stat().st_size <= APK_BYTE_LIMIT:
+        raise OSError("invalid APK file")
+    with path.open("rb") as stream:
+        return "sha256:" + hashlib.file_digest(stream, "sha256").hexdigest()
+
+
 class ApkRejected(ValueError):
     """The upload is not one inspectable APK."""
 
@@ -51,6 +61,7 @@ class ApkInspectionSpec:
     body: bytes
     declared_length: int
     project_total: int = 0
+    registered_by: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -66,6 +77,9 @@ class AppBuildView:
     content_hash: str
     byte_length: int = 0
     created_at: str = ""
+    version_code: str | None = None
+    signer_sha256: str | None = None
+    registered_by: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -198,10 +212,10 @@ class AdbInstallDriver:
             size = apk_path.stat().st_size
             if size <= 0 or size > APK_BYTE_LIMIT:
                 return "apk_missing"
-            body = apk_path.read_bytes()
+            file_digest = apk_digest(apk_path)
         except OSError:
             return "apk_missing"
-        if type(digest) is not str or content_hash(body) != digest:
+        if type(digest) is not str or file_digest != digest:
             return "digest_mismatch"
         self.install_calls += 1
         completed = self._invoke(adb, serial, ("install", "-r", str(apk_path)), self.install_timeout)
@@ -232,30 +246,60 @@ class AdbInstallDriver:
         self.installed.discard(package)
         return "cleared"
 
-    def observe_installed(self, *, package: str, serial: str) -> bool:
-        """Read-only refresh of ``installed`` for one package. Failure means not installed."""
+    def observe_installed(self, *, package: str, serial: str) -> bool | None:
+        """Distinguish an unreadable device from a missing package."""
 
         if not self._serial_ok(serial) or not self._package_ok(package):
             self.installed.discard(package)
-            return False
+            return None
         adb = self._adb()
         if adb is None:
             self.installed.discard(package)
-            return False
-        if self._confirm_installed(adb, serial, package):
+            return None
+        present = self._confirm_installed(adb, serial, package)
+        if present:
             self.installed.add(package)
-            return True
-        self.installed.discard(package)
-        return False
+        else:
+            self.installed.discard(package)
+        return present
 
-    def _confirm_installed(self, adb: str, serial: str, package: str) -> bool:
+    def verify_build(self, package: str, serial: str, digest: str, version_code: str | None = None) -> str:
+        """Require a single installed APK. Never pass arbitrary pm output to the device shell."""
+        adb = self._adb()
+        if not adb or not self._serial_ok(serial) or not self._package_ok(package):
+            return "build_unverified"
+
+        def query(*args: str) -> str:
+            response = self._invoke(adb, serial, ("shell", *args), self.command_timeout)
+            if response is None or response.returncode:
+                return ""
+            return (response.stdout or b"").decode("utf-8", "replace").strip()
+
+        path = query("pm", "path", package)
+        if not re.fullmatch(r"package:/data/app/(?:[A-Za-z0-9_+=.~\-]+/)+base\.apk", path) or "/../" in path:
+            return "build_unverified"
+        if version_code:
+            codes = re.findall(r"(?m)^\s*versionCode=(\d+)\b", query("dumpsys", "package", package))
+            if len(codes) != 1:
+                return "build_unverified"
+            if codes[0] != version_code:
+                return "build_mismatch"
+        file = path.removeprefix("package:")
+        result = query("sha256sum", file).split()
+        if len(result) != 2 or result[1] != file or not re.fullmatch("[0-9a-f]{64}", result[0]):
+            return "build_unverified"
+        return "verified" if digest == "sha256:" + result[0] else "build_mismatch"
+
+    def _confirm_installed(self, adb: str, serial: str, package: str) -> bool | None:
         completed = self._invoke(
             adb, serial, ("shell", "pm", "list", "packages", package), self.command_timeout
         )
         if completed is None or completed.returncode != 0:
-            return False
-        text = (completed.stdout or b"").decode("utf-8", errors="replace")
-        return f"package:{package}" in {line.strip() for line in text.splitlines()}
+            return None
+        lines = (completed.stdout or b"").decode("utf-8", errors="replace").splitlines()
+        if any(not line.startswith("package:") for line in lines if line.strip()):
+            return None
+        return f"package:{package}" in {line.strip() for line in lines}
 
     def _serial_ok(self, serial: object) -> bool:
         return (
@@ -309,11 +353,38 @@ def _adb_success(completed: subprocess.CompletedProcess | None) -> bool:
 def metadata_tool() -> str | None:
     """Return a local metadata binary. This does not execute an APK."""
 
-    for name in ("aapt2", "aapt", "apkanalyzer"):
+    for name in ("aapt2", "aapt"):
         found = shutil.which(name)
         if found:
             return found
+    sdk = os.environ.get("ANDROID_HOME") or os.environ.get("ANDROID_SDK_ROOT")
+    if sdk:
+        executable = "aapt2.exe" if os.name == "nt" else "aapt2"
+        for candidate in sorted((Path(sdk) / "build-tools").glob("*/" + executable), reverse=True):
+            if candidate.is_file():
+                return str(candidate)
     return None
+
+
+def _verified_signer(tool: Path, apk: Path) -> str | None:
+    jar = tool.parent / "lib" / "apksigner.jar"
+    java = shutil.which("java")
+    if not java and os.environ.get("JAVA_HOME"):
+        java = str(Path(os.environ["JAVA_HOME"]) / "bin" / ("java.exe" if os.name == "nt" else "java"))
+    if jar.is_file() and java:
+        command = [java, "-jar", str(jar)]
+    else:
+        signer = shutil.which("apksigner")
+        if not signer:
+            return None
+        command = [signer]
+    result = subprocess.run([*command, "verify", "--print-certs", str(apk)], stdin=subprocess.DEVNULL,
+                            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=60)
+    if result.returncode:
+        return None
+    fingerprints = re.findall(r"^(?:Signer #\d+|V\d+(?:\.\d+)? Signer:) certificate SHA-256 digest: ([a-fA-F0-9]{64})\r?$",
+                              result.stdout.decode("utf-8", "replace"), re.MULTILINE)
+    return ",".join(sorted({value.lower() for value in fingerprints})) or None
 
 
 def inspect_apk(spec: ApkInspectionSpec, tool_path: str | None | object = ...) -> AppBuildView:
@@ -334,14 +405,39 @@ def inspect_apk(spec: ApkInspectionSpec, tool_path: str | None | object = ...) -
             True,
             digest,
         )
-    if tool is None:
-        return AppBuildView(uuid4(), spec.filename, None, None, None, None, "unknown", False, digest)
-    return AppBuildView(uuid4(), spec.filename, None, None, None, None, "unknown", False, digest)
+    unknown = AppBuildView(uuid4(), spec.filename, None, None, None, None, "unknown", False, digest)
+    if not tool:
+        return unknown
+    with tempfile.TemporaryDirectory() as directory:
+        apk = Path(directory) / "input.apk"
+        apk.write_bytes(spec.body)
+        try:
+            info = subprocess.run([str(tool), "dump", "badging", str(apk)], capture_output=True,
+                                  stdin=subprocess.DEVNULL, timeout=45)
+            if info.returncode:
+                return unknown
+            lines = info.stdout.decode("utf-8", errors="replace").splitlines()
+            header = next((line for line in lines if line.startswith("package: ")), "")
+            fields = dict(re.findall(r"([a-zA-Z]+)='([^']*)'", header))
+            package = fields.get("name", "")
+            if not _PACKAGE.fullmatch(package) or fields.get("split"):
+                return unknown
+            signer = _verified_signer(Path(tool), apk)
+            code = fields.get("versionCode")
+            verified = bool(signer and code and code.isascii() and code.isdecimal())
+        except (OSError, subprocess.TimeoutExpired):
+            return unknown
+    sdk = next((line.split("'")[1] for line in lines if line.startswith(("sdkVersion:'", "minSdkVersion:'"))), None)
+    abi = next((line.split(":", 1)[1].replace("'", "").strip() for line in lines if line.startswith("native-code:")), None)
+    return AppBuildView(uuid4(), spec.filename, package, fields.get("versionName"), sdk, abi,
+                        "ok" if verified else "unverified", verified, digest, version_code=code, signer_sha256=signer)
 
 
 _ROW_COLUMNS = (
     "build_id, filename, package_name, version_name, min_sdk, abi, signature_status, "
-    "ready, content_hash, byte_length, created_at, inspect_job_id, object_key, artifact_id"
+    "ready, content_hash, byte_length, created_at, inspect_job_id, object_key, artifact_id, "
+    + ", ".join(f"(SELECT i.{name} FROM app_build_identities i WHERE i.project_id=app_builds.project_id "
+                "AND i.build_id=app_builds.build_id)" for name in ("version_code", "signer_sha256", "registered_by"))
 )
 _BY_HASH = (
     f"SELECT {_ROW_COLUMNS} FROM app_builds "
@@ -349,7 +445,16 @@ _BY_HASH = (
 )
 
 
-def register_app_build_staged(store, spec: ApkInspectionSpec, tool_path: str | None | object = ...):
+def _save_identity(connection, project_id, view, registered_by):
+    connection.execute("""
+        INSERT INTO app_build_identities(project_id,build_id,version_code,signer_sha256,registered_by)
+        VALUES(?,?,?,?,?)
+        ON CONFLICT(project_id,build_id) DO UPDATE SET
+            version_code=excluded.version_code, signer_sha256=excluded.signer_sha256
+    """, (str(project_id), str(view.build_id), view.version_code, view.signer_sha256, registered_by))
+
+
+def register_app_build_staged(store, spec: ApkInspectionSpec, tool_path: str | None | object = ..., *, validate=None):
     """Inspect and publish without holding the SQL writer or event loop.
 
     The durable SQL stage fixes the object identity across uncertain uploads.
@@ -365,9 +470,31 @@ def register_app_build_staged(store, spec: ApkInspectionSpec, tool_path: str | N
         with store.read_transaction() as connection:
             existing = connection.execute(_BY_HASH, (str(spec.project_id), digest)).fetchone()
         if existing is not None:
-            return _replay_durable(root, spec, existing)
+            receipt, stored = _replay_durable(root, spec, existing)
+            if not stored.ready or (not stored.signer_sha256 and tool_path != 'fixture-meta'):
+                inspected = inspect_apk(spec, tool_path)
+                if validate:
+                    validate(inspected)
+                if inspected.ready:
+                    # A previous upload may predate SDK support. Preserve the object,
+                    # build and receipt identities when the same bytes are rechecked.
+                    with store.transaction() as connection:
+                        connection.execute("""
+                            UPDATE app_builds SET package_name=?, version_name=?, min_sdk=?, abi=?,
+                                signature_status=?, ready=1
+                            WHERE project_id=? AND build_id=? AND content_hash=?
+                            """, (inspected.package_name, inspected.version_name or "", inspected.min_sdk or "",
+                                  inspected.abi or "", inspected.signature_status, str(spec.project_id),
+                                  str(stored.build_id), digest))
+                        _save_identity(connection, spec.project_id, replace(inspected, build_id=stored.build_id), None)
+                        stored = get_app_build(spec.project_id, stored.build_id, connection=connection)
+            if validate:
+                validate(stored)
+            return receipt, stored
         # ZIP validation/metadata inspection is outside SQL as well.
         view = inspect_apk(spec, tool_path)
+        if validate:
+            validate(view)
         receipt = _new_receipt(spec, digest)
         with store.transaction() as connection:
             stage = connection.execute('SELECT artifact_id FROM artifact_staging WHERE project_id=? AND identity=? AND content_hash=?',
@@ -484,19 +611,9 @@ def register_app_build(
         if winner is None:
             raise
         return _replay_durable(artifacts_dir, spec, winner)
-    view = AppBuildView(
-        view.build_id,
-        view.filename,
-        view.package_name,
-        view.version_name,
-        view.min_sdk,
-        view.abi,
-        view.signature_status,
-        view.ready,
-        digest,
-        durable.byte_length,
-        created_at,
-    )
+    _save_identity(connection, spec.project_id, view, spec.registered_by)
+    view = replace(view, content_hash=digest, byte_length=durable.byte_length, created_at=created_at,
+                   registered_by=spec.registered_by)
     _known[key] = (receipt, view)
     return (_replay(receipt) if cached is not None else receipt), view
 
@@ -611,7 +728,7 @@ def _view_from_row(row: tuple[object, ...]) -> AppBuildView:
         bool(int(str(row[7]))),
         str(row[8]),
         int(str(row[9])),
-        str(row[10]),
+        str(row[10]), text(row[14]), text(row[15]), text(row[16]),
     )
 
 
@@ -654,6 +771,8 @@ def prepare_app(
     enrolled_serial: str,
     lease_held: bool,
     cancel_requested: bool = False,
+    fetch_apk: Callable[[], Path | None] | None = None,
+    before_mutation: Callable[[], None] | None = None,
 ) -> AppPreparationResult:
     """Apply one explicit install/reset policy. Unapproved mutations stay at zero."""
 
@@ -692,8 +811,18 @@ def prepare_app(
     package = build.package_name
     # A real driver refreshes its view of the enrolled device; fixtures keep their own set.
     observe = getattr(driver, "observe_installed", None)
-    if callable(observe):
-        observe(package=package, serial=spec.serial)
+    if callable(observe) and spec.policy != "force_reinstall":
+        present = observe(package=package, serial=spec.serial)
+        if present is None:
+            return result(ready=False, state="failed", reason="build_unverified")
+        if present:
+            status = driver.verify_build(package, spec.serial, build.content_hash, build.version_code)
+            if status != "verified":
+                driver.installed.discard(package)
+                if spec.policy != "install_if_needed" or status != "build_mismatch":
+                    return result(ready=False, state="failed", reason=status)
+        elif spec.policy == "clear":
+            return result(ready=False, state="failed", reason="package_missing")
     if spec.policy == "use_installed":
         if package in driver.installed:
             return result(ready=True, state="ready", reason="use_installed")
@@ -706,6 +835,8 @@ def prepare_app(
         return result(ready=True, state="ready", reason="already_installed")
 
     if spec.policy == "clear":
+        if before_mutation:
+            before_mutation()
         status = driver.clear(package=package, serial=spec.serial, approved=True)
         if status != "cleared":
             return result(ready=False, state="cleanup_pending", reason=status)
@@ -714,6 +845,13 @@ def prepare_app(
     install_kwargs: dict[str, object] = {}
     if spec.apk_path is not None:
         install_kwargs["apk_path"] = spec.apk_path
+    elif fetch_apk is not None:
+        try:
+            install_kwargs["apk_path"] = fetch_apk()
+        except Exception:
+            return result(ready=False, state="failed", reason="apk_fetch_failed")
+    if before_mutation:
+        before_mutation()
     status = driver.install(
         package=package,
         digest=spec.content_hash,
@@ -725,6 +863,11 @@ def prepare_app(
         return result(ready=False, state="cleanup_pending", reason="install_failed")
     if status != "installed":
         return result(ready=False, state="failed", reason=status)
+    if isinstance(driver, AdbInstallDriver):
+        status = driver.verify_build(package, spec.serial, build.content_hash, build.version_code)
+        if status != "verified":
+            driver.installed.discard(package)
+            return result(ready=False, state="cleanup_pending", reason=status)
     return result(ready=True, state="ready", reason=spec.policy)
 
 

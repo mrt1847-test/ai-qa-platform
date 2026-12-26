@@ -11,6 +11,7 @@ from uuid import UUID, uuid4
 from aiqa.contracts.cases import CaseDefinition, CaseVersion, PathPolicy
 from aiqa.contracts.healing import ApprovedHealingPolicy, HealingRequest, Limits
 from aiqa.contracts.jobs import IdempotencyKey
+from aiqa.domain.android_builds import BUILD_FIELDS, BuildUnavailable, resolve_build_pin
 from aiqa.domain.datasets import execution_data_pin
 from aiqa.domain.hashing import canonical_hash, canonical_json
 from aiqa.domain.resource_readiness import resource_readiness
@@ -454,7 +455,7 @@ def preview_rerun(
         if wait and wait != _wait_override(parent_limits):
             changed = True
         intact = parent_job is not None and _healing_claim_matches(tx.connection, parent_job, parent_limits)
-        if intact and (parent_limits.get("self_healing_enabled") is True or parent_limits.get("dataset_version_id")):
+        if intact and (parent_limits.get("build_id") or parent_limits.get("self_healing_enabled") is True or parent_limits.get("dataset_version_id")):
             intact = validate_claim_snapshot(parent_job, tx.connection).status == "ALLOWED"
         if not intact:
             blockers.append(ExecutionBlocker("HEALING_SNAPSHOT_CHANGED", "original healing pin changed", str(row[0])))
@@ -476,7 +477,7 @@ def preview_rerun(
             blockers.extend(healing_blockers)
             if any(prior.get(name) != value for name, value in _healing_pins(item).items()):
                 blockers.append(ExecutionBlocker("HEALING_SNAPSHOT_CHANGED", "original healing pin changed", str(row[0])))
-            resolved.append(replace(item, limits={**item.limits, **wait}))
+            resolved.append(replace(item, limits={**item.limits, **{k: prior[k] for k in BUILD_FIELDS if k in prior}, **wait}))
             continue
         resolved.append(
             ResolvedTrialItem(
@@ -707,7 +708,7 @@ def _insert_rerun(
 
 def _rerun_limits(limits: dict[str, object]) -> dict[str, object]:
     """Expose the same frozen execution caps on first admission and on receipt replay."""
-    keys = ("timeout_seconds", "max_actions", "max_model_calls", "budget", "currency", "dataset_pin")
+    keys = BUILD_FIELDS + ("timeout_seconds", "max_actions", "max_model_calls", "budget", "currency", "dataset_pin")
     return {**{key: limits[key] for key in keys if key in limits}, **_wait_override(limits)}
 
 
@@ -792,6 +793,7 @@ def _rerun_hash(execution_id: UUID, reason: str, preview: ExecutionPreview, chan
                     "resource_id": str(item.resource_id),
                     **_healing_pins(item),
                     **_wait_override(item.limits),
+                    **{k: item.limits[k] for k in BUILD_FIELDS if k in item.limits},
                     **({"dataset_pin": item.limits["dataset_pin"]} if "dataset_pin" in item.limits else {}),
                 }
                 for item in preview.resolved_items
@@ -1090,6 +1092,7 @@ def _resolve(
         raise ExecutionRejected("failure policy is required")
     healing_enabled = _healing_enabled(payload)
     wait = _wait_override(payload)
+    selected_build = _build_request(payload).get("build_id")
     raw_items = expand_execution_selection(tx, project_id, payload).items
     confirmed = _confirmed_exclusions(payload)
     resolved: list[ResolvedTrialItem] = []
@@ -1099,7 +1102,7 @@ def _resolve(
     for raw in raw_items:
         if type(raw) is not dict:
             raise ExecutionRejected("item is invalid")
-        item, item_blockers = _one_item(tx, project_id, raw, str(purpose), healing_enabled)
+        item, item_blockers = _one_item(tx, project_id, raw, str(purpose), healing_enabled, selected_build)
         if wait:
             item = replace(item, limits={**item.limits, **wait})
         requested.append(item.entry_id)
@@ -1257,7 +1260,8 @@ def _confirmed_exclusions(payload: dict[str, object]) -> dict[str, str]:
 
 
 def _one_item(
-    tx: Transaction, project_id: UUID, raw: dict[str, object], purpose: str, healing_enabled: bool = False
+    tx: Transaction, project_id: UUID, raw: dict[str, object], purpose: str, healing_enabled: bool = False,
+    selected_build: str | None = None,
 ) -> tuple[ResolvedTrialItem, tuple[ExecutionBlocker, ...]]:
     version_id = _uuid(raw.get("case_version_id"), "case version is required")
     environment_id = _uuid(raw.get("environment_revision_id"), "environment is required")
@@ -1325,7 +1329,11 @@ def _one_item(
     if not _has_check(definition):
         blockers.append(ExecutionBlocker("DEFINITION_AMBIGUOUS", "required check is missing"))
     blockers.extend(_key_blockers(tx, project_id, settings))
-    blockers.extend(_build_blockers(tx, project_id, settings))
+    try:
+        build_pin = resolve_build_pin(tx.connection, project_id, settings, selected_build)
+    except BuildUnavailable as exc:
+        blockers.append(ExecutionBlocker(exc.code, str(exc)))
+        build_pin = {}
     timeout = _timeout(settings)
     if timeout < 1:
         blockers.append(ExecutionBlocker("BUDGET_UNAVAILABLE", "budget is missing"))
@@ -1361,7 +1369,7 @@ def _one_item(
         resource_id,
         dataset_id,
         approval,
-        {**_case_execution_limits(settings), **data},
+        {**_case_execution_limits(settings), **data, **build_pin},
         healing_resolution,
         healing_binding,
         reset_policy=_stored_reset(settings),
@@ -1408,17 +1416,11 @@ def _formal_approval(
     return UUID(chosen), ()
 
 
-def _build_blockers(tx: Transaction, project_id: UUID, settings: dict[str, object]) -> tuple[ExecutionBlocker, ...]:
-    build_id = settings.get("build_id")
-    if type(build_id) is not str or build_id.strip() == "":
-        return ()
-    found = tx.connection.execute(
-        "SELECT 1 FROM app_builds WHERE project_id = ? AND build_id = ?",
-        (str(project_id), build_id),
-    ).fetchone()
-    if found is None:
-        return (ExecutionBlocker("BUILD_MISSING", "build is missing"),)
-    return ()
+def _build_request(payload):
+    value = payload.get("build_id")
+    if value is None or value == "":
+        return {}
+    return {"build_id": str(_uuid(value, "invalid build id"))}
 
 
 def _key_blockers(tx: Transaction, project_id: UUID, settings: dict[str, object]) -> tuple[ExecutionBlocker, ...]:
@@ -1552,7 +1554,7 @@ def _preview_payload(payload: dict[str, object]) -> dict[str, object]:
             "name": payload.get("name"),
             "purpose": payload.get("purpose"),
             "source": "suite",
-            **_wait_override(payload),
+            **_wait_override(payload), **_build_request(payload),
             "selection": {"suite_version_id": suite_version_id},
             "self_healing_enabled": _healing_enabled(payload),
             "failure_policy": payload.get("failure_policy"),
@@ -1568,7 +1570,7 @@ def _preview_payload(payload: dict[str, object]) -> dict[str, object]:
         "name": payload.get("name"),
         "purpose": payload.get("purpose"),
         "source": payload.get("source"),
-        **_wait_override(payload),
+        **_wait_override(payload), **_build_request(payload),
         "selection": {"items": chosen},
         "self_healing_enabled": _healing_enabled(payload),
         "release_label": payload.get("release_label"),
@@ -1801,14 +1803,6 @@ def _snapshot_limits(
     settings = json.loads(str(settings_row[0])) if settings_row is not None else {}
     if type(settings) is not dict:
         settings = {}
-    build_id = settings.get("build_id") if type(settings.get("build_id")) is str else ""
-    build_hash = ""
-    if build_id != "":
-        build = tx.connection.execute(
-            "SELECT content_hash FROM app_builds WHERE project_id = ? AND build_id = ?",
-            (str(project_id), build_id),
-        ).fetchone()
-        build_hash = "" if build is None else str(build[0])
     environment = tx.connection.execute(
         "SELECT content_hash,body_json FROM environment_revisions WHERE project_id = ? AND revision_id = ?",
         (str(project_id), str(item.environment_revision_id)),
@@ -1828,8 +1822,8 @@ def _snapshot_limits(
             "approval_id": None if item.approval_id is None else str(item.approval_id),
             "release_label": normalized_release_label(release_label),
             "budget": "2.00",
-            "build_hash": build_hash,
-            "build_id": build_id,
+            "build_hash": "",
+            "build_id": "",
             "commit_seq": commit_seq,
             "currency": "USD",
             "environment_hash": "" if environment is None else str(environment[0]),
@@ -1860,6 +1854,27 @@ def _snapshot_limits(
     )
 
 
+def execution_item_pins(preview: ExecutionPreview) -> list[dict[str, object]]:
+    return [
+        {
+            "entry_id": item.entry_id,
+            "case_version_id": str(item.case_version_id),
+            "manifest_hash": item.manifest_hash,
+            **{key: value for key, value in item.limits.items() if key.startswith("build_")},
+            "replay_package_id": None if item.replay_package_id is None else str(item.replay_package_id),
+            "replay_package_hash": item.replay_package_hash,
+            "healing_policy_hash": item.healing_policy_hash,
+            **({"healing_resolution": item.healing_resolution, "healing_binding": item.healing_binding} if item.healing_resolution else {}),
+            "environment_revision_id": str(item.environment_revision_id),
+            "dataset_version_id":None if item.dataset_version_id is None else str(item.dataset_version_id),
+            **({"row_id": item.limits["dataset_pin"]["row_id"]} if "dataset_pin" in item.limits else {}),
+            "resource_id": str(item.resource_id),
+            "approval_id": None if item.approval_id is None else str(item.approval_id),
+        }
+        for item in preview.resolved_items
+    ]
+
+
 def _require_item_pins(payload: dict[str, object], preview: ExecutionPreview) -> None:
     raw_items = payload.get("items")
     if type(raw_items) is not list or len(raw_items) != len(preview.resolved_items):
@@ -1871,6 +1886,8 @@ def _require_item_pins(payload: dict[str, object], preview: ExecutionPreview) ->
             if (raw.get("dataset_version_id") != str(item.dataset_version_id)
                     or raw.get("row_id") != item.limits["dataset_pin"]["row_id"]):
                 raise ExecutionRejected("dataset row pin does not match")
+        if any(raw.get(k) != item.limits.get(k) for k in BUILD_FIELDS):
+            raise ExecutionRejected("APK pin does not match")
         if raw.get("manifest_hash") != item.manifest_hash:
             raise ExecutionRejected("item pin does not match")
         if raw.get("replay_package_id") != (None if item.replay_package_id is None else str(item.replay_package_id)):
@@ -1928,6 +1945,7 @@ def _preview_hash(
                     "healing_policy_hash": item.healing_policy_hash,
                     **_healing_pins(item),
                     **_wait_override(item.limits),
+                    **{k: item.limits[k] for k in BUILD_FIELDS if k in item.limits},
                     "manifest_hash": item.manifest_hash,
                     "replay_package_hash": item.replay_package_hash,
                     "replay_package_id": None if item.replay_package_id is None else str(item.replay_package_id),
@@ -1966,7 +1984,7 @@ def _legacy_receipt_matches(
 
 def _request_hash(payload: dict[str, object], *, legacy: bool = False) -> str:
     document = {
-        **_wait_override(payload),
+        **_wait_override(payload), **_build_request(payload),
         "failure_policy": payload.get("failure_policy"),
         "name": _name(payload),
         "preview_hash": payload.get("preview_hash"),

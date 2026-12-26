@@ -12,6 +12,8 @@ _FIELDS = ("authoring_schema", "authoring_binding", "input_case_version_id", "in
 
 def authoring_policy_ref(limits: dict[str, object]) -> str:
     fields={name:limits.get(name) for name in _FIELDS}
+    if "build_id" in limits:
+        fields.update({k: limits.get(k) for k in ("build_id", "build_hash", "build_package", "build_version_code", "build_version_name", "build_signer_sha256")})
     if "element_wait_seconds" in limits:fields["element_wait_seconds"]=limits["element_wait_seconds"]
     if "authoring_engine" in limits:fields["authoring_engine"]=limits["authoring_engine"]
     return AUTHORING_SCHEMA + ":" + canonical_hash(fields, "canon-json-v1")

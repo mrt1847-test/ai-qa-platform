@@ -267,6 +267,13 @@ def _case_scope(query: CaseListQuery):
         clauses.append("automation_cases.archived_at IS NOT NULL")
     else:
         clauses.append("automation_cases.archived_at IS NULL")
+    # Keep PR drafts in the advisory inbox. Once reviewed, retain ordinary case
+    # history even when its approval is later revoked.
+    clauses.append("""(NOT EXISTS (SELECT 1 FROM pr_candidates pc
+                JOIN pr_features pf ON pf.feature_id=pc.feature_id
+                WHERE pf.project_id=automation_cases.project_id AND pc.case_id=automation_cases.case_id)
+            OR EXISTS (SELECT 1 FROM approval_events ae WHERE ae.project_id=automation_cases.project_id
+                AND ae.case_id=automation_cases.case_id AND ae.event_kind='approved'))""")
     if query.view == "ready":
         clauses.append("automation_cases.current_approval_id IS NOT NULL")
     elif query.view == "draft":

@@ -12,10 +12,12 @@
       <label>worker ID <input name="worker_id" type="text" autocomplete="off" required aria-required="true"></label>
       <label>목적
         <select name="purpose">
-          <option value="resource_probe">resource_probe</option>
+          <option value="resource_probe">기기·설치 앱 조회 (resource_probe)</option>
+          <option value="app_install">Android 앱 설치 (app_install)</option>
           <option value="recording">recording</option>
           <option value="trial">trial</option>
           <option value="regression">regression</option>
+          <option value="ci_android">Android CI 전용 · 스모크 및 PR 무인 테스트 (앱 데이터 초기화)</option>
         </select>
       </label>
       <div class="button-row">

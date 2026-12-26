@@ -41,13 +41,13 @@ def project_navigation(request, context, *, store=None):
             "links": [
                 {"key": "overview", "label": "프로젝트 개요", "href": f"{base}/overview"},
                 {"key": "cases", "label": "TC 목록", "href": f"{base}/cases"},
+                {"key": "ai-tests", "label": "AI 생성 테스트", "href": f"{base}/ai-tests"},
                 {"key": "suites", "label": "스위트", "href": f"{base}/suites"},
                 {"key": "runs", "label": "테스트 실행", "href": f"{base}/executions"},
                 {"key": "reports", "label": "리포트", "href": f"{base}/reports"},
                 *([{"key": "check-reviews", "label": "독립 검수", "href": f"{base}/check-reviews"}]
                   if actor.is_local_owner or row[2] in ('operator','admin') else []),
                 {"key": "environment", "label": "실행 환경", "href": f"{base}/environments"},
-                {"key": "tcs", "label": "TC 원문 관리", "href": f"{base}/tcs"},
                 {"key": "settings", "label": "프로젝트 설정", "href": f"{base}/settings"},
             ],
         }
@@ -59,6 +59,8 @@ def project_navigation(request, context, *, store=None):
 
 
 def _section_for_path(path: str) -> str:
+    if "/ai-tests" in path:
+        return "ai-tests"
     if "/check-reviews" in path:
         return "check-reviews"
     if any(part in path for part in ("/environments", "/datasets", "/app-builds", "/environment")):
@@ -71,8 +73,6 @@ def _section_for_path(path: str) -> str:
         return "reports"
     if "/executions" in path or "/case-runs/" in path:
         return "runs"
-    if "/tcs" in path:
-        return "tcs"
     if any(part in path for part in ("/cases", "/recordings")):
         return "cases"
     return "overview"

@@ -80,35 +80,90 @@ def test_real_postgres_project_case_constraints_and_statement_recovery(pg_store)
             con.execute('INSERT INTO projects(project_id,key,name,description,target,created_at,actor_id,actor_is_local_owner) VALUES(?,?,?,?,?,?,?,?)',
                         (str(uuid4()), 'pg', 'duplicate', '', 'web', 'now', str(actor.actor_id), 1))
         assert con.execute('SELECT count(*) FROM projects').fetchone()[0] == 1
-    assert migrate_store(store).id == '0056_step_templates'
+    assert migrate_store(store).id == '0060_pr_features'
 
 
-def test_upgrade_check_reviews_preserves_0054_data(pg_store, monkeypatch):
+@pytest.mark.parametrize("base", ["0054_execution_exclusions", "0055_check_reviews", "0056_step_templates", "0057_ai_safety", "0058_apk_identity", "0059_ci_runs"])
+def test_upgrade_preserves_existing_data(pg_store, monkeypatch, base):
     from aiqa.store import postgres_schema as schema
-    from aiqa.store.postgres import _BASE_0054
+    from aiqa.store.postgres import _BASE_0054, _BASE_0055, _BASE_0056, _BASE_0057, _BASE_0058, _BASE_0059
     config = replace(pg_store.config, database_schema='aiqa_test_' + uuid4().hex)
     store = open_store(config)
-    statements = [s for s in schema.schema_statements() if 'check_reviews' not in s and 'step_template_' not in s]
+    hashes = {'0054': _BASE_0054, '0055': _BASE_0055, '0056': _BASE_0056, '0057': _BASE_0057, '0058': _BASE_0058, '0059': _BASE_0059}[base[:4]]
+    omit = ['pr_features', 'pr_candidates']
+    if base[:4] < '0059':
+        omit.append('ci_runs')
+    if base[:4] < '0058':
+        omit.append('app_build_identities')
+    if base[:4] < '0057':
+        omit.extend(['ai_controls', 'ai_call_audit'])
+    if base[:4] < '0056':
+        omit.append('step_template_')
+    if base[:4] < '0055':
+        omit.append('check_reviews')
+    statements = [s for s in schema.schema_statements() if not any(name in s for name in omit)]
     old = schema.load_manifest()
-    old.update(migration_head='0054_execution_exclusions', source_sha256=_BASE_0054[0],
-               rendered_sha256=_BASE_0054[1], triggers=[t for t in old['triggers'] if 'check_reviews' not in t and 'step_template_' not in t])
+    old.update(migration_head=base, source_sha256=hashes[0], rendered_sha256=hashes[1],
+               triggers=[t for t in old['triggers'] if not any(name in t for name in omit)])
     try:
         with monkeypatch.context() as patch:
             patch.setattr(schema, 'schema_statements', lambda: statements)
             patch.setattr(schema, 'load_manifest', lambda: old)
-            assert migrate_store(store).id == '0054_execution_exclusions'
+            assert migrate_store(store).id == base
         with store.transaction() as c:
             c.execute("INSERT INTO project_rows(project_id,name) VALUES('before','retained')")
         for _ in range(2):
-            assert migrate_store(store).id == '0056_step_templates'
+            assert migrate_store(store).id == '0060_pr_features'
         with store.transaction() as c:
             assert c.execute("SELECT name FROM project_rows WHERE project_id='before'").fetchone()[0] == 'retained'
+            assert c.execute("SELECT COUNT(*) FROM ai_call_audit").fetchone()[0] == 0
+            assert c.execute("SELECT COUNT(*) FROM ai_controls").fetchone()[0] == 0
             assert c.execute("SELECT COUNT(*) FROM check_reviews").fetchone()[0] == 0
             assert c.execute("SELECT COUNT(*) FROM step_template_versions").fetchone()[0] == 0
     finally:
         assert config.database_schema.startswith('aiqa_test_')
         store._connection.raw.execute('DROP SCHEMA "' + config.database_schema + '" CASCADE')
         store.close()
+
+
+def test_parallel_dispatch_safety_across_postgres_connections(pg_store):
+    from concurrent.futures import ThreadPoolExecutor
+    from types import SimpleNamespace
+    from aiqa.domain.projects import bind_store, create_project
+    from aiqa.store.models import Actor, ProjectCreate
+    from aiqa.models.broker import ModelRequestDenied
+    from aiqa.models import safety
+
+    owner = Actor(uuid4(), None, True)
+    with bind_store(pg_store):
+        project = create_project(owner, ProjectCreate("AI", "safety", "test", "android")).project_id
+    with pg_store.transaction() as db:
+        db.execute("""INSERT INTO project_memberships(project_id,actor_id,role,created_at)
+                      VALUES(?,?,?,?)""", (str(project), str(owner.actor_id), "admin", "2026-01-01"))
+
+    def dispatch(_):
+        store = open_store(replace(pg_store.config, hosted=True))
+        try:
+            req = SimpleNamespace(call_id=uuid4(), role="verification")
+            audit = safety.DispatchAudit(store, project, owner.actor_id, req, "mock")
+            audit.start()
+            audit.finish(SimpleNamespace(actual_model="mock"))
+            return "success"
+        except ModelRequestDenied as exc:
+            return exc.reason
+        finally:
+            store.close()
+
+    with ThreadPoolExecutor(max_workers=2) as workers:
+        assert list(workers.map(dispatch, range(2))) == ["success", "success"]
+    with pg_store.transaction() as db:
+        assert safety.set_paused(db, project, owner.actor_id, 0, True)
+    assert dispatch(0) == "ai_paused"
+    with pg_store.transaction() as db:
+        assert safety.dashboard(db, project)["paused"]
+        assert safety.set_paused(db, project, owner.actor_id, 1, False)
+        db.execute("DELETE FROM project_memberships WHERE project_id=?", (str(project),))
+    assert dispatch(0) == "ai_permission"
 
 
 def test_real_postgres_rollback_and_writer_serialization(pg_store):

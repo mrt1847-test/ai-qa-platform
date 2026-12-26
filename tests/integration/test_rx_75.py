@@ -48,8 +48,13 @@ class FakeAdb:
         if tail[:2] == ["install", "-r"]:
             if self.install_ok:
                 self.present.add(PACKAGE)
+                self.sha = hashlib.sha256(Path(tail[-1]).read_bytes()).hexdigest()
                 return _done(0, b"Performing Streamed Install\nSuccess\n")
             return _done(1, b"Failure [INSTALL_FAILED_OLDER_SDK]\n")
+        if tail == ["shell", "pm", "path", PACKAGE]:
+            return _done(0, b"package:/data/app/~~xyz==/com.example.app-A==/base.apk\n")
+        if tail[:2] == ["shell", "sha256sum"]:
+            return _done(0, f"{self.sha}  {tail[2]}".encode())
         if tail[:3] == ["shell", "pm", "clear"]:
             if self.clear_ok:
                 return _done(0, b"Success\n")

@@ -36,6 +36,10 @@ from aiqa.worker.presence import get_presence, incarnation_of
 _OPERATION = "enqueue_job"
 
 
+class RecordingPaused(ValueError):
+    """A new recording would need a disabled model."""
+
+
 class JobConflict(Exception):
     """The same idempotency key arrived with a different body."""
 
@@ -88,6 +92,10 @@ def enqueue_job(
         if str(existing[0]) != body_hash:
             raise JobConflict("idempotency body does not match")
         return _stored(key.project_id, existing, body_hash, True)
+    if purpose == "recording":
+        from aiqa.models.safety import control, globally_paused
+        if globally_paused() or control(connection, key.project_id)[1]:
+            raise RecordingPaused("AI 호출이 중지되어 녹화를 시작할 수 없습니다.")
     if purpose in _PHYSICAL:
         now = now or datetime.now(timezone.utc)
         pinned_resource = _snapshot_resource(purpose, json.loads(limits))
@@ -424,6 +432,8 @@ def claim_queued_job(
 ) -> JobLease | None:
     """Claim one queued job. Slot, device, and the previous item are checked together."""
 
+    from aiqa.domain.ci_runs import refresh_runs
+    refresh_runs(connection, now)
     projects = tuple(str(project_id) for project_id in worker.permitted_projects)
     purposes = tuple(purpose for purpose in worker.permitted_purposes if purpose.strip() != "")
     if projects == () or purposes == () or _active_slots(connection) >= _MAX_ACTIVE_SLOTS:
@@ -444,6 +454,23 @@ def claim_queued_job(
         (*projects, *purposes),
     ).fetchall()
     for project_id, job_id, purpose, case_run_id, source_refs, limits in rows:
+        dedicated = "ci_android" in purposes
+        if dedicated and (purpose not in ("recording", "trial", "regression") or not worker.ci_android):
+            continue
+        if purpose in ("recording", "trial", "regression"):
+            try:
+                metadata = json.loads(limits)
+            except (ValueError, TypeError):
+                continue
+            if not isinstance(metadata,dict):
+                continue
+            if "feature" in metadata:
+                from aiqa.domain.pr_execution import active_job
+                if not dedicated or not active_job(connection,project_id,worker.worker_id,job_id,
+                                                   metadata.get("resource_id"),now):
+                    continue
+            elif dedicated and (purpose != "regression" or "ci" not in metadata or not _ci_job(connection,project_id,job_id)):
+                continue
         if _cleanup_pending(connection, str(project_id), None if case_run_id is None else str(case_run_id)):
             continue
         if _previous_item_blocks(connection, str(project_id), None if case_run_id is None else str(case_run_id)):
@@ -458,7 +485,7 @@ def claim_queued_job(
             )
         usable, physical_key_id = _device(
             connection, worker.worker_id, str(project_id), str(job_id), str(purpose),
-            str(source_refs), str(limits), now, boot_id,
+            str(source_refs), str(limits), now, boot_id, ci_android=worker.ci_android,
         )
         if not usable or _active_slots(connection) >= _MAX_ACTIVE_SLOTS:
             continue
@@ -573,6 +600,19 @@ def claim_with_receipt(
             raise ClaimConflict("idempotency body does not match")
         physical = None if existing[4] is None else UUID(str(existing[4]))
         purpose = str(existing[8])
+        if "ci_android" in worker.permitted_purposes and not _ci_job(connection,scoped,existing[1]):
+            raise ClaimConflict("worker scope cannot claim")
+        if connection.execute("SELECT 1 FROM pr_candidates WHERE recording_job=? OR trial_job=?",
+                              (existing[1],existing[1])).fetchone():
+            from aiqa.domain.pr_execution import active_job
+            if ("ci_android" not in worker.permitted_purposes or not worker.ci_android
+                    or not active_job(connection,str(scoped),worker.worker_id,existing[1],existing[4],now)):
+                raise ClaimConflict("PR claim is unavailable")
+        if purpose == "regression" and not worker.ci_android and connection.execute("""
+            SELECT 1 FROM jobs j JOIN case_runs r ON r.project_id=j.project_id AND r.case_run_id=j.case_run_id
+            JOIN ci_runs ci ON ci.run_id=r.execution_id WHERE j.project_id=? AND j.job_id=?""",
+            (str(scoped), existing[1])).fetchone():
+            raise ClaimConflict("CI worker capability required")
         intent_hash = _intent_hash_for_job(connection, scoped, UUID(str(existing[1])), purpose)
         pin = _package_pin_for_job(connection, scoped, UUID(str(existing[1])), purpose)
         snapshot = JobSpecSnapshot(
@@ -1044,7 +1084,7 @@ def physical_scope_is_leased(connection: sqlite3.Connection, physical_key_id: st
 
 def _device(
     connection: sqlite3.Connection, worker_id: str, project_id: str, job_id: str,
-    purpose: str, source_refs: str, limits: str, now: datetime, boot_id: object,
+    purpose: str, source_refs: str, limits: str, now: datetime, boot_id: object, *, ci_android=False,
 ) -> tuple[bool, str | None]:
     if purpose not in _PHYSICAL:
         return True, None
@@ -1073,13 +1113,29 @@ def _device(
         # presence/session still fence the claiming worker.
         alias = connection.execute(
             """
-            SELECT alias.target_kind, alias.alias_id FROM resource_aliases AS alias
+            SELECT alias.target_kind, alias.alias_id, resource.worker_id FROM resource_aliases AS alias
             JOIN physical_resource_keys AS resource USING (physical_key_id)
             WHERE alias.project_id = ? AND alias.physical_key_id = ?
             """,
             (project_id, ref),
         ).fetchone()
         if alias is None:
+            continue
+        reservation = connection.execute("""SELECT ci.run_id,ci.project_id,ci.worker_id,ci.resource_id,ci.apk_hash,
+            r.execution_id FROM physical_resource_keys k JOIN ci_runs ci ON ci.native_id=k.native_id
+            LEFT JOIN jobs j ON j.project_id=? AND j.job_id=?
+            LEFT JOIN case_runs r ON r.project_id=j.project_id AND r.case_run_id=j.case_run_id
+            WHERE k.physical_key_id=? AND ci.state='active'""", (project_id, job_id, ref)).fetchone()
+        ci = parsed_limits.get("ci")
+        if reservation:
+            if (not ci_android or purpose != "regression" or not isinstance(ci, dict) or ci.get("run_id") != reservation[0]
+                    or tuple(reservation[1:]) != (project_id, worker_id, ref, parsed_limits.get("build_hash"), reservation[0])):
+                continue
+        elif ci is not None:
+            continue
+        if (parsed_limits.get("provider") == "worker"
+                and (purpose == "app_install" or purpose == "resource_probe" and parsed_limits.get("kind") == "installed_apps")
+                and str(alias[2]) != worker_id):
             continue
         marked=purpose=='recording' and 'authoring_engine' in parsed_limits
         if purpose=='recording' and (marked or alias[0]=='android' and 'authoring_schema' in parsed_limits):
@@ -1125,6 +1181,11 @@ def renew_lease_row(
 
     if type(model_wait) is not bool:
         raise ValueError("model wait is invalid")
+    from aiqa.domain.ci_runs import refresh_runs
+    refresh_runs(connection, server_now or now)
+    if "ci_android" in worker.permitted_purposes:
+        from aiqa.domain.pr_execution import expire
+        expire(connection,server_now or now)
     now = _require_open_lease(connection, worker, lease, now, server_now)
     expires_at = (now.astimezone(timezone.utc) + timedelta(seconds=_LEASE_SECONDS)).isoformat()
     connection.execute(
@@ -1217,11 +1278,70 @@ def acknowledge_runner(
     return AttemptReceipt(attempt_id=UUID(attempt_id), runner_nonce=runner_nonce, replayed=replayed)
 
 
+def can_download_apk(connection, worker: WorkerScope, project: UUID, build: UUID, now: datetime) -> bool:
+    """Only an active install on the assigned worker may read the pinned object."""
+    if not {"app_install", "regression","ci_android"}.intersection(worker.permitted_purposes) or project not in worker.permitted_projects:
+        return False
+    rows = connection.execute("""
+        SELECT j.job_id, l.generation, j.limits, b.content_hash, j.purpose, j.case_run_id, l.physical_key_id
+        FROM leases l JOIN jobs j ON j.project_id=l.project_id AND j.job_id=l.job_id
+        JOIN attempts a ON a.project_id=l.project_id AND a.job_id=l.job_id AND a.generation=l.generation
+        JOIN app_builds b ON b.project_id=l.project_id AND b.build_id=?
+        WHERE l.worker_id=? AND l.project_id=? AND j.purpose IN ('app_install','regression','recording','trial')
+          AND j.status IN ('preparing','running') AND b.ready=1 AND b.object_key IS NOT NULL
+          AND NOT EXISTS (SELECT 1 FROM attempts newer WHERE newer.project_id=l.project_id
+                          AND newer.job_id=l.job_id AND newer.generation>l.generation)
+    """, (str(build), worker.worker_id, str(project))).fetchall()
+    for job, generation, raw, digest, purpose, item, physical in rows:
+        try:
+            limits = json.loads(raw)
+            if (type(limits) is not dict or limits.get("build_id") != str(build)
+                    or limits.get("build_hash") != digest or purpose not in worker.permitted_purposes):
+                continue
+            if purpose in ("recording","trial"):
+                from aiqa.domain.pr_execution import active_job
+                if "ci_android" not in worker.permitted_purposes or "feature" not in limits:
+                    continue
+                proof = active_job(connection,str(project),worker.worker_id,job,physical,now)
+                if not proof or tuple(proof) != (str(build),digest):
+                    continue
+            elif purpose == "regression":
+                ci = limits.get("ci")
+                if not isinstance(ci, dict) or not connection.execute("""
+                    SELECT 1 FROM ci_runs ci JOIN case_runs r ON r.project_id=ci.project_id AND r.execution_id=ci.run_id
+                    WHERE ci.project_id=? AND r.case_run_id=? AND ci.run_id=? AND ci.worker_id=?
+                      AND ci.resource_id=? AND ci.build_id=? AND ci.apk_hash=? AND ci.state='active' AND ci.deadline>?
+                """, (str(project), item, ci.get("run_id"), worker.worker_id, physical, str(build), digest,
+                      now.astimezone(timezone.utc).isoformat())).fetchone():
+                    continue
+            elif (limits.get("content_hash") != digest or limits.get("confirmed") is not True
+                  or limits.get("provider") != "worker"
+                  or limits.get("policy") not in ("install_if_needed", "force_reinstall")):
+                continue
+            _require_open_lease(connection, worker, LeaseToken(project, UUID(job), generation), now, now)
+            return True
+        except (LeaseDenied, StaleGeneration, ValueError, TypeError):
+            continue
+    return False
+
+
+def _ci_job(c,project,job):
+    return c.execute("""SELECT 1 FROM jobs j JOIN case_runs r
+        ON r.project_id=j.project_id AND r.case_run_id=j.case_run_id
+        JOIN ci_runs s ON s.project_id=j.project_id AND s.run_id=r.execution_id
+        WHERE j.project_id=? AND j.job_id=?
+        UNION ALL SELECT 1 FROM pr_candidates p JOIN pr_features f ON f.feature_id=p.feature_id
+        WHERE f.project_id=? AND ? IN (p.recording_job,p.trial_job)""",
+        (str(project),str(job),str(project),str(job))).fetchone() is not None
+
+
 def _require_open_lease(
     connection: sqlite3.Connection, worker: WorkerScope, lease: LeaseToken,
     now: datetime, server_now: datetime | None,
 ) -> datetime:
     if lease.project_id not in worker.permitted_projects:
+        raise LeaseDenied("worker cannot use this lease")
+    if "ci_android" in worker.permitted_purposes and not _ci_job(connection,lease.project_id,lease.job_id):
         raise LeaseDenied("worker cannot use this lease")
     if type(lease.generation) is not int or lease.generation < 1:
         raise StaleGeneration("lease generation is stale")
@@ -2032,6 +2152,9 @@ def finish_worker_attempt(
             now.astimezone(timezone.utc).isoformat(),
         ),
     )
+    if purpose == "regression":
+        from aiqa.domain.ci_runs import refresh_runs
+        refresh_runs(connection, now)
     return receipt
 
 
@@ -2175,6 +2298,9 @@ def confirm_cleanup(
             moment.isoformat(),
         ),
     )
+    if "ci_android" in worker.permitted_purposes:
+        from aiqa.domain.pr_execution import close_after_cleanup
+        close_after_cleanup(connection,confirmation,released,datetime.now(timezone.utc))
     return CleanupConfirmationReceipt(
         confirmation.project_id,
         confirmation.attempt_id,

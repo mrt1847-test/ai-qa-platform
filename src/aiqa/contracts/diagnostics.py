@@ -2,6 +2,7 @@
 STOP_CODES = {
     'target_not_found', 'layout_shift', 'target_missing', 'target_ambiguous', 'target_changed',
     'target_unavailable', 'loading_timeout', 'after_loading_timeout', 'network_error',
+    'build_unverified', 'build_mismatch',
     'device_error', 'hierarchy_unavailable', 'row_reset_failed', 'row_isolation_unavailable',
     'model_error', 'provider_response_invalid', 'verifier_not_connected', 'case_context_invalid',
     'dataset_input_mismatch', 'precondition_failed', 'check_failed', 'ambiguous_dispatch',

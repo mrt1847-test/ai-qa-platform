@@ -93,6 +93,37 @@ def state(f):
                 c.execute("SELECT latest_draft_version_id,next_revision,lock_version FROM automation_cases WHERE case_id=?",(f["body"]["case_id"],)).fetchone()]
 
 
+def test_recording_policy_includes_registered_apk(recording, monkeypatch):
+    from aiqa.recording.service import _recording_limits, PreflightRejected
+    from aiqa.contracts.authoring import authoring_policy_ref
+    from aiqa.environments.app_builds import ApkInspectionSpec, register_app_build
+    from test_rx_74 import _apk_bytes
+    monkeypatch.setattr("aiqa.recording.mobile_agent_admission.engine_for_recording", lambda *args: None)
+    f = recording
+    store = f["app"].state.open_store()
+    data = _apk_bytes()
+    project = UUID(f["project"])
+    try:
+        with store.transaction() as c:
+            _, build = register_app_build(ApkInspectionSpec(project, "test.apk", data, len(data)),
+                tool_path="fixture-meta", connection=c, artifacts_dir=store.config.artifacts_dir)
+            c.execute("UPDATE app_build_identities SET version_code='17',signer_sha256=? WHERE build_id=?",
+                      ("b"*64, str(build.build_id)))
+            settings = dict(target_kind="android", android_package=build.package_name, build_id=str(build.build_id),
+                            limits=dict(timeout_seconds=31, max_actions=4, max_model_calls=3, budget="0.70", currency="USD"))
+            def freeze():
+                return _recording_limits(c, project, settings, f["body"]["input_case_version_id"],
+                                         f["body"]["input_version_hash"], f["body"]["resource_id"])
+            limits = freeze()
+            assert limits["build_hash"] == build.content_hash and limits["build_version_code"] == "17"
+            assert limits["policy_ref"] != authoring_policy_ref({**limits, "build_hash":"changed"})
+            settings["android_package"] = "com.other.app"
+            with pytest.raises(PreflightRejected):
+                freeze()
+    finally:
+        store.close()
+
+
 def test_start_pins_exact_model_key_input_and_narrow_caps(recording):
     f=recording
     result=request(f,body={**f["body"],"authoring_binding":{"revision":99},"key_present":True})

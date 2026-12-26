@@ -19,10 +19,12 @@ from aiqa.api.auth import (
     ProjectHidden,
     authorize_browser,
     authorize_page,
+    require_browser_access,
     bound_auth_store,
 )
 from aiqa.domain.model_bindings import ForeignSecret, bind_model_store, save_model_binding_revision
 from aiqa.security.secrets import SecretUnavailable, SecretValidationError, bind_secret_store
+from aiqa.models import safety
 from aiqa.store.database import migrate_store
 from aiqa.store.models import ModelBindingInput, SecretInput, SecretRef
 from aiqa.web.routes import UiQueryState, render_template
@@ -109,6 +111,39 @@ async def patch_settings(project_id: str, request: Request) -> JSONResponse:
     return JSONResponse(status_code=200, content=stored)
 
 
+@router.put("/projects/{project_id}/ai-safety")
+async def update_safety(project_id: str, request: Request) -> JSONResponse:
+    # BrowserMutationRoute authenticates the admin before receipt lookup.
+    project = UUID(project_id)
+    payload = await request.json()
+    if (set(payload) != {"paused", "revision"} or type(payload["paused"]) is not bool
+            or type(payload["revision"]) is not int or payload["revision"] < 0):
+        return _error(422, "validation", "invalid AI control", {})
+    from aiqa.api.mutations import current_mutation_store
+    with current_mutation_store().transaction() as db:
+        if not safety.set_paused(db, project, request.state.browser_actor.actor_id,
+                                 payload["revision"], payload["paused"]):
+            return _error(409, "conflict", "AI settings changed", {})
+        revision, paused = safety.control(db, project)
+    return JSONResponse({"revision": revision, "paused": paused})
+
+
+@pages.get("/ui/projects/{project_id}/settings/ai-safety", response_class=HTMLResponse)
+def safety_panel(project_id: str, request: Request) -> HTMLResponse:
+    from aiqa.domain.versions import _bound_store
+    try:
+        project = UUID(project_id)
+        with _bound(request):
+            require_browser_access(authorize_page(request, project), project, "manage_ai")
+            data = safety.dashboard(_bound_store()._connection, project)
+    except (ValueError, OriginRejected, ProjectHidden, AuthRequired):
+        return HTMLResponse(status_code=403, content="관리자 권한이 필요합니다.")
+    response = render_template(request, "components/ai_safety.html",
+                               {"request": request, "project_id": str(project), "safety": data})
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
 @pages.get("/ui/projects/{project_id}/settings", response_class=HTMLResponse)
 def settings_page(project_id: str, request: Request) -> HTMLResponse:
     project = _uuid(project_id)
@@ -116,7 +151,13 @@ def settings_page(project_id: str, request: Request) -> HTMLResponse:
         return HTMLResponse(status_code=404, content="설정을 찾지 못했습니다.")
     with _bound(request):
         try:
-            authorize_page(request, project)
+            actor = authorize_page(request, project)
+            try:
+                require_browser_access(actor, project, "manage_ai")
+            except OriginRejected:
+                admin = False
+            else:
+                admin = True
             view = _read(project)
             from aiqa.api.audit import list_audit, list_workers, storage_view
 
@@ -127,6 +168,7 @@ def settings_page(project_id: str, request: Request) -> HTMLResponse:
             from aiqa.domain.versions import _bound_store
             usage = usage_view(_bound_store()._connection,project)
             space = storage
+            panel = safety.dashboard(_bound_store()._connection, project) if admin else None
         except (OriginRejected, ProjectHidden, AuthRequired):
             return HTMLResponse(status_code=401, content="이 화면을 볼 권한이 없습니다.")
     context = {
@@ -144,8 +186,12 @@ def settings_page(project_id: str, request: Request) -> HTMLResponse:
         "request": request,
         "project_id": str(project),
         "settings": view,
+        "safety": panel,
         "deployment_managed_secrets": request.app.state.secret_resolver.deployment_managed,
         "roles": _ROLES,
+        "openai_checks": request.app.state.settings.model_provider.mode == "openai",
+        "model_choices": ("gpt-6-luna", "gpt-5", "gpt-5-mini", "gpt-5-nano"),
+        "is_openai_endpoint": is_openai_endpoint,
         "audits": audits["items"],
         "workers": workers,
         "storage": storage,
@@ -222,21 +268,32 @@ async def settings_save(project_id: str, request: Request) -> JSONResponse:
                     key_ref = SecretRef(project, secret.ref_id, secret.revision)
                 else:
                     continue
+                previous = next((b for b in reversed(prior["bindings"]) if b["role"] == item["role"]), None)
+                endpoint = str(item.get('endpoint', 'https://model.local'))
+                if (previous and previous["endpoint"] == endpoint and previous["model"] == model
+                        and previous["key_ref"] == {"project_id": str(project), "ref_id": str(key_ref.ref_id),
+                                                     "revision": key_ref.revision}):
+                    continue
+                provider = "local"
+                if is_openai_endpoint(endpoint):
+                    provider = "openai"
+                elif previous and previous["endpoint"] == endpoint:
+                    provider = previous["provider"]
                 save_model_binding_revision(
                     ModelBindingInput(
                         project_id=project,
                         actor_id=actor.actor_id,
                         name=str(item.get("role", "")),
                         role=str(item.get("role", "")),
-                        provider="openai" if is_openai_endpoint(item.get("endpoint")) else next((binding["provider"] for binding in reversed(prior["bindings"]) if binding["role"]==item.get("role") and binding["endpoint"]==item.get("endpoint")),"local"),
+                        provider=provider,
                         endpoint_kind="https",
-                        endpoint=str(item.get("endpoint", "https://model.local")),
+                        endpoint=endpoint,
                         model=model,
                         key_ref=key_ref,
                         prompt_hash="sha256:" + ("ab" * 32),
                         tariff_id="t1",
                         compatibility_status="unchecked",
-                        binding_id=next((UUID(binding['binding_id']) for binding in reversed(prior['bindings']) if binding['role'] == item.get('role')), None),
+                        binding_id=UUID(previous['binding_id']) if previous else None,
                     )
                 )
             stored = _write(
@@ -299,17 +356,29 @@ def _read(project: UUID) -> dict[str, object]:
         bindings = connection.execute(
             """
             SELECT binding_revisions.role, binding_revisions.model, binding_revisions.endpoint,
-                   binding_revisions.binding_id, binding_revisions.revision_id, binding_revisions.revision, binding_revisions.provider
+                   binding_revisions.binding_id, binding_revisions.revision_id, binding_revisions.revision, binding_revisions.provider,
+                   binding_revisions.key_ref_id, binding_revisions.key_revision, s.name, s.availability
             FROM binding_revisions
             JOIN model_bindings
               ON model_bindings.project_id = binding_revisions.project_id
              AND model_bindings.binding_id = binding_revisions.binding_id
              AND model_bindings.latest_revision_id = binding_revisions.revision_id
+            LEFT JOIN secret_refs s ON s.project_id = binding_revisions.project_id
+             AND s.ref_id = binding_revisions.key_ref_id AND s.revision = binding_revisions.key_revision
             WHERE binding_revisions.project_id = ?
-            ORDER BY binding_revisions.role
+            ORDER BY binding_revisions.role, binding_revisions.created_at, binding_revisions.binding_id DESC
             """,
             (str(project),),
         ).fetchall()
+        keys = connection.execute("""
+            SELECT s.ref_id,s.revision,s.name,EXISTS (
+                SELECT 1 FROM binding_revisions b
+                WHERE b.project_id=s.project_id AND b.key_ref_id=s.ref_id AND b.key_revision=s.revision
+            ) FROM secret_refs s
+            WHERE s.project_id=? AND s.availability='available'
+              AND NOT EXISTS (SELECT 1 FROM secret_refs newer WHERE newer.project_id=s.project_id
+                              AND newer.ref_id=s.ref_id AND newer.revision>s.revision)
+            ORDER BY s.name,s.ref_id""", (str(project),)).fetchall()
     if row is None:
         stored = {"lock_version": 0, "failure_policy": "stop_on_non_pass", "retention": "default", "timeout_seconds": 600, "healing_scope": ""}
     else:
@@ -320,8 +389,11 @@ def _read(project: UUID) -> dict[str, object]:
             "timeout_seconds": int(row[3]),
             "healing_scope": str(row[4]),
         }
+    stored["key_options"] = [{"ref_id": str(k[0]), "revision": int(k[1]), "name": str(k[2]), "model_key": bool(k[3])} for k in keys]
     stored["bindings"] = [
-        {"role": str(item[0]), "model": str(item[1]), "endpoint": str(item[2]), "binding_id": str(item[3]), "revision_id": str(item[4]), "revision": int(item[5]), "provider": str(item[6])}
+        {"role": str(item[0]), "model": str(item[1]), "endpoint": str(item[2]), "binding_id": str(item[3]), "revision_id": str(item[4]), "revision": int(item[5]), "provider": str(item[6]),
+         "key_ref": {"project_id": str(project), "ref_id": str(item[7]), "revision": int(item[8])},
+         "key_name": item[9], "key_available": item[10] == "available"}
         for item in bindings
     ]
     return stored

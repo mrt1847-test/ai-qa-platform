@@ -62,7 +62,9 @@
     <p>검증 {{ verification_digest }}</p>
     <p>패키지 {{ package_id or "없음" }}</p>
     <p>정책 {{ policy }}</p>
-    <p>데이터 {{ data_name }} · 환경 {{ environment_revision_id }} · 빌드 {{ build_id }}</p>
+    <p>데이터 {{ data_name }} · 환경 {{ environment_revision_id }}</p>
+    {% if build_id %}<details><summary>실행 빌드 · {{ build_package }} {{ build_version_name }} ({{ build_version_code }})</summary>
+    <p>빌드 ID {{ build_id }}</p><p>APK {{ build_hash }}</p><p>서명 SHA-256 {{ build_signer_sha256 or '미확인' }}</p></details>{% endif %}
     <p>기기 {{ device }} · 엔진 {{ engine }} · 모델 {{ model_name }}</p>
     <p>단계 {{ step_id }} · 행동 {{ action_id }} · 검사 {{ check_status }}</p>
     <p>첫 시도 {{ first_attempt_id }} · 마지막 시도 {{ latest_attempt_id }} · 선택 시도 {{ selected_attempt_id }}</p>

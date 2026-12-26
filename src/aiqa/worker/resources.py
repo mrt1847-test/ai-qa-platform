@@ -627,7 +627,7 @@ def submit_diagnostic(
     return receipt, ready
 
 
-def latest_installed_apps(project_id: UUID, resource_id: UUID) -> dict[str, object] | None:
+def latest_installed_apps(project_id: UUID, resource_id: UUID, job_id: UUID | None = None) -> dict[str, object] | None:
     """Return the newest completed installed_apps probe for one resource. No ADB call."""
 
     refs = json.dumps([str(resource_id)], ensure_ascii=False, separators=(",", ":"))
@@ -637,9 +637,10 @@ def latest_installed_apps(project_id: UUID, resource_id: UUID) -> dict[str, obje
             SELECT limits FROM jobs
             WHERE project_id = ? AND purpose = 'resource_probe' AND status = 'completed'
               AND source_refs = ?
+            """ + (" AND job_id = ?" if job_id is not None else "") + """
             ORDER BY rowid DESC
             """,
-            (str(project_id), refs),
+            (str(project_id), refs, str(job_id)) if job_id is not None else (str(project_id), refs),
         ).fetchall()
     for row in rows:
         limits = json.loads(str(row[0]))

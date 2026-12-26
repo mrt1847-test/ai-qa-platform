@@ -182,6 +182,8 @@ $code = $null; $body = $null; $reply = $null
 
 runner는 OS 실행에 필요한 환경과 명시 worker 설정만 새 자식에 넘긴다. DB/storage/Auth/model/receipt 비밀과 알 수 없는 `AIQA_*`는 넘기지 않는다. Android의 project/adb/serial/AVD/video/model-mode와 기존 optional approved-plan/digest 값은 보존한다. 승인 패키지의 claim이 우선하며 env pin은 기존 fallback뿐이다. 별도 Web guest 작업에는 `AIQA_WEB_GUEST_ENDPOINT`, `AIQA_WEB_GUEST_PEER_TOKEN`, `AIQA_WEB_APPROVED_ORIGIN`, 선택 `AIQA_WEB_GUEST_PROOF_SECRET`/`AIQA_WORKER_APPROVED_REVISION`도 허용한다. 이 값은 worker↔자신의 guest 전용이며 서버 비밀이 아니다. 현재 Web 조립 경로는 Android inventory 변수를 비우고 model mode `fixture` 또는 미설정일 때만 선택된다. 이 Android runbook은 Web 운영 녹화를 지원한다고 주장하지 않는다.
 
+[PR 자동 검증](../design/PR_FEATURE_TESTS.md#준비와-연결)은 별도의 `ci_android` 목적을 선택한다. 동일한 테스트 전용 기기에서 CI 스모크와 해당 실행에 연결된 PR 녹화·시범 작업만 순서대로 받는다. 승인 권한은 없으며 각 단계 전 대상 앱 데이터를 지운다. 일반 테스트와 분리된 DEV/STG 기기에서만 사용한다.
+
 녹화용 token으로 시범/정식 재생을 접수할 수 있는 것으로 가정하지 않는다. 녹화 작업이 끝나고 자원이 반환된 뒤 worker를 중지하고, admin에서 같은 worker UUID에 필요한 `trial` 또는 `regression` 목적의 새 code를 발급한다. 위 교환 명령으로 해당 session의 token을 바꾸고 worker를 다시 실행한다. 각 목적의 권한은 기존 서버 정책을 유지한다.
 
 API 기동과 worker 기동은 분리되며 worker는 DB grant를 받지 않는다. 서버 worker 목록에서 online, 해당 serial/AVD/resource가 준비된 것을 확인한 다음 사용자가 새 녹화/재생을 명시 실행한다. 재접속은 이전 native 동작을 자동 재실행하지 않는다.

@@ -52,9 +52,11 @@ def _digest(body: bytes) -> str:
 
 
 def _make_app(root: Path):
-    return create_app(
+    app = create_app(
         load_settings({"AIQA_HOST": "127.0.0.1", "AIQA_PORT": "8000", "AIQA_RUNTIME_ROOT": str(root)})
     )
+    app.state.apk_metadata_tool = "fixture-meta"
+    return app
 
 
 def _project(app, name: str) -> str:
@@ -70,20 +72,16 @@ def _project(app, name: str) -> str:
 def _upload(client, project_id: str, headers: dict[str, str], body: bytes, key: str):
     return client.post(
         f"/api/v1/projects/{project_id}/app-builds",
-        json={
-            "filename": "demo.apk",
-            "body_base64": base64.b64encode(body).decode("ascii"),
-            "declared_length": len(body),
-            "tool_path": "fixture-meta",
-        },
-        headers={**headers, "Idempotency-Key": key},
+        content=body,
+        headers={**headers, "Idempotency-Key": key, "content-type": "application/vnd.android.package-archive",
+                 "X-APK-Filename": "demo.apk"},
     )
 
 
 async def _enroll(client, project_id: str, headers: dict[str, str], key: str) -> str:
     response = await client.post(
         f"/api/v1/projects/{project_id}/worker-enrollments",
-        json={"worker_id": str(uuid4()), "purpose": "resource_probe"},
+        json={"worker_id": str(uuid4()), "purpose": "app_install"},
         headers={**headers, "Idempotency-Key": key},
     )
     assert response.status_code == 201, response.text
@@ -221,10 +219,10 @@ def test_rx_74_upload_survives_restart_and_serves_bytes(tmp_path: Path) -> None:
     assert seen["meta"]["content_hash"] == digest
     assert seen["meta"]["package_name"] == "com.example.app"
     assert seen["meta"]["filename"] == "demo.apk"
-    assert seen["content_status"] == 200
-    assert seen["content_bytes"] == body
-    assert seen["content_hash_header"] == digest
-    assert seen["x_content_hash_header"] == digest
+    assert seen["content_status"] == 404  # Same project, no install lease.
+    assert seen["content_bytes"] != body
+    assert seen["content_hash_header"] is None
+    assert seen["x_content_hash_header"] is None
     assert seen["session_meta_status"] == 200
     assert seen["session_content_bytes"] == body
     assert seen["cross_worker_status"] == 404
@@ -261,7 +259,7 @@ def test_rx_74_incomplete_corrupt_and_heal(tmp_path: Path) -> None:
         async with httpx.AsyncClient(transport=transport, base_url="http://127.0.0.1") as client:
             headers = await session(client, project_id)
             token = await _enroll(client, project_id, headers, "rx74-c-enroll")
-            bearer = {"Authorization": f"Bearer {token}"}
+            bearer = {}  # Storage recovery uses the signed-in project session.
             created = await _upload(client, project_id, headers, body, "rx74-c-1")
             assert created.status_code == 201, created.text
             build_id = created.json()["build_id"]
@@ -407,6 +405,23 @@ def test_rx_74_worker_fetches_build_over_authenticated_http(tmp_path: Path) -> N
     with WorkerHttpClient(settings, transport=SyncASGITransport(_make_app(root))) as client:
         meta = client.get_app_build(project_id, build_id)
         assert meta["content_hash"] == digest
+        from datetime import datetime, timedelta, timezone
+        from aiqa.api.auth import bound_auth_store, worker_scope_from_token
+        store = app.state.open_store()
+        with bound_auth_store(store):
+            worker = worker_scope_from_token(token)
+        job_id = str(uuid4())
+        limits = dict(provider="worker", confirmed=True, policy="install_if_needed",
+                      content_hash=digest, build_hash=digest, build_id=build_id)
+        with store.transaction() as c:
+            c.execute("""INSERT INTO jobs(project_id,job_id,purpose,payload_hash,source_refs,limits,status)
+                         VALUES(?,?,'app_install','hash','[1]',?,'preparing')""",
+                      (project_id, job_id, json.dumps(limits)))
+            c.execute("INSERT INTO attempts(project_id,attempt_id,job_id,generation) VALUES(?,?,?,1)",
+                      (project_id, str(uuid4()), job_id))
+            c.execute("""INSERT INTO leases(project_id,job_id,generation,worker_id,expires_at)
+                         VALUES(?,?,1,?,?)""", (project_id, job_id, worker.worker_id,
+                         (datetime.now(timezone.utc) + timedelta(minutes=2)).isoformat()))
         fetched, fetched_hash = client.fetch_app_build_content(project_id, build_id, expected_hash=digest)
         assert fetched == body and fetched_hash == digest
         with pytest.raises(WorkerHttpError):
@@ -415,6 +430,13 @@ def test_rx_74_worker_fetches_build_over_authenticated_http(tmp_path: Path) -> N
             client.fetch_app_build_content(other_project, build_id)
         assert cross.value.status_code == 404
 
+        with store.transaction() as c:
+            c.execute("UPDATE leases SET expires_at=? WHERE job_id=?",
+                      ((datetime.now(timezone.utc) - timedelta(seconds=1)).isoformat(), job_id))
+        with pytest.raises(WorkerHttpError) as expired:
+            client.fetch_app_build_content(project_id, build_id)
+        assert expired.value.status_code == 404
+        store.close()
         serial = "emulator-5580"
         driver = FixtureInstallDriver(installed=set())
         _, handler = build_android_support_handlers(

@@ -74,29 +74,53 @@
       var when=new Date(body.observed_at);appsNote.textContent='관찰 '+((isNaN(when.getTime())?body.observed_at:when.toLocaleString('ko-KR')))+' · 상태 '+(body.state||'unknown')+' · 설치/초기화 '+(body.install_calls||0)+'/'+(body.reset_calls||0);
     }else appsNote.textContent='앱 목록이 없습니다. 설치 앱 조회를 눌러 주세요.';
   }
-  async function loadInstalledApps(){
-    var resource=chosen();if(!resource||resource.dataset.kind!=='android'){renderInstalledApps(null);return;}
-    try{
-      var response=await window.aiqaRequest('/api/v1/resources/'+encodeURIComponent(resource.value)+'/installed-apps?project_id='+form.dataset.project,{method:'GET'});
-      renderInstalledApps(await response.json());
-    }catch(_){appsNote.textContent='설치 앱 관찰을 불러오지 못했습니다.';}
+  let appsRevision = 0;
+  async function loadInstalledApps(refresh = false) {
+    const revision = ++appsRevision;
+    const resource = chosen();
+    const current = () => revision === appsRevision && form.isConnected && chosen() === resource;
+    renderInstalledApps(null);
+    refreshApps.disabled = false;
+    if (!resource || resource.dataset.kind !== 'android') return;
+    const baseUrl = '/api/v1/resources/' + encodeURIComponent(resource.value);
+    const projectQuery = '?project_id=' + encodeURIComponent(form.dataset.project);
+    let observationUrl = baseUrl + '/installed-apps' + projectQuery;
+    try {
+      if (refresh) {
+        refreshApps.disabled = true;
+        appsNote.textContent = '선택한 실행 PC에서 설치 앱을 조회하고 있습니다.';
+        const response = await window.aiqaRequest(baseUrl + '/probes' + projectQuery, {
+          method:'POST', body:JSON.stringify({provider:'worker',kind:'installed_apps'})
+        });
+        const job = await response.json();
+        if (!response.ok) throw Error(job.error?.message || '설치 앱 조회 요청이 거절되었습니다.');
+        const status = await window.aiqaWaitForAndroidJob(form.dataset.project, job.job_id, current);
+        if (!current()) return;
+        if (status !== 'completed') throw Error(status ? '기기 조회 실패: ' + status : '선택한 PC의 기기 조회 워커(resource_probe) 연결을 확인한 뒤 목록을 다시 조회하세요.');
+        observationUrl += '&job_id=' + encodeURIComponent(job.job_id);
+      }
+      const response = await window.aiqaRequest(observationUrl);
+      if (!response.ok) throw Error('설치 앱 목록을 읽을 수 없습니다.');
+      const result = await response.json();
+      if (current()) renderInstalledApps(result);
+    } catch (error) {
+      if (current()) appsNote.textContent = error.message;
+    } finally {
+      if (current()) refreshApps.disabled = false;
+    }
   }
-  if(packageSelect)packageSelect.addEventListener('change',function(){if(packageSelect.value)set('android_package',packageSelect.value);invalidate();});
-  if(refreshApps)refreshApps.addEventListener('click',async function(){
-    var resource=chosen();
-    if(!resource||resource.dataset.kind!=='android'){appsNote.textContent='Android 기기를 먼저 선택해 주세요.';return;}
-    refreshApps.disabled=true;appsNote.textContent='설치 앱을 조회하는 중입니다.';
-    try{
-      var key=(crypto.randomUUID&&crypto.randomUUID())||('apps-'+Date.now());
-      var probed=await window.aiqaRequest('/api/v1/resources/'+encodeURIComponent(resource.value)+'/probes?project_id='+form.dataset.project,{method:'POST',headers:{'Idempotency-Key':key},body:JSON.stringify({provider:'fixture',kind:'installed_apps',proof:null})});
-      var body=await probed.json();
-      if(!probed.ok){appsNote.textContent=(body.error&&body.error.message)||'설치 앱 조회가 거절되었습니다. lease와 연결을 확인해 주세요.';return;}
-      if(body.observation)renderInstalledApps(body.observation);else await loadInstalledApps();
-      invalidate();
-    }catch(_){appsNote.textContent='설치 앱 조회 응답을 받지 못했습니다.';}
-    finally{refreshApps.disabled=false;}
+  var recordingBuild=document.getElementById('recording-build');
+  if(recordingBuild)recordingBuild.addEventListener('change',function(){
+    var pkg=recordingBuild.selectedOptions[0]?.dataset.package;
+    if(pkg){set('android_package',pkg);if(packageSelect)packageSelect.value=pkg;}
+    invalidate();
   });
-  form.querySelectorAll('input[name="resource_id"]').forEach(function(radio){radio.addEventListener('change',function(){var previous=value('target_kind');set('target_kind',radio.dataset.kind);target(previous!==radio.dataset.kind);preview();loadInstalledApps();});});
+  if(packageSelect)packageSelect.addEventListener('change',function(){
+    if(recordingBuild && recordingBuild.selectedOptions[0]?.dataset.package!==packageSelect.value)recordingBuild.value='';
+    set('android_package',packageSelect.value);invalidate();
+  });
+  if(refreshApps)refreshApps.addEventListener('click',() => loadInstalledApps(true));
+  form.querySelectorAll('input[name="resource_id"]').forEach(function(radio){radio.addEventListener('change',function(){var previous=value('target_kind');set('android_package','');set('target_kind',radio.dataset.kind);target(previous!==radio.dataset.kind);preview();loadInstalledApps();});});
   form.elements.namedItem('target_kind').addEventListener('change',function(){target(true);preview();loadInstalledApps();});
   form.elements.namedItem('expected_text').addEventListener('input',function(){expectedEdited=true;});
   form.elements.namedItem('environment_revision_id').addEventListener('change',function(){
@@ -116,7 +140,9 @@
     var settings=JSON.parse(JSON.stringify(snapshot));
     ['definition','version_id','input_version_hash','version_revision','expected_head','case_name','raw_text','recorded_steps'].forEach(function(key){delete settings[key];});
     if(rerecordBase){settings.rerecord_base_version_id=rerecordBase;settings.rerecord_reason=value('rerecord_reason');settings.rerecord_confirmed=form.elements.namedItem('rerecord_confirmed').checked;}
-    Object.assign(settings,{wizard:true,target_kind:value('target_kind'),execution_mode:'recorded_replay',resource_id:chosen()?chosen().value:'',environment_revision_id:value('environment_revision_id'),definition_buffer:definition.raw_text,web_url:value('target_kind')==='web'?value('web_url'):'',android_package:value('target_kind')==='android'?value('android_package'):'',build:value('target_kind')==='android'?value('build'):'',account_ref:value('target_kind')==='android'?value('account_ref'):'',data_revision_id:value('data_revision_id'),reset_policy:value('reset_policy'),limits:{timeout_seconds:Number(value('timeout_seconds')),max_actions:Number(value('max_actions')),budget:value('budget'),currency:'USD'}});
+    Object.assign(settings,{wizard:true,target_kind:value('target_kind'),execution_mode:'recorded_replay',resource_id:chosen()?chosen().value:'',environment_revision_id:value('environment_revision_id'),definition_buffer:definition.raw_text,web_url:value('target_kind')==='web'?value('web_url'):'',android_package:value('target_kind')==='android'?value('android_package'):'',build:value('target_kind')==='android'?(snapshot.build||''):'',account_ref:value('target_kind')==='android'?value('account_ref'):'',data_revision_id:value('data_revision_id'),reset_policy:value('reset_policy'),limits:{timeout_seconds:Number(value('timeout_seconds')),max_actions:Number(value('max_actions')),budget:value('budget'),currency:'USD'}});
+    if(settings.target_kind==='android' && value('build'))settings.build_id=value('build');
+    else delete settings.build_id;
     var wait=form.elements.namedItem('element_wait_seconds');
     if(settings.target_kind==='android' && wait)settings.limits.element_wait_seconds=Number(wait.value);
     var method=form.elements.namedItem('verifier_method'),binding=form.elements.namedItem('verifier_binding_id');
@@ -128,6 +154,8 @@
   }
   var handle=window.aiqaForms.register(form,{read:read,persist:async function(payload,key){
     var fields={};if(!payload.name)fields.case_name=['케이스 이름을 입력해 주세요.'];if(!payload.settings.resource_id)fields.resource_id=['기기를 먼저 선택해 주세요.'];if(rerecordBase&&!payload.settings.rerecord_reason.trim())fields.rerecord_reason=['재녹화 사유를 입력해 주세요.'];
+    if(payload.settings.build_id && recordingBuild?.selectedOptions[0]?.dataset.package!==payload.settings.android_package)
+      fields.build=['녹화 빌드와 앱 패키지가 다릅니다. 빌드를 다시 선택하세요.'];
     var wait=payload.settings.limits.element_wait_seconds;
     if(wait!==undefined&&(!Number.isInteger(wait)||wait<1||wait>30))fields.element_wait_seconds=['요소 대기는 1~30초 사이의 정수로 입력하세요.'];
     var verifier=(payload.settings.verifier_bindings||[])[0];
@@ -196,5 +224,12 @@
     finally{sending=false;}
   });
   if(snapshot.version_revision)document.getElementById('recording-save-summary').textContent='v'+snapshot.version_revision;
-  target(false);step(currentStep);preview();loadInstalledApps();
+  target(false);step(currentStep);preview();
+  const initialUrl = new URL(location.href);
+  const refreshUponArrival = initialUrl.searchParams.get('installed_apps') === 'refresh';
+  if (refreshUponArrival) {
+    initialUrl.searchParams.delete('installed_apps');
+    history.replaceState(null, '', initialUrl);
+  }
+  loadInstalledApps(refreshUponArrival);
 })();

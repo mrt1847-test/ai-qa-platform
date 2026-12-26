@@ -1,8 +1,8 @@
 # AI QA 플랫폼 Implementation Plan v0.7
 
-개정일: **2026-10-31**. [v0.3 계획](docs/history/v0.3/IMPLEMENTATION_PLAN.md)과 [v0.4 계획](docs/history/v0.4/IMPLEMENTATION_PLAN.md)은 보관했다.
+개정일: **2026-10-31**. [v0.3 계획](../v0.3/IMPLEMENTATION_PLAN.md)과 [v0.4 계획](../v0.4/IMPLEMENTATION_PLAN.md)은 보관했다.
 
-**Current/실행 우선순위는 [NEXT_ACTION.md](NEXT_ACTION.md), 전체 진행률은 [WORK_PROGRESS.md](WORK_PROGRESS.md)가 담당한다.** 이 문서의 T0–T14는 상세 설계/인터페이스 추적 단위이며, 실제 진행은32개 상위 W 아래158개 상세 작업으로 기록한다. [영역별 실행 작업서](docs/execution/README.md)의 카드 한 개와 직접 선행을 사용한다. 모의 프런트의 완료와 제품 구현 완료는 구분한다.
+**Current/실행 우선순위는 [NEXT_ACTION.md](NEXT_ACTION.md), 전체 진행률은 [WORK_PROGRESS.md](WORK_PROGRESS.md)가 담당한다.** 이 문서의 T0–T14는 상세 설계/인터페이스 추적 단위이며, 실제 진행은32개 상위 W 아래158개 상세 작업으로 기록한다. [영역별 실행 작업서](execution/README.md)의 카드 한 개와 직접 선행을 사용한다. 모의 프런트의 완료와 제품 구현 완료는 구분한다.
 
 > **For agentic workers:** 이전 대화/특정 모델 skill을 가정하지 않는다. docs/execution의 지정 leaf 카드·공통 계약 절·직접 선행 인계를 읽고 한 카드씩 구현한다. 사용 가능한 실행 도구/skill은 해당 환경 지침을 따른다.
 >
@@ -14,7 +14,7 @@
 
 **Tech Stack:** Python 3.11 잠정, FastAPI/Jinja2/HTMX, SQLAlchemy/Alembic/SQLite, 로컬 artifact, worker/runner, Playwright Chromium/ADB, 호환성 검증할 API 모델.
 
-**Spec:** [실행·재생·셀프힐링 상세](docs/superpowers/specs/2026-10-31-replay-and-self-healing-design.md), [DESIGN.md](DESIGN.md), UI/API 요약은 [UI_SPEC.md](UI_SPEC.md), 상세 DB·transaction·수명/분석 규범은 [DATA_DESIGN.md](DATA_DESIGN.md), upstream은 [RESEARCH.md](RESEARCH.md). 아래 파일/함수는 신규 플랫폼 제안이며 upstream API가 아니다.
+**Spec:** [실행·재생·셀프힐링 상세](../2026-12-26/superpowers/specs/2026-10-31-replay-and-self-healing-design.md), [DESIGN.md](DESIGN.md), UI/API 요약은 [UI_SPEC.md](UI_SPEC.md), 상세 DB·transaction·수명/분석 규범은 [DATA_DESIGN.md](DATA_DESIGN.md), upstream은 [RESEARCH.md](../2026-12-26/RESEARCH.md). 아래 파일/함수는 신규 플랫폼 제안이며 upstream API가 아니다.
 
 ## Global Constraints
 
@@ -36,7 +36,7 @@
 - 기본 `recorded_replay`의 actor는0, verifier는 check별 명시, healing은 defaultOFF·승인 scope 안에서 접수 ON/OFF snapshot이다. 결정적 검사/OFF는 모델 key 없이 동작해야 한다.
 - ITEM당 치유 episode1·healer 모델 합계2회(전송 retry 포함)·30초 제안. read-only lookup 실패·미dispatch·동일 target 결정적 증명만 허용, 실제 QA 위반/불명 결과의 재클릭은 금지한다.
 - 치유 후 PASS는 기존 PASS의 healing_used 부분집합, unassisted와 별도 집계한다. 원본 package/기본본은 수정하지 않고 repair proposal→새 전체 REC→OFF clean trial→사후 승인이다.
-- 월1회3,000 TC의 authoring/verification/healing/maintenance 비용·시간·저장량을 표본 계측한다. 고정 월 예산과 실제 결과는 미확정이다. [v0.5 보관본](docs/history/v0.5/IMPLEMENTATION_PLAN.md)을 참조한다.
+- 월1회3,000 TC의 authoring/verification/healing/maintenance 비용·시간·저장량을 표본 계측한다. 고정 월 예산과 실제 결과는 미확정이다. [v0.5 보관본](../v0.5/IMPLEMENTATION_PLAN.md)을 참조한다.
 
 ## Review Focus
 
@@ -282,16 +282,16 @@ docs/validation/                      # 실제 측정/시나리오 근거
 
 ## 3. 현재 상태
 
-설계 문서와 v0.5 보관본이 있고, 후속 요청으로 [모의 프런트](prototype/README.md) 및 [그 확인 기록](prototype/VALIDATION.md)을 작성했다. 실제 제품의 DB/API/worker/기기·모델 연동/배포는 미착수다. 샘플의 화면/모의 상태 관리가 제품 구현 완료를 뜻하지 않는다. 구현 진행률·현재/다음 작업·완료 근거는 [WORK_PROGRESS](WORK_PROGRESS.md)에서 관리한다. 총32개 W 단위이며 새 W29/Web replay·W30/Android replay·W31/healing·W32/비용을 선행 관계에 맞춰 배치한다.
+설계 문서와 v0.5 보관본이 있고, 후속 요청으로 [모의 프런트](../../../prototype/README.md) 및 [그 확인 기록](../../../prototype/VALIDATION.md)을 작성했다. 실제 제품의 DB/API/worker/기기·모델 연동/배포는 미착수다. 샘플의 화면/모의 상태 관리가 제품 구현 완료를 뜻하지 않는다. 구현 진행률·현재/다음 작업·완료 근거는 [WORK_PROGRESS](WORK_PROGRESS.md)에서 관리한다. 총32개 W 단위이며 새 W29/Web replay·W30/Android replay·W31/healing·W32/비용을 선행 관계에 맞춰 배치한다.
 
 v0.6의 T0–T14(T11 후속)가 상세 계획이며 필수 주 TC·TC version FK/변경차단은 제거했다. 이전 버전의 분리/동기화 규칙은 보관본 기록이며 구현하지 않는다. 화면/상태/API 요약은 UI_SPEC, 데이터 제약·원자성/재녹화·누적 facts/보관은 DATA_DESIGN, 운영/QA는 DESIGN, upstream 사실은 RESEARCH를 기준으로 삼는다.
 
 ## v0.7 실행 분해·검토 결과
 
-T0–T14는 기능/설계 추적 단위이며 한 모델에게 통째로 맡길 작업 단위가 아니다. [WORK_PROGRESS](WORK_PROGRESS.md)는32개 W를, [실행 작업서](docs/execution/README.md)는158개 leaf/14개 영역을 관리한다. UI94개 조작·P0 32개/P1 3개·UI21/DATA22/실행10 시나리오를 직접 담당에 연결했다.
+T0–T14는 기능/설계 추적 단위이며 한 모델에게 통째로 맡길 작업 단위가 아니다. [WORK_PROGRESS](WORK_PROGRESS.md)는32개 W를, [실행 작업서](execution/README.md)는158개 leaf/14개 영역을 관리한다. UI94개 조작·P0 32개/P1 3개·UI21/DATA22/실행10 시나리오를 직접 담당에 연결했다.
 
-[공통 계약](docs/execution/CONTRACTS.md)의 C00–C12가 파일/DTO/API/오류/소속·불변성·재컴파일·제안/메모/기기 관찰 소유·백업/복원과 모델 인계의 보완이다. contracts/는 common/cases/recordings/jobs/resources/actions/evidence/models/checks/replay/reviews/healing/reports/benchmarks 모듈로 나누며 각 카드가 정확한 경로를 지정한다.
+[공통 계약](execution/CONTRACTS.md)의 C00–C12가 파일/DTO/API/오류/소속·불변성·재컴파일·제안/메모/기기 관찰 소유·백업/복원과 모델 인계의 보완이다. contracts/는 common/cases/recordings/jobs/resources/actions/evidence/models/checks/replay/reviews/healing/reports/benchmarks 모듈로 나누며 각 카드가 정확한 경로를 지정한다.
 
-기존 큰 작업을 단순 분할한 것에 더해 W10-11(case 설정 편집), W06-08(preview observation 소속), W06-09(영속 diff/수락)를 추가하고 notes/backup purpose·live app 관찰 session·ACK spool·불명 action retry·cursor·restore를 보완했다. [검토 기록](docs/execution/REVIEW.md)에 근거/담당/실제 gate를 남겼다.
+기존 큰 작업을 단순 분할한 것에 더해 W10-11(case 설정 편집), W06-08(preview observation 소속), W06-09(영속 diff/수락)를 추가하고 notes/backup purpose·live app 관찰 session·ACK spool·불명 action retry·cursor·restore를 보완했다. [검토 기록](execution/REVIEW.md)에 근거/담당/실제 gate를 남겼다.
 
-실제 순서는 leaf DAG다. W16-05→W29/W30→W16-07 compile 통합, W17 미승인 trial→W19 승인→W31 healing→W20 정식 확장이다. 제품 구현 진행률은0/32 W·0/158상세이며 문서 검사로 실제 동작을 보장하지 않는다. 기존 v0.6은 [보관본](docs/history/v0.6/IMPLEMENTATION_PLAN.md)에 남겼다.
+실제 순서는 leaf DAG다. W16-05→W29/W30→W16-07 compile 통합, W17 미승인 trial→W19 승인→W31 healing→W20 정식 확장이다. 제품 구현 진행률은0/32 W·0/158상세이며 문서 검사로 실제 동작을 보장하지 않는다. 기존 v0.6은 [보관본](../v0.6/IMPLEMENTATION_PLAN.md)에 남겼다.

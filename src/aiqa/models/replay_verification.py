@@ -241,6 +241,13 @@ def _persist_result(connection,evaluation,grant,result,receipt):
          usage.get('output_tokens') if complete else None,usage.get('cached_input_tokens') if complete else None))
 
 
+def _production_provider(provider):
+    from aiqa.models.openai_server import OpenAIServerProvider
+    from aiqa.models.provider_http import OperationalProviderHttp
+
+    return type(provider) in (OpenAIServerProvider, OperationalProviderHttp) and provider._transport is None
+
+
 def handle_replay_evaluation(store,gateway,settings,worker,evaluation,key):
     project,attempt = evaluation.project_id,evaluation.attempt_id
     request_key = 'replay-check:'+key
@@ -324,6 +331,9 @@ def handle_replay_evaluation(store,gateway,settings,worker,evaluation,key):
             body = {'result':result,'provider_dispatched':True,'call_id':str(call_id),
                 'actual_model':receipt.actual_model,'provider_request_id':receipt.provider_request_id,
                 'usage':{**receipt.usage,'verification_calls':used_calls(connection,project,attempt)},'replayed':False}
+            if _production_provider(provider):
+                body["verified_dispatch"] = {"action_id": evaluation.action_id,
+                    "artifact_id": evaluation.artifact_id, "image_hash": evaluation.image_hash}
             settle_request(connection,project,attempt,request_key,200,body,True,_now())
         return 200,body
     except ModelRequestConflict:

@@ -102,6 +102,12 @@ def install_worker(application: FastAPI) -> None:
         with _bound(request) as store:
             try:
                 worker = worker_scope_from_token(token)
+                if payload.get("ci_android") == "apk-reset-v1":
+                    from dataclasses import replace
+                    worker = replace(worker, ci_android=True)
+                    if "ci_android" in worker.permitted_purposes:
+                        from aiqa.domain.pr_execution import advance
+                        advance(store, request.app, worker)
                 with bind_claim_store(store):
                     lease = claim_job(
                         worker,
@@ -1076,6 +1082,10 @@ def _model_error(status,code,message,fields,*,provider_dispatched=False):
 
 
 def _legacy_model_request(open_store, gateway, worker, request, project_id, item_id, key, actor_id):
+    # Legacy payloads carry a worker-supplied actor. Only the synthetic fixture
+    # may use them. Paid paths derive identity from the job receipt instead.
+    if getattr(gateway.provider, "kind", None) != "fixture":
+        raise ModelRequestDenied("job_authorization_required")
     # Legacy registered policies also wait for the gateway lock outside ASGI.
     store = open_store()
     try:

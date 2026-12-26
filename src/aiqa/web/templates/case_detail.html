@@ -12,7 +12,6 @@
     <a href="/ui/projects/{{ project_id }}/cases/{{ case_id }}/recordings">녹화 이력</a>
     <a href="/ui/projects/{{ project_id }}/cases/{{ case_id }}/execution-setup">시범</a>
     <a href="/ui/projects/{{ project_id }}/cases/{{ case_id }}/definition?tab=review"{% if tab == 'review' %} aria-current="page"{% endif %}>검토</a>
-    <a href="/ui/projects/{{ project_id }}/tcs?case_id={{ case_id }}">선택 TC</a>
     <a href="/ui/projects/{{ project_id }}/cases/{{ case_id }}/definition?tab=versions&amp;version={{ board.latest_draft_version_id }}">버전</a>
   </nav>
   <details><summary>실행 절차·버전 상세</summary><p>최신 초안 {{ board.draft_text }}</p><p>승인본 {{ board.approved_text }}</p>{% include "components/package_view.html" %}</details>

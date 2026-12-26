@@ -19,8 +19,8 @@
         "local_python"
       ],
       "verification_scope": "core_contract",
-      "doc_file": "docs/managed-pc/WORKER_TASKS.md#rx-01",
-      "evidence_path": "docs/validation/tasks/RX-01.md"
+      "doc_file": "docs/history/2026-12-26/managed-pc/WORKER_TASKS.md#rx-01",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/RX-01.md"
     },
     {
       "id": "RX-02",
@@ -36,8 +36,8 @@
         "local_python"
       ],
       "verification_scope": "core_contract",
-      "doc_file": "docs/managed-pc/WORKER_TASKS.md#rx-02",
-      "evidence_path": "docs/validation/tasks/RX-02.md"
+      "doc_file": "docs/history/2026-12-26/managed-pc/WORKER_TASKS.md#rx-02",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/RX-02.md"
     },
     {
       "id": "RX-03",
@@ -53,8 +53,8 @@
         "local_python"
       ],
       "verification_scope": "core_contract",
-      "doc_file": "docs/managed-pc/WORKER_TASKS.md#rx-03",
-      "evidence_path": "docs/validation/tasks/RX-03.md"
+      "doc_file": "docs/history/2026-12-26/managed-pc/WORKER_TASKS.md#rx-03",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/RX-03.md"
     },
     {
       "id": "RX-04",
@@ -70,8 +70,8 @@
         "local_python"
       ],
       "verification_scope": "core_contract",
-      "doc_file": "docs/managed-pc/WORKER_TASKS.md#rx-04",
-      "evidence_path": "docs/validation/tasks/RX-04.md"
+      "doc_file": "docs/history/2026-12-26/managed-pc/WORKER_TASKS.md#rx-04",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/RX-04.md"
     },
     {
       "id": "RX-05",
@@ -87,8 +87,8 @@
         "local_python"
       ],
       "verification_scope": "core_contract",
-      "doc_file": "docs/managed-pc/WORKER_TASKS.md#rx-05",
-      "evidence_path": "docs/validation/tasks/RX-05.md"
+      "doc_file": "docs/history/2026-12-26/managed-pc/WORKER_TASKS.md#rx-05",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/RX-05.md"
     },
     {
       "id": "RX-06",
@@ -104,8 +104,8 @@
         "local_python"
       ],
       "verification_scope": "core_contract",
-      "doc_file": "docs/managed-pc/WORKER_TASKS.md#rx-06",
-      "evidence_path": "docs/validation/tasks/RX-06.md"
+      "doc_file": "docs/history/2026-12-26/managed-pc/WORKER_TASKS.md#rx-06",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/RX-06.md"
     },
     {
       "id": "RX-07",
@@ -121,8 +121,8 @@
         "local_python"
       ],
       "verification_scope": "core_contract",
-      "doc_file": "docs/managed-pc/WORKER_TASKS.md#rx-07",
-      "evidence_path": "docs/validation/tasks/RX-07.md"
+      "doc_file": "docs/history/2026-12-26/managed-pc/WORKER_TASKS.md#rx-07",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/RX-07.md"
     },
     {
       "id": "RX-08",
@@ -138,8 +138,8 @@
         "local_python"
       ],
       "verification_scope": "core_contract",
-      "doc_file": "docs/managed-pc/WORKER_TASKS.md#rx-08",
-      "evidence_path": "docs/validation/tasks/RX-08.md"
+      "doc_file": "docs/history/2026-12-26/managed-pc/WORKER_TASKS.md#rx-08",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/RX-08.md"
     },
     {
       "id": "RX-09",
@@ -156,8 +156,8 @@
         "local_python"
       ],
       "verification_scope": "core_contract",
-      "doc_file": "docs/managed-pc/ENGINE_TASKS.md#rx-09",
-      "evidence_path": "docs/validation/tasks/RX-09.md"
+      "doc_file": "docs/history/2026-12-26/managed-pc/ENGINE_TASKS.md#rx-09",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/RX-09.md"
     },
     {
       "id": "RX-10",
@@ -174,8 +174,8 @@
         "local_python"
       ],
       "verification_scope": "core_contract",
-      "doc_file": "docs/managed-pc/ENGINE_TASKS.md#rx-10",
-      "evidence_path": "docs/validation/tasks/RX-10.md"
+      "doc_file": "docs/history/2026-12-26/managed-pc/ENGINE_TASKS.md#rx-10",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/RX-10.md"
     },
     {
       "id": "RX-11",
@@ -192,8 +192,8 @@
         "local_python"
       ],
       "verification_scope": "core_contract",
-      "doc_file": "docs/managed-pc/ENGINE_TASKS.md#rx-11",
-      "evidence_path": "docs/validation/tasks/RX-11.md"
+      "doc_file": "docs/history/2026-12-26/managed-pc/ENGINE_TASKS.md#rx-11",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/RX-11.md"
     },
     {
       "id": "RX-12",
@@ -210,8 +210,8 @@
         "local_python"
       ],
       "verification_scope": "core_contract",
-      "doc_file": "docs/managed-pc/ENGINE_TASKS.md#rx-12",
-      "evidence_path": "docs/validation/tasks/RX-12.md"
+      "doc_file": "docs/history/2026-12-26/managed-pc/ENGINE_TASKS.md#rx-12",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/RX-12.md"
     },
     {
       "id": "RX-13",
@@ -227,8 +227,8 @@
         "local_python"
       ],
       "verification_scope": "core_contract",
-      "doc_file": "docs/managed-pc/ENGINE_TASKS.md#rx-13",
-      "evidence_path": "docs/validation/tasks/RX-13.md"
+      "doc_file": "docs/history/2026-12-26/managed-pc/ENGINE_TASKS.md#rx-13",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/RX-13.md"
     },
     {
       "id": "RX-14",
@@ -244,8 +244,8 @@
         "local_python"
       ],
       "verification_scope": "core_contract",
-      "doc_file": "docs/managed-pc/ENGINE_TASKS.md#rx-14",
-      "evidence_path": "docs/validation/tasks/RX-14.md"
+      "doc_file": "docs/history/2026-12-26/managed-pc/ENGINE_TASKS.md#rx-14",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/RX-14.md"
     },
     {
       "id": "RX-15",
@@ -262,8 +262,8 @@
         "local_python"
       ],
       "verification_scope": "core_contract",
-      "doc_file": "docs/managed-pc/ENGINE_TASKS.md#rx-15",
-      "evidence_path": "docs/validation/tasks/RX-15.md"
+      "doc_file": "docs/history/2026-12-26/managed-pc/ENGINE_TASKS.md#rx-15",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/RX-15.md"
     },
     {
       "id": "RX-16",
@@ -278,8 +278,8 @@
         "local_python"
       ],
       "verification_scope": "core_contract",
-      "doc_file": "docs/managed-pc/SERVER_TASKS.md#rx-16",
-      "evidence_path": "docs/validation/tasks/RX-16.md"
+      "doc_file": "docs/history/2026-12-26/managed-pc/SERVER_TASKS.md#rx-16",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/RX-16.md"
     },
     {
       "id": "RX-17",
@@ -294,8 +294,8 @@
         "local_python"
       ],
       "verification_scope": "core_contract",
-      "doc_file": "docs/managed-pc/SERVER_TASKS.md#rx-17",
-      "evidence_path": "docs/validation/tasks/RX-17.md"
+      "doc_file": "docs/history/2026-12-26/managed-pc/SERVER_TASKS.md#rx-17",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/RX-17.md"
     },
     {
       "id": "RX-18",
@@ -310,8 +310,8 @@
         "local_python"
       ],
       "verification_scope": "core_contract",
-      "doc_file": "docs/managed-pc/SERVER_TASKS.md#rx-18",
-      "evidence_path": "docs/validation/tasks/RX-18.md"
+      "doc_file": "docs/history/2026-12-26/managed-pc/SERVER_TASKS.md#rx-18",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/RX-18.md"
     },
     {
       "id": "RX-19",
@@ -326,8 +326,8 @@
         "local_python"
       ],
       "verification_scope": "core_contract",
-      "doc_file": "docs/managed-pc/SERVER_TASKS.md#rx-19",
-      "evidence_path": "docs/validation/tasks/RX-19.md"
+      "doc_file": "docs/history/2026-12-26/managed-pc/SERVER_TASKS.md#rx-19",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/RX-19.md"
     },
     {
       "id": "RX-20",
@@ -344,8 +344,8 @@
         "local_python"
       ],
       "verification_scope": "core_contract",
-      "doc_file": "docs/managed-pc/SERVER_TASKS.md#rx-20",
-      "evidence_path": "docs/validation/tasks/RX-20.md"
+      "doc_file": "docs/history/2026-12-26/managed-pc/SERVER_TASKS.md#rx-20",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/RX-20.md"
     },
     {
       "id": "RX-21",
@@ -371,7 +371,7 @@
         "deployment_authorized"
       ],
       "verification_scope": "live_integration",
-      "doc_file": "docs/managed-pc/SERVER_TASKS.md#rx-21",
+      "doc_file": "docs/managed-pc/ACCEPTANCE_TASKS.md#rx-21",
       "evidence_path": "docs/validation/tasks/RX-21.md",
       "track": "release_acceptance"
     },
@@ -556,8 +556,8 @@
         "local_browser"
       ],
       "verification_scope": "core_contract",
-      "doc_file": "docs/managed-pc/SERVER_TASKS.md#rx-28",
-      "evidence_path": "docs/validation/tasks/RX-28.md"
+      "doc_file": "docs/history/2026-12-26/managed-pc/SERVER_TASKS.md#rx-28",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/RX-28.md"
     },
     {
       "id": "RX-29",
@@ -593,8 +593,8 @@
         "local_python"
       ],
       "verification_scope": "core_contract",
-      "doc_file": "docs/managed-pc/ENGINE_TASKS.md#rx-30",
-      "evidence_path": "docs/validation/tasks/RX-30.md"
+      "doc_file": "docs/history/2026-12-26/managed-pc/ENGINE_TASKS.md#rx-30",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/RX-30.md"
     },
     {
       "id": "RX-31",
@@ -610,8 +610,8 @@
         "local_python"
       ],
       "verification_scope": "core_contract",
-      "doc_file": "docs/managed-pc/ENGINE_TASKS.md#rx-31",
-      "evidence_path": "docs/validation/tasks/RX-31.md"
+      "doc_file": "docs/history/2026-12-26/managed-pc/ENGINE_TASKS.md#rx-31",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/RX-31.md"
     },
     {
       "id": "RX-32",
@@ -627,8 +627,8 @@
         "local_python"
       ],
       "verification_scope": "core_contract",
-      "doc_file": "docs/managed-pc/RUNTIME_WIRING_TASKS.md#rx-32",
-      "evidence_path": "docs/validation/tasks/RX-32.md"
+      "doc_file": "docs/history/2026-12-26/managed-pc/RUNTIME_WIRING_TASKS.md#rx-32",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/RX-32.md"
     },
     {
       "id": "RX-33",
@@ -647,8 +647,8 @@
         "local_python"
       ],
       "verification_scope": "core_contract",
-      "doc_file": "docs/managed-pc/RUNTIME_WIRING_TASKS.md#rx-33",
-      "evidence_path": "docs/validation/tasks/RX-33.md"
+      "doc_file": "docs/history/2026-12-26/managed-pc/RUNTIME_WIRING_TASKS.md#rx-33",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/RX-33.md"
     },
     {
       "id": "RX-34",
@@ -665,8 +665,8 @@
         "local_python"
       ],
       "verification_scope": "core_contract",
-      "doc_file": "docs/managed-pc/RUNTIME_WIRING_TASKS.md#rx-34",
-      "evidence_path": "docs/validation/tasks/RX-34.md"
+      "doc_file": "docs/history/2026-12-26/managed-pc/RUNTIME_WIRING_TASKS.md#rx-34",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/RX-34.md"
     },
     {
       "id": "RX-35",
@@ -682,8 +682,8 @@
         "local_python"
       ],
       "verification_scope": "core_contract",
-      "doc_file": "docs/managed-pc/RUNTIME_WIRING_TASKS.md#rx-35",
-      "evidence_path": "docs/validation/tasks/RX-35.md"
+      "doc_file": "docs/history/2026-12-26/managed-pc/RUNTIME_WIRING_TASKS.md#rx-35",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/RX-35.md"
     },
     {
       "id": "RX-36",
@@ -700,8 +700,8 @@
         "local_python"
       ],
       "verification_scope": "core_contract",
-      "doc_file": "docs/managed-pc/RUNTIME_WIRING_TASKS.md#rx-36",
-      "evidence_path": "docs/validation/tasks/RX-36.md"
+      "doc_file": "docs/history/2026-12-26/managed-pc/RUNTIME_WIRING_TASKS.md#rx-36",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/RX-36.md"
     },
     {
       "id": "RX-37",
@@ -718,8 +718,8 @@
         "local_python"
       ],
       "verification_scope": "core_contract",
-      "doc_file": "docs/managed-pc/RUNTIME_WIRING_TASKS.md#rx-37",
-      "evidence_path": "docs/validation/tasks/RX-37.md"
+      "doc_file": "docs/history/2026-12-26/managed-pc/RUNTIME_WIRING_TASKS.md#rx-37",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/RX-37.md"
     },
     {
       "id": "RX-38",
@@ -737,8 +737,8 @@
         "local_python"
       ],
       "verification_scope": "core_contract",
-      "doc_file": "docs/managed-pc/RUNTIME_WIRING_TASKS.md#rx-38",
-      "evidence_path": "docs/validation/tasks/RX-38.md"
+      "doc_file": "docs/history/2026-12-26/managed-pc/RUNTIME_WIRING_TASKS.md#rx-38",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/RX-38.md"
     },
     {
       "id": "RX-39",
@@ -757,8 +757,8 @@
         "local_python"
       ],
       "verification_scope": "core_contract",
-      "doc_file": "docs/managed-pc/RUNTIME_WIRING_TASKS.md#rx-39",
-      "evidence_path": "docs/validation/tasks/RX-39.md"
+      "doc_file": "docs/history/2026-12-26/managed-pc/RUNTIME_WIRING_TASKS.md#rx-39",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/RX-39.md"
     },
     {
       "id": "RX-40",
@@ -774,8 +774,8 @@
         "local_python"
       ],
       "verification_scope": "core_contract",
-      "doc_file": "docs/managed-pc/RUNTIME_WIRING_TASKS.md#rx-40",
-      "evidence_path": "docs/validation/tasks/RX-40.md"
+      "doc_file": "docs/history/2026-12-26/managed-pc/RUNTIME_WIRING_TASKS.md#rx-40",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/RX-40.md"
     },
     {
       "id": "RX-41",
@@ -790,8 +790,8 @@
         "local_python"
       ],
       "verification_scope": "core_contract",
-      "doc_file": "docs/managed-pc/RUNTIME_WIRING_TASKS.md#rx-41",
-      "evidence_path": "docs/validation/tasks/RX-41.md"
+      "doc_file": "docs/history/2026-12-26/managed-pc/RUNTIME_WIRING_TASKS.md#rx-41",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/RX-41.md"
     },
     {
       "id": "RX-42",
@@ -809,8 +809,8 @@
         "local_python"
       ],
       "verification_scope": "core_contract",
-      "doc_file": "docs/managed-pc/RUNTIME_WIRING_TASKS.md#rx-42",
-      "evidence_path": "docs/validation/tasks/RX-42.md"
+      "doc_file": "docs/history/2026-12-26/managed-pc/RUNTIME_WIRING_TASKS.md#rx-42",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/RX-42.md"
     },
     {
       "id": "RX-43",
@@ -826,8 +826,8 @@
         "local_python"
       ],
       "verification_scope": "core_contract",
-      "doc_file": "docs/managed-pc/RUNTIME_WIRING_TASKS.md#rx-43",
-      "evidence_path": "docs/validation/tasks/RX-43.md"
+      "doc_file": "docs/history/2026-12-26/managed-pc/RUNTIME_WIRING_TASKS.md#rx-43",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/RX-43.md"
     },
     {
       "id": "RX-44",
@@ -843,8 +843,8 @@
         "android_emulator"
       ],
       "verification_scope": "live_integration",
-      "doc_file": "docs/managed-pc/RUNTIME_WIRING_TASKS.md#rx-44",
-      "evidence_path": "docs/validation/tasks/RX-44.md"
+      "doc_file": "docs/history/2026-12-26/managed-pc/RUNTIME_WIRING_TASKS.md#rx-44",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/RX-44.md"
     },
     {
       "id": "RX-45",
@@ -859,8 +859,8 @@
         "local_python"
       ],
       "verification_scope": "core_contract",
-      "doc_file": "docs/managed-pc/RUNTIME_WIRING_TASKS.md#rx-45",
-      "evidence_path": "docs/validation/tasks/RX-45.md"
+      "doc_file": "docs/history/2026-12-26/managed-pc/RUNTIME_WIRING_TASKS.md#rx-45",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/RX-45.md"
     },
     {
       "id": "RX-46",
@@ -876,8 +876,8 @@
         "local_python"
       ],
       "verification_scope": "core_contract",
-      "doc_file": "docs/managed-pc/RUNTIME_WIRING_TASKS.md#rx-46",
-      "evidence_path": "docs/validation/tasks/RX-46.md"
+      "doc_file": "docs/history/2026-12-26/managed-pc/RUNTIME_WIRING_TASKS.md#rx-46",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/RX-46.md"
     },
     {
       "id": "RX-47",
@@ -898,8 +898,8 @@
         "RX-23",
         "RX-24"
       ],
-      "doc_file": "docs/managed-pc/PRODUCT_FLOW_TASKS.md#rx-47",
-      "evidence_path": "docs/validation/tasks/RX-47.md"
+      "doc_file": "docs/history/2026-12-26/managed-pc/PRODUCT_FLOW_TASKS.md#rx-47",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/RX-47.md"
     },
     {
       "id": "RX-48",
@@ -920,8 +920,8 @@
       "live_acceptance_tasks": [
         "RX-23"
       ],
-      "doc_file": "docs/managed-pc/PRODUCT_FLOW_TASKS.md#rx-48",
-      "evidence_path": "docs/validation/tasks/RX-48.md"
+      "doc_file": "docs/history/2026-12-26/managed-pc/PRODUCT_FLOW_TASKS.md#rx-48",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/RX-48.md"
     },
     {
       "id": "RX-49",
@@ -943,8 +943,8 @@
         "RX-23",
         "RX-24"
       ],
-      "doc_file": "docs/managed-pc/PRODUCT_FLOW_TASKS.md#rx-49",
-      "evidence_path": "docs/validation/tasks/RX-49.md"
+      "doc_file": "docs/history/2026-12-26/managed-pc/PRODUCT_FLOW_TASKS.md#rx-49",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/RX-49.md"
     },
     {
       "id": "RX-50",
@@ -964,8 +964,8 @@
       "live_acceptance_tasks": [
         "RX-23"
       ],
-      "doc_file": "docs/managed-pc/PRODUCT_FLOW_TASKS.md#rx-50",
-      "evidence_path": "docs/validation/tasks/RX-50.md"
+      "doc_file": "docs/history/2026-12-26/managed-pc/PRODUCT_FLOW_TASKS.md#rx-50",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/RX-50.md"
     },
     {
       "id": "RX-51",
@@ -986,8 +986,8 @@
       "live_acceptance_tasks": [
         "RX-23"
       ],
-      "doc_file": "docs/managed-pc/PRODUCT_FLOW_TASKS.md#rx-51",
-      "evidence_path": "docs/validation/tasks/RX-51.md"
+      "doc_file": "docs/history/2026-12-26/managed-pc/PRODUCT_FLOW_TASKS.md#rx-51",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/RX-51.md"
     },
     {
       "id": "RX-52",
@@ -1010,8 +1010,8 @@
         "RX-23",
         "RX-25"
       ],
-      "doc_file": "docs/managed-pc/PRODUCT_FLOW_TASKS.md#rx-52",
-      "evidence_path": "docs/validation/tasks/RX-52.md"
+      "doc_file": "docs/history/2026-12-26/managed-pc/PRODUCT_FLOW_TASKS.md#rx-52",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/RX-52.md"
     },
     {
       "id": "RX-53",
@@ -1033,8 +1033,8 @@
       "live_acceptance_tasks": [
         "RX-25"
       ],
-      "doc_file": "docs/managed-pc/PRODUCT_FLOW_TASKS.md#rx-53",
-      "evidence_path": "docs/validation/tasks/RX-53.md"
+      "doc_file": "docs/history/2026-12-26/managed-pc/PRODUCT_FLOW_TASKS.md#rx-53",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/RX-53.md"
     },
     {
       "id": "RX-54",
@@ -1055,8 +1055,8 @@
         "RX-23",
         "RX-24"
       ],
-      "doc_file": "docs/managed-pc/PRODUCT_FLOW_TASKS.md#rx-54",
-      "evidence_path": "docs/validation/tasks/RX-54.md"
+      "doc_file": "docs/history/2026-12-26/managed-pc/PRODUCT_FLOW_TASKS.md#rx-54",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/RX-54.md"
     },
     {
       "id": "RX-55",
@@ -1078,8 +1078,8 @@
       "live_acceptance_tasks": [
         "W16-02"
       ],
-      "doc_file": "docs/managed-pc/SUPPORT_FEATURE_TASKS.md#rx-55",
-      "evidence_path": "docs/validation/tasks/RX-55.md"
+      "doc_file": "docs/history/2026-12-26/managed-pc/SUPPORT_FEATURE_TASKS.md#rx-55",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/RX-55.md"
     },
     {
       "id": "RX-56",
@@ -1100,8 +1100,8 @@
       "live_acceptance_tasks": [
         "W11-04"
       ],
-      "doc_file": "docs/managed-pc/SUPPORT_FEATURE_TASKS.md#rx-56",
-      "evidence_path": "docs/validation/tasks/RX-56.md"
+      "doc_file": "docs/history/2026-12-26/managed-pc/SUPPORT_FEATURE_TASKS.md#rx-56",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/RX-56.md"
     },
     {
       "id": "RX-57",
@@ -1122,8 +1122,8 @@
       "live_acceptance_tasks": [
         "W11-06"
       ],
-      "doc_file": "docs/managed-pc/SUPPORT_FEATURE_TASKS.md#rx-57",
-      "evidence_path": "docs/validation/tasks/RX-57.md"
+      "doc_file": "docs/history/2026-12-26/managed-pc/SUPPORT_FEATURE_TASKS.md#rx-57",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/RX-57.md"
     },
     {
       "id": "RX-58",
@@ -1144,8 +1144,8 @@
       "live_acceptance_tasks": [
         "W15-04"
       ],
-      "doc_file": "docs/managed-pc/SUPPORT_FEATURE_TASKS.md#rx-58",
-      "evidence_path": "docs/validation/tasks/RX-58.md"
+      "doc_file": "docs/history/2026-12-26/managed-pc/SUPPORT_FEATURE_TASKS.md#rx-58",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/RX-58.md"
     },
     {
       "id": "RX-59",
@@ -1165,8 +1165,8 @@
       "live_acceptance_tasks": [
         "RX-21"
       ],
-      "doc_file": "docs/managed-pc/SUPPORT_FEATURE_TASKS.md#rx-59",
-      "evidence_path": "docs/validation/tasks/RX-59.md"
+      "doc_file": "docs/history/2026-12-26/managed-pc/SUPPORT_FEATURE_TASKS.md#rx-59",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/RX-59.md"
     },
     {
       "id": "RX-60",
@@ -1187,8 +1187,8 @@
         "RX-22",
         "RX-24"
       ],
-      "doc_file": "docs/managed-pc/SUPPORT_FEATURE_TASKS.md#rx-60",
-      "evidence_path": "docs/validation/tasks/RX-60.md"
+      "doc_file": "docs/history/2026-12-26/managed-pc/SUPPORT_FEATURE_TASKS.md#rx-60",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/RX-60.md"
     },
     {
       "id": "RX-61",
@@ -1209,8 +1209,8 @@
       "live_acceptance_tasks": [
         "RX-24"
       ],
-      "doc_file": "docs/managed-pc/SUPPORT_FEATURE_TASKS.md#rx-61",
-      "evidence_path": "docs/validation/tasks/RX-61.md"
+      "doc_file": "docs/history/2026-12-26/managed-pc/SUPPORT_FEATURE_TASKS.md#rx-61",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/RX-61.md"
     },
     {
       "id": "RX-62",
@@ -1231,8 +1231,8 @@
       "live_acceptance_tasks": [
         "RX-27"
       ],
-      "doc_file": "docs/managed-pc/SUPPORT_FEATURE_TASKS.md#rx-62",
-      "evidence_path": "docs/validation/tasks/RX-62.md"
+      "doc_file": "docs/history/2026-12-26/managed-pc/SUPPORT_FEATURE_TASKS.md#rx-62",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/RX-62.md"
     },
     {
       "id": "RX-63",
@@ -1253,8 +1253,8 @@
         "RX-21",
         "RX-23"
       ],
-      "doc_file": "docs/managed-pc/ENTRY_COMPLETION_TASKS.md#rx-63",
-      "evidence_path": "docs/validation/tasks/RX-63.md"
+      "doc_file": "docs/history/2026-12-26/managed-pc/ENTRY_COMPLETION_TASKS.md#rx-63",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/RX-63.md"
     },
     {
       "id": "RX-64",
@@ -1274,8 +1274,8 @@
       "live_acceptance_tasks": [
         "RX-23"
       ],
-      "doc_file": "docs/managed-pc/ENTRY_COMPLETION_TASKS.md#rx-64",
-      "evidence_path": "docs/validation/tasks/RX-64.md"
+      "doc_file": "docs/history/2026-12-26/managed-pc/ENTRY_COMPLETION_TASKS.md#rx-64",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/RX-64.md"
     },
     {
       "id": "RX-65",
@@ -1296,8 +1296,8 @@
       "live_acceptance_tasks": [
         "RX-23"
       ],
-      "doc_file": "docs/managed-pc/ENTRY_COMPLETION_TASKS.md#rx-65",
-      "evidence_path": "docs/validation/tasks/RX-65.md"
+      "doc_file": "docs/history/2026-12-26/managed-pc/ENTRY_COMPLETION_TASKS.md#rx-65",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/RX-65.md"
     },
     {
       "id": "RX-66",
@@ -1317,8 +1317,8 @@
       "live_acceptance_tasks": [
         "RX-23"
       ],
-      "doc_file": "docs/managed-pc/ENTRY_COMPLETION_TASKS.md#rx-66",
-      "evidence_path": "docs/validation/tasks/RX-66.md"
+      "doc_file": "docs/history/2026-12-26/managed-pc/ENTRY_COMPLETION_TASKS.md#rx-66",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/RX-66.md"
     },
     {
       "id": "RX-67",
@@ -1341,8 +1341,8 @@
         "RX-23",
         "RX-25"
       ],
-      "doc_file": "docs/managed-pc/ENTRY_COMPLETION_TASKS.md#rx-67",
-      "evidence_path": "docs/validation/tasks/RX-67.md"
+      "doc_file": "docs/history/2026-12-26/managed-pc/ENTRY_COMPLETION_TASKS.md#rx-67",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/RX-67.md"
     },
     {
       "id": "RX-68",
@@ -1364,8 +1364,8 @@
       "live_acceptance_tasks": [
         "RX-23"
       ],
-      "doc_file": "docs/managed-pc/ENTRY_COMPLETION_TASKS.md#rx-68",
-      "evidence_path": "docs/validation/tasks/RX-68.md"
+      "doc_file": "docs/history/2026-12-26/managed-pc/ENTRY_COMPLETION_TASKS.md#rx-68",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/RX-68.md"
     },
     {
       "id": "RX-69",
@@ -1386,8 +1386,8 @@
       "live_acceptance_tasks": [
         "W16-02"
       ],
-      "doc_file": "docs/managed-pc/ENTRY_COMPLETION_TASKS.md#rx-69",
-      "evidence_path": "docs/validation/tasks/RX-69.md"
+      "doc_file": "docs/history/2026-12-26/managed-pc/ENTRY_COMPLETION_TASKS.md#rx-69",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/RX-69.md"
     },
     {
       "id": "RX-70",
@@ -1408,8 +1408,8 @@
         "RX-22",
         "RX-24"
       ],
-      "doc_file": "docs/managed-pc/ENTRY_COMPLETION_TASKS.md#rx-70",
-      "evidence_path": "docs/validation/tasks/RX-70.md"
+      "doc_file": "docs/history/2026-12-26/managed-pc/ENTRY_COMPLETION_TASKS.md#rx-70",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/RX-70.md"
     },
     {
       "id": "RX-71",
@@ -1435,8 +1435,8 @@
       "live_acceptance_tasks": [
         "RX-23"
       ],
-      "doc_file": "docs/managed-pc/ENTRY_COMPLETION_TASKS.md#rx-71",
-      "evidence_path": "docs/validation/tasks/RX-71.md"
+      "doc_file": "docs/history/2026-12-26/managed-pc/ENTRY_COMPLETION_TASKS.md#rx-71",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/RX-71.md"
     },
     {
       "id": "RX-72",
@@ -1459,8 +1459,8 @@
         "RX-24",
         "RX-25"
       ],
-      "doc_file": "docs/managed-pc/RESULTS_AND_NATIVE_TASKS.md#rx-72",
-      "evidence_path": "docs/validation/tasks/RX-72.md"
+      "doc_file": "docs/history/2026-12-26/managed-pc/RESULTS_AND_NATIVE_TASKS.md#rx-72",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/RX-72.md"
     },
     {
       "id": "RX-73",
@@ -1483,8 +1483,8 @@
         "RX-26",
         "RX-27"
       ],
-      "doc_file": "docs/managed-pc/RESULTS_AND_NATIVE_TASKS.md#rx-73",
-      "evidence_path": "docs/validation/tasks/RX-73.md"
+      "doc_file": "docs/history/2026-12-26/managed-pc/RESULTS_AND_NATIVE_TASKS.md#rx-73",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/RX-73.md"
     },
     {
       "id": "RX-74",
@@ -1504,8 +1504,8 @@
       "live_acceptance_tasks": [
         "W11-06"
       ],
-      "doc_file": "docs/managed-pc/RESULTS_AND_NATIVE_TASKS.md#rx-74",
-      "evidence_path": "docs/validation/tasks/RX-74.md"
+      "doc_file": "docs/history/2026-12-26/managed-pc/RESULTS_AND_NATIVE_TASKS.md#rx-74",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/RX-74.md"
     },
     {
       "id": "RX-75",
@@ -1525,8 +1525,8 @@
       "live_acceptance_tasks": [
         "RX-23"
       ],
-      "doc_file": "docs/managed-pc/RESULTS_AND_NATIVE_TASKS.md#rx-75",
-      "evidence_path": "docs/validation/tasks/RX-75.md"
+      "doc_file": "docs/history/2026-12-26/managed-pc/RESULTS_AND_NATIVE_TASKS.md#rx-75",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/RX-75.md"
     },
     {
       "id": "RX-76",
@@ -1548,8 +1548,8 @@
         "RX-22",
         "RX-24"
       ],
-      "doc_file": "docs/managed-pc/RESULTS_AND_NATIVE_TASKS.md#rx-76",
-      "evidence_path": "docs/validation/tasks/RX-76.md"
+      "doc_file": "docs/history/2026-12-26/managed-pc/RESULTS_AND_NATIVE_TASKS.md#rx-76",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/RX-76.md"
     },
     {
       "id": "RX-77",
@@ -1573,8 +1573,8 @@
         "RX-23",
         "RX-25"
       ],
-      "doc_file": "docs/managed-pc/RESULTS_AND_NATIVE_TASKS.md#rx-77",
-      "evidence_path": "docs/validation/tasks/RX-77.md"
+      "doc_file": "docs/history/2026-12-26/managed-pc/RESULTS_AND_NATIVE_TASKS.md#rx-77",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/RX-77.md"
     },
     {
       "id": "RX-78",
@@ -1595,8 +1595,8 @@
       "live_acceptance_tasks": [
         "RX-21"
       ],
-      "doc_file": "docs/managed-pc/RESULTS_AND_NATIVE_TASKS.md#rx-78",
-      "evidence_path": "docs/validation/tasks/RX-78.md"
+      "doc_file": "docs/history/2026-12-26/managed-pc/RESULTS_AND_NATIVE_TASKS.md#rx-78",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/RX-78.md"
     },
     {
       "id": "RX-79",
@@ -1619,8 +1619,8 @@
         "RX-23",
         "RX-24"
       ],
-      "doc_file": "docs/managed-pc/UI_EXECUTION_TASKS.md#rx-79",
-      "evidence_path": "docs/validation/tasks/RX-79.md"
+      "doc_file": "docs/history/2026-12-26/managed-pc/UI_EXECUTION_TASKS.md#rx-79",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/RX-79.md"
     },
     {
       "id": "RX-80",
@@ -1642,8 +1642,8 @@
         "RX-23",
         "RX-24"
       ],
-      "doc_file": "docs/managed-pc/UI_EXECUTION_TASKS.md#rx-80",
-      "evidence_path": "docs/validation/tasks/RX-80.md"
+      "doc_file": "docs/history/2026-12-26/managed-pc/UI_EXECUTION_TASKS.md#rx-80",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/RX-80.md"
     },
     {
       "id": "RX-81",
@@ -1660,8 +1660,8 @@
       ],
       "verification_scope": "core_contract",
       "live_acceptance_tasks": [],
-      "doc_file": "docs/managed-pc/UI_EXECUTION_TASKS.md#rx-81",
-      "evidence_path": "docs/validation/tasks/RX-81.md"
+      "doc_file": "docs/history/2026-12-26/managed-pc/UI_EXECUTION_TASKS.md#rx-81",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/RX-81.md"
     },
     {
       "id": "RX-82",
@@ -1679,8 +1679,8 @@
       ],
       "verification_scope": "core_contract",
       "live_acceptance_tasks": [],
-      "doc_file": "docs/managed-pc/UI_EXECUTION_TASKS.md#rx-82",
-      "evidence_path": "docs/validation/tasks/RX-82.md"
+      "doc_file": "docs/history/2026-12-26/managed-pc/UI_EXECUTION_TASKS.md#rx-82",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/RX-82.md"
     },
     {
       "id": "RX-83",
@@ -1698,8 +1698,8 @@
       ],
       "verification_scope": "core_contract",
       "live_acceptance_tasks": [],
-      "doc_file": "docs/managed-pc/UI_EXECUTION_TASKS.md#rx-83",
-      "evidence_path": "docs/validation/tasks/RX-83.md"
+      "doc_file": "docs/history/2026-12-26/managed-pc/UI_EXECUTION_TASKS.md#rx-83",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/RX-83.md"
     },
     {
       "id": "RX-84",
@@ -1717,8 +1717,8 @@
       ],
       "verification_scope": "core_contract",
       "live_acceptance_tasks": [],
-      "doc_file": "docs/managed-pc/UI_EXECUTION_TASKS.md#rx-84",
-      "evidence_path": "docs/validation/tasks/RX-84.md"
+      "doc_file": "docs/history/2026-12-26/managed-pc/UI_EXECUTION_TASKS.md#rx-84",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/RX-84.md"
     },
     {
       "id": "RX-85",
@@ -1736,8 +1736,8 @@
       ],
       "verification_scope": "core_contract",
       "live_acceptance_tasks": [],
-      "doc_file": "docs/managed-pc/UI_EXECUTION_TASKS.md#rx-85",
-      "evidence_path": "docs/validation/tasks/RX-85.md"
+      "doc_file": "docs/history/2026-12-26/managed-pc/UI_EXECUTION_TASKS.md#rx-85",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/RX-85.md"
     },
     {
       "id": "RX-86",
@@ -1759,8 +1759,8 @@
         "RX-23",
         "RX-24"
       ],
-      "doc_file": "docs/managed-pc/UI_EXECUTION_TASKS.md#rx-86",
-      "evidence_path": "docs/validation/tasks/RX-86.md"
+      "doc_file": "docs/history/2026-12-26/managed-pc/UI_EXECUTION_TASKS.md#rx-86",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/RX-86.md"
     },
     {
       "id": "RX-87",
@@ -1786,8 +1786,8 @@
       "live_acceptance_tasks": [
         "RX-23"
       ],
-      "doc_file": "docs/managed-pc/UI_EXECUTION_TASKS.md#rx-87",
-      "evidence_path": "docs/validation/tasks/RX-87.md"
+      "doc_file": "docs/history/2026-12-26/managed-pc/UI_EXECUTION_TASKS.md#rx-87",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/RX-87.md"
     },
     {
       "id": "RX-88",
@@ -1814,8 +1814,8 @@
       "live_acceptance_tasks": [
         "RX-24"
       ],
-      "doc_file": "docs/managed-pc/UI_EXECUTION_TASKS.md#rx-88",
-      "evidence_path": "docs/validation/tasks/RX-88.md"
+      "doc_file": "docs/history/2026-12-26/managed-pc/UI_EXECUTION_TASKS.md#rx-88",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/RX-88.md"
     },
     {
       "id": "RX-89",
@@ -1840,8 +1840,8 @@
         "RX-23",
         "RX-24"
       ],
-      "doc_file": "docs/managed-pc/UI_EXECUTION_TASKS.md#rx-89",
-      "evidence_path": "docs/validation/tasks/RX-89.md"
+      "doc_file": "docs/history/2026-12-26/managed-pc/UI_EXECUTION_TASKS.md#rx-89",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/RX-89.md"
     },
     {
       "id": "RX-90",
@@ -1862,8 +1862,8 @@
         "RX-23",
         "RX-24"
       ],
-      "doc_file": "docs/managed-pc/UI_EXECUTION_TASKS.md#rx-90",
-      "evidence_path": "docs/validation/tasks/RX-90.md"
+      "doc_file": "docs/history/2026-12-26/managed-pc/UI_EXECUTION_TASKS.md#rx-90",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/RX-90.md"
     },
     {
       "id": "RX-91",
@@ -1880,8 +1880,8 @@
       ],
       "verification_scope": "core_contract",
       "live_acceptance_tasks": [],
-      "doc_file": "docs/managed-pc/UI_EXECUTION_TASKS.md#rx-91",
-      "evidence_path": "docs/validation/tasks/RX-91.md"
+      "doc_file": "docs/history/2026-12-26/managed-pc/UI_EXECUTION_TASKS.md#rx-91",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/RX-91.md"
     },
     {
       "id": "RX-92",
@@ -1903,8 +1903,8 @@
         "RX-23",
         "RX-24"
       ],
-      "doc_file": "docs/managed-pc/HEALING_ADMISSION_TASKS.md#rx-92",
-      "evidence_path": "docs/validation/tasks/RX-92.md"
+      "doc_file": "docs/history/2026-12-26/managed-pc/HEALING_ADMISSION_TASKS.md#rx-92",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/RX-92.md"
     },
     {
       "id": "RX-93",
@@ -1924,8 +1924,8 @@
         "RX-23",
         "RX-24"
       ],
-      "doc_file": "docs/managed-pc/HEALING_ADMISSION_TASKS.md#rx-93",
-      "evidence_path": "docs/validation/tasks/RX-93.md"
+      "doc_file": "docs/history/2026-12-26/managed-pc/HEALING_ADMISSION_TASKS.md#rx-93",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/RX-93.md"
     },
     {
       "id": "RX-94",
@@ -1946,8 +1946,8 @@
         "RX-23",
         "RX-24"
       ],
-      "doc_file": "docs/managed-pc/HEALING_ADMISSION_TASKS.md#rx-94",
-      "evidence_path": "docs/validation/tasks/RX-94.md"
+      "doc_file": "docs/history/2026-12-26/managed-pc/HEALING_ADMISSION_TASKS.md#rx-94",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/RX-94.md"
     },
     {
       "id": "RX-95",
@@ -1968,8 +1968,8 @@
         "RX-23",
         "RX-24"
       ],
-      "doc_file": "docs/managed-pc/HEALING_ADMISSION_TASKS.md#rx-95",
-      "evidence_path": "docs/validation/tasks/RX-95.md"
+      "doc_file": "docs/history/2026-12-26/managed-pc/HEALING_ADMISSION_TASKS.md#rx-95",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/RX-95.md"
     },
     {
       "id": "RX-96",
@@ -1990,8 +1990,8 @@
         "RX-23",
         "RX-24"
       ],
-      "doc_file": "docs/managed-pc/HEALING_ADMISSION_TASKS.md#rx-96",
-      "evidence_path": "docs/validation/tasks/RX-96.md"
+      "doc_file": "docs/history/2026-12-26/managed-pc/HEALING_ADMISSION_TASKS.md#rx-96",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/RX-96.md"
     },
     {
       "id": "RX-97",
@@ -2012,8 +2012,8 @@
         "RX-23",
         "RX-24"
       ],
-      "doc_file": "docs/managed-pc/MODEL_REQUEST_TASKS.md#rx-97",
-      "evidence_path": "docs/validation/tasks/RX-97.md"
+      "doc_file": "docs/history/2026-12-26/managed-pc/MODEL_REQUEST_TASKS.md#rx-97",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/RX-97.md"
     },
     {
       "id": "RX-98",
@@ -2034,8 +2034,8 @@
         "RX-23",
         "RX-24"
       ],
-      "doc_file": "docs/managed-pc/MODEL_REQUEST_TASKS.md#rx-98",
-      "evidence_path": "docs/validation/tasks/RX-98.md"
+      "doc_file": "docs/history/2026-12-26/managed-pc/MODEL_REQUEST_TASKS.md#rx-98",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/RX-98.md"
     },
     {
       "id": "RX-99",
@@ -2057,8 +2057,8 @@
         "RX-23",
         "RX-24"
       ],
-      "doc_file": "docs/managed-pc/MODEL_OBSERVATION_TASKS.md",
-      "evidence_path": "docs/validation/tasks/RX-99.md"
+      "doc_file": "docs/history/2026-12-26/managed-pc/MODEL_OBSERVATION_TASKS.md",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/RX-99.md"
     }
   ]
 }

@@ -101,6 +101,26 @@ def test_new_rerun_rechecks_resource_without_creating_jobs(ux_app, state):
         assert counts(connection) == before
 
 
+def test_rerun_preserves_the_original_apk_even_when_case_has_no_build(ux_app):
+    _, project, database = ux_app
+    actor = Actor(uuid4(), UUID(project), True)
+    graph = _rerun_graph(database, project, str(actor.actor_id))
+    key = IdempotencyKey(actor.actor_id, UUID(project), "rerun_execution", "apk-rerun")
+    pin = dict(build_id=str(uuid4()), build_hash="sha256:" + "e"*64, build_version_code="17",
+               build_package="com.example.app", build_version_name="1.7", build_signer_sha256="a"*64)
+    with sqlite3.connect(database) as c:
+        c.execute("INSERT INTO app_builds(project_id,build_id,content_hash) VALUES(?,?,?)",
+                  (project, pin["build_id"], pin["build_hash"]))
+        limits = json.loads(c.execute("SELECT limits FROM jobs WHERE job_id=?", (graph["failed_job"],)).fetchone()[0])
+        c.execute("UPDATE jobs SET limits=? WHERE job_id=?", (json.dumps({**limits, **pin}), graph["failed_job"]))
+        result = preview_rerun(Transaction(c), actor, UUID(graph["execution"]),
+                               {"scope":"failed","reason":"retry same build"}, key)
+        assert result.ready, result.blockers
+        assert pin.items() <= result.resolved_items[0].limits.items()
+        saved = json.loads(c.execute("SELECT limits FROM jobs WHERE status='queued' ORDER BY rowid DESC").fetchone()[0])
+        assert pin.items() <= saved.items()
+
+
 def test_completed_rerun_receipt_is_readable_after_resource_goes_offline(ux_app):
     _, project, database = ux_app
     actor = Actor(uuid4(), UUID(project), True)

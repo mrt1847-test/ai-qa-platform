@@ -46,6 +46,49 @@ def bind_proposal_store(store: Store) -> Iterator[None]:
         _store.reset(token)
 
 
+def import_sources(actor: Actor):
+    """Only the names and IDs of current, unarchived sources enter the steps page."""
+    return _bound_store()._connection.execute("""
+        SELECT t.name,v.version_id,v.revision FROM test_cases t
+        JOIN tc_versions v ON v.project_id=t.project_id AND v.version_id=t.latest_version_id
+        WHERE t.project_id=? AND t.archived_at IS NULL ORDER BY t.name,t.tc_id
+    """, (str(actor.project_scope),)).fetchall()
+
+
+def saved_source_proposal(actor: Actor, case_id: UUID, head: UUID, source_id: UUID) -> CaseProposalInput:
+    """Prepare a copy against this case's draft without changing its reference or approval."""
+    row = _bound_store()._connection.execute("""
+        SELECT v.content_hash,v.definition_json,s.body_json FROM automation_cases c
+        JOIN case_versions v ON v.project_id=c.project_id AND v.case_id=c.case_id
+            AND v.version_id=c.latest_draft_version_id
+        JOIN test_cases t ON t.project_id=c.project_id AND t.archived_at IS NULL
+        JOIN tc_versions s ON s.project_id=t.project_id AND s.version_id=t.latest_version_id
+        WHERE c.project_id=? AND c.case_id=? AND c.archived_at IS NULL
+            AND v.version_id=? AND s.version_id=?
+    """, (str(actor.project_scope), str(case_id), str(head), str(source_id))).fetchone()
+    if row is None:
+        raise ProposalSource("source or draft changed")
+    body, source = json.loads(row[1]), json.loads(row[2])
+    for key in ("raw_text", "objective"):
+        if source.get(key):
+            body[key] = source[key]
+    for key in ("preconditions", "variables", "secret_refs", "final_expected", "path_policy"):
+        if key in source:
+            body[key] = source[key]
+    if isinstance(source.get("steps"), list):
+        body["steps"] = []
+        for index, step in enumerate(source["steps"], 1):
+            if not isinstance(step, dict):
+                raise ProposalSource("invalid source step")
+            expected = step.get("expected")
+            if not isinstance(expected, list):
+                expected = [{"id": f"tc-check-{index}", "kind": "text", "expected": str(expected)}] if expected else []
+            body["steps"].append({"id": step.get("id") or f"tc-step-{index}",
+                                  "instruction": step.get("instruction") or "",
+                                  "point": step.get("point"), "expected": expected})
+    return CaseProposalInput(case_id, head, str(row[0]), "tc_import", body, None, source_id)
+
+
 def create_case_proposal(actor: Actor, proposal: CaseProposalInput) -> CaseProposalView:
     if actor.project_scope is None:
         raise ProposalNotFound("proposal was not found")

@@ -16,6 +16,11 @@
       form.setAttribute('aria-busy',name === 'saving' ? 'true' : 'false');
       if(name==='saving'&&!savingButtons){savingButtons=Array.from(form.querySelectorAll('[data-save-button],button[type="submit"],input[type="submit"]')).map(function(button){return {node:button,disabled:button.disabled};});savingButtons.forEach(function(item){item.node.disabled=true;});}
       else if(name!=='saving'&&savingButtons){savingButtons.forEach(function(item){item.node.disabled=item.disabled;});savingButtons=null;}
+      if (options.disableUnchanged && name !== 'saving') {
+        form.querySelectorAll('[data-save-button]').forEach(function(button) {
+          button.disabled = name === 'unknown' || !isDirty();
+        });
+      }
       if (!feedback) return;
       var confirm = feedback.querySelector('[data-confirm-pending]');if(confirm)confirm.hidden=name!=='unknown'||!pending;
       var note = feedback.querySelector('[data-save-message]');
@@ -78,7 +83,7 @@
       var payload, serialized;
       try {payload=copy(options.read());serialized=JSON.stringify(payload);}
       catch (error) {state('invalid',error.message,error.fields);return Promise.resolve(false);}
-      if (acknowledged && serialized === original && !pending) return Promise.resolve(true);
+      if ((acknowledged || options.disableUnchanged) && serialized === original && !pending) return Promise.resolve(true);
       if (pending && pending.body !== serialized && form.dataset.saveState === 'unknown') {
         state('unknown','확인되지 않은 이전 요청이 있습니다. 아래에서 저장 여부를 확인하세요. 지금 수정한 값은 유지됩니다.');
         return Promise.resolve(false);

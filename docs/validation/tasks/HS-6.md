@@ -6,7 +6,10 @@
 
 `test_hs3_remote_evidence.py`에서 정상 worker upload API→ACK 후 cache 손실/worker offline의 조회, 모의 private object에 저장한 source→사람 review/approval→동일 package actor AI0/healing OFF 재생을 확인했다. 실제 Postgres의 approval/package 원자성은 별도 HS-2 검사다. 모든 조합을 실제 배포에서 끝까지 실행한 것으로 합산하지 않는다.
 
-실제 수용은 다음을 모두 기록한다:
+## 실제 수용 조건
+
+- [ ] 운영 모델 호출은 승인된 범위와 한도 안에서 진행한다. [이전 로컬 시험](../../history/2026-12-26/validation/tasks/AI-LIVE-03.md)과 구분해 실제 서버에서 Mobile-Agent를 통한 녹화와 승인본 재생을 기록한다. 월 3,000건 비용 환산은 RX-29에서 진행한다.
+
 
 1. 다른 네트워크 브라우저로 운영 Supabase 이메일 로그인과 프로젝트 접근.
 2. online Android worker의 작은 실제 AI 녹화와 동작별 PNG/log의 SQL metadata·Storage object·ACK 일치.

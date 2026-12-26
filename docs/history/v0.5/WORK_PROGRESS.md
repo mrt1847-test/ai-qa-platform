@@ -17,7 +17,7 @@
 | 구분 | 현재 상태 | 근거 |
 |---|---|---|
 | 기술 조사·설계 | 검토용 문서 작성 완료 | DESIGN / RESEARCH / UI_SPEC / DATA_DESIGN |
-| 클릭 가능한 프런트 샘플 | 작성·주요 데스크톱 동선 확인 완료 | [체험 안내](prototype/README.md), [확인 기록](prototype/VALIDATION.md) |
+| 클릭 가능한 프런트 샘플 | 작성·주요 데스크톱 동선 확인 완료 | [체험 안내](../../../prototype/README.md), [확인 기록](../../../prototype/VALIDATION.md) |
 | 실제 제품 구현 | **완료 0 / 28개 작업 단위** | 아래 W01–W28 모두 미착수 |
 | 실제 AI·Web·Android 검증 | 미실행 | 모의 화면/결과를 실기기 근거로 계산하지 않음 |
 | 실제 DB·보관·복구 검증 | 미실행 | 논리 설계만 존재 |

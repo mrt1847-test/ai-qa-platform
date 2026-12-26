@@ -1,6 +1,6 @@
 # 등록 실행 PC와 독립 관리 서버 구현 경계
 
-2026-12-26 · [현재 배치](../superpowers/specs/2026-11-20-render-supabase-worker-design.md) · [초기 설계](../superpowers/specs/2026-11-02-managed-pc-execution-design.md) · [실행 큐](../../NEXT_ACTION.md) · [카드 색인](IMPLEMENTATION_TASKS.json)
+2026-12-26 · [현재 배치](../design/DEPLOYMENT.md) · [초기 설계](../history/2026-12-26/superpowers/specs/2026-11-02-managed-pc-execution-design.md) · [실행 큐](../../NEXT_ACTION.md) · [카드 색인](IMPLEMENTATION_TASKS.json)
 
 현재 PC를 첫 실행 자원으로 등록한다. 독립 관리 서버가 로그인, job/lease, DB, 증거, 검토와 승인을 소유한다. 접속 PC는 브라우저에서 이 서버에 접속한다. 실행 PC의 워커는 HTTPS outbound로 제어와 증거를 교환하고 자신에게 연결된 Android 또는 격리 브라우저만 사용한다.
 
@@ -40,10 +40,10 @@
 
 | 영역 | 현재 적용과 인계 |
 | --- | --- |
-| 원격 워커 | [RX-01~08](WORKER_TASKS.md). 서버 세대·인증·영수증·제어·증거·종료·소비를 각각 검증한다. |
-| 엔진 | [RX-09~15, RX-30~31](ENGINE_TASKS.md). AD-01의 명시 serial 관찰을 재사용한다. AD-02의 inventory/선택은 RX-09·RX-23, AD-03의 행동/증거는 RX-10·RX-23, AD-04의 소비는 RX-08·RX-23으로 넘긴다. AD-02~04는 과거 개발 카드로 보존하고 자동 선택에서 제외한다. |
-| 서버 | [RX-16~21, RX-28](SERVER_TASKS.md). 로그인·등록 화면·프로필·저장·비밀·복원 구현을 fixture에서 검증한 뒤 별도 호스트에서 수용한다. |
-| 실환경 | [RX-22~27, RX-29](ACCEPTANCE_TASKS.md). W01-02의 격리 증거는 RX-13/30/22에, W29-05의 native Web 통합 증거는 RX-24에 대응한다. 이전 Windows Home/VM 차단 이력과 원래 gate를 보존한다. 실제 Web backend 부재 중 Android 수용과 워커/서버 작업은 독립 진행한다. 두 플랫폼의 전원 종료 수용 RX-25는 양쪽 준비 후 수행한다. |
+| 원격 워커 | [RX-01~08](../history/2026-12-26/managed-pc/WORKER_TASKS.md). 서버 세대·인증·영수증·제어·증거·종료·소비를 각각 검증한다. |
+| 엔진 | [RX-09~15, RX-30~31](../history/2026-12-26/managed-pc/ENGINE_TASKS.md). AD-01의 명시 serial 관찰을 재사용한다. AD-02의 inventory/선택은 RX-09·RX-23, AD-03의 행동/증거는 RX-10·RX-23, AD-04의 소비는 RX-08·RX-23으로 넘긴다. AD-02~04는 과거 개발 카드로 보존하고 자동 선택에서 제외한다. |
+| 서버 | [RX-16~20, RX-28](../history/2026-12-26/managed-pc/SERVER_TASKS.md). 로그인·등록 화면·프로필·저장·비밀·복원 구현을 fixture에서 검증한 뒤 별도 호스트에서 수용한다. |
+| 실환경 | [RX-21~27, RX-29](ACCEPTANCE_TASKS.md). W01-02의 격리 증거는 RX-13/30/22에, W29-05의 native Web 통합 증거는 RX-24에 대응한다. 이전 Windows Home/VM 차단 이력과 원래 gate를 보존한다. 실제 Web backend 부재 중 Android 수용과 워커/서버 작업은 독립 진행한다. 두 플랫폼의 전원 종료 수용 RX-25는 양쪽 준비 후 수행한다. |
 | 선택 범위 | CF-01 상용 공급자 조사는 추후 요청이 있을 때 실행한다. 기존 W 완료 126/163은 local baseline이다. 과거 미완료 native 카드나 상용 공급자 조사를 현재 등록 PC 가지의 기본 선행으로 올리지 않는다. |
 
 ## 실행과 완료 기준
@@ -53,4 +53,4 @@
 - core 카드는 임시 DB/fixture/무작동 handler로 시험할 수 있다. UI 카드는 실제 브라우저의 키보드와 오류 경로도 확인한다. 실환경 카드는 필요한 실제 환경 증거가 있어야 완료된다. `docs/validation/tasks/<ID>.md`에 명령, 결과, 수정 파일, 인터페이스, 제약과 다음 소비자가 확인할 증거를 남긴다. 기존 W/AD 상태와 RX 상태는 별도로 추적한다.
 
 
-2026-11-15 실제 원본 실행 보강: AI-LIVE-02는 자체 평가 루프/호환 adapter이며 upstream 실행이 아니다. AI-LIVE-03의 adapters/mobile_agent_upstream.py는 third_party/mobile_agent의 고정 v3.5 main·build_messages/history·parser/rescale를 실제 호출했고 I/O만 Luna/typed driver로 바꿨다. 4동작 녹화 후 같은 source를 키 없는 별도 프로세스에서 AI0으로 재생했다. 이것은 로컬 reusable engine/CLI 수용이며 현재 정상 AndroidRecordingHandler가 이 원본 main을 호출한다는 증거는 아니다. 정상 연결은 MOBILE_AGENT_SERVER_WIRING_TASKS.md MA01~05다.
+2026-11-15 실제 원본 실행 보강: AI-LIVE-02는 자체 평가 루프/호환 adapter이며 upstream 실행이 아니다. AI-LIVE-03의 adapters/mobile_agent_upstream.py는 third_party/mobile_agent의 고정 v3.5 main·build_messages/history·parser/rescale를 실제 호출했고 I/O만 Luna/typed driver로 바꿨다. 4동작 녹화 후 같은 source를 키 없는 별도 프로세스에서 AI0으로 재생했다. 이것은 로컬 reusable engine/CLI 수용이며 현재 정상 AndroidRecordingHandler가 이 원본 main을 호출한다는 증거는 아니다. 정상 경로의 [구현 기록](../history/2026-12-26/managed-pc/MOBILE_AGENT_SERVER_WIRING_TASKS.md)과 [운영 수용 조건](../validation/tasks/HS-6.md)을 구분한다.

@@ -145,6 +145,7 @@ def test_rx_57_app_install_api_and_ui(tmp_path: Path) -> None:
         load_settings({"AIQA_HOST": "127.0.0.1", "AIQA_PORT": "8000", "AIQA_RUNTIME_ROOT": str(root)})
     )
     owner = Actor(uuid4(), None, True)
+    app.state.apk_metadata_tool = "fixture-meta"
     store = app.state.open_store()
     migrate_store(store)
     with bind_store(store):
@@ -226,7 +227,6 @@ async def _flow(app: object, project_id: str, database: Path, apk: bytes) -> dic
                 "filename": "demo.apk",
                 "body_base64": base64.b64encode(apk).decode("ascii"),
                 "declared_length": len(apk),
-                "tool_path": "fixture-meta",
             },
             headers=headers,
         )

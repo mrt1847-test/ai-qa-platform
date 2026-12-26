@@ -57,6 +57,7 @@ class WorkerScope:
     permitted_projects: tuple[UUID, ...]
     permitted_purposes: tuple[str, ...]
     token_id: str | None = None
+    ci_android: bool = False
 
 
 @dataclass(frozen=True, slots=True)

@@ -1,4 +1,4 @@
-"""Optional TC routes. Import proposal persistence belongs to a later job schema."""
+"""Legacy source APIs and bookmarked URLs. The case editor owns imports."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ from uuid import UUID, uuid4
 import json
 
 from fastapi import FastAPI, Request
-from fastapi.responses import HTMLResponse, JSONResponse
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.routing import APIRouter
 from aiqa.api.mutations import BrowserMutationRoute
 
@@ -33,10 +33,8 @@ from aiqa.domain.tcs import (
     set_tc_reference,
 )
 from aiqa.domain.versions import CaseNotFound, ForeignTc, bind_case_store
-from aiqa.api.cases import _editor_snapshot, _pending_proposals
 from aiqa.store.database import migrate_store
 from aiqa.store.models import CaseMetadataView, TcRevisionInput, TcVersionView
-from aiqa.web.routes import UiQueryState, render_template
 
 router = APIRouter(prefix="/api/v1", route_class=BrowserMutationRoute)
 pages = APIRouter(route_class=BrowserMutationRoute)
@@ -67,60 +65,22 @@ async def get_tcs(project_id: str, request: Request) -> JSONResponse:
     return JSONResponse(status_code=200, content={"items": items, "tc_required": False})
 
 
-@pages.get("/ui/projects/{project_id}/tcs", response_class=HTMLResponse)
-async def tcs_page(project_id: str, request: Request) -> HTMLResponse:
-    project = _uuid(project_id)
-    if isinstance(project, JSONResponse):
-        return HTMLResponse(status_code=404, content="선택 TC를 찾지 못했습니다.")
-    query = request.query_params.get("q", "")
-    with _bound(request) as actor_box:
+@pages.get("/ui/projects/{project_id}/tcs", include_in_schema=False, response_model=None)
+def legacy_tcs_page(project_id: UUID, request: Request):
+    """Keep bookmarks useful without retaining a second list or editor."""
+    with _bound(request):
         try:
-            actor_box.append(authorize_page(request, project))
-            items = _tc_rows(project, query)
-            cases, selected = _case_choices(project,request.query_params.get('case_id'))
-            snapshot = None if selected is None else _editor_snapshot(actor_box[0],UUID(selected['case_id']))
-            proposals = [] if selected is None else _pending_proposals(actor_box[0],UUID(selected['case_id']))
+            authorize_page(request, project_id)
         except (OriginRejected, ProjectHidden, AuthRequired):
             return HTMLResponse(status_code=401, content="이 화면을 볼 권한이 없습니다.")
-    return render_template(
-        request,
-        "tcs.html",
-        {
-            "shell": True,
-            "title": "선택 TC",
-            "heading": "선택 TC",
-            "section": "list",
-            "connected": True,
-            "state": "ready",
-            "dirty": False,
-            "query": UiQueryState(query, "name", "", "", ""),
-            "crumbs": (("선택 TC", f"/ui/projects/{project}/tcs"),),
-            "list_href": f"/ui/projects/{project}/tcs",
-            "detail_href": f"/ui/projects/{project}/tcs",
-            "request": request,
-            "project_id": str(project),
-            "q": query,
-            "items": items,
-            "cases": cases,
-            "selected_case": selected,
-            "snapshot": snapshot,
-            "proposals": proposals,
-            "case_id": "" if selected is None else selected["case_id"],
-            "head": "" if snapshot is None else snapshot["expected_head"],
-        },
-    )
-
-
-
-def _case_choices(project, selected_id):
-    from aiqa.domain.tcs import _bound_store
-    with _bound_store().transaction() as connection:
-        rows=connection.execute("""SELECT c.case_id,c.name,c.lock_version,v.version_id,v.content_hash
-        FROM automation_cases c LEFT JOIN case_versions v ON v.project_id=c.project_id AND v.version_id=c.latest_draft_version_id
-        WHERE c.project_id=? AND c.archived_at IS NULL ORDER BY c.name""",(str(project),)).fetchall()
-    cases=[{'case_id':str(r[0]),'name':str(r[1]),'lock_version':int(r[2]),'version_id':r[3],'content_hash':r[4]} for r in rows]
-    selected=next((item for item in cases if item['case_id']==selected_id),None)
-    return cases,selected
+    target = f"/ui/projects/{project_id}/cases"
+    try:
+        case = UUID(request.query_params.get("case_id", ""))
+    except ValueError:
+        pass
+    else:
+        target += f"/{case}/definition"
+    return RedirectResponse(target, status_code=303)
 
 
 def _check_tc_revision(project,tc_id,payload):

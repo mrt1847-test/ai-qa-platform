@@ -1,0 +1,9 @@
+<label>이번 실행의 Android 빌드
+  <select name="build_id" id="execution-build" aria-describedby="execution-build-hint">
+    <option value="">기존 설정 유지 · 지정된 빌드가 없으면 설치된 앱 사용</option>
+    {% for item in builds|reverse if item.ready and item.signer_sha256 and item.version_code %}
+    <option value="{{ item.build_id }}">{{ item.package_name }} · {{ item.version_name or '버전명 없음' }} ({{ item.version_code }}) · {{ item.filename }} · {{ item.content_hash[7:19] }}</option>
+    {% endfor %}
+  </select>
+  <span class="hint" id="execution-build-hint">선택한 APK는 실행 대상 전체에 적용됩니다. 모든 케이스가 같은 앱이어야 합니다. 앱 등록에서 기기에 먼저 설치하세요. 설치된 파일이 다르면 테스트를 중단합니다.</span>
+</label>

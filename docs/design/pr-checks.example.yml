@@ -1,0 +1,81 @@
+# Merge these jobs into a trusted pull_request workflow. Its existing candidate job
+# exports commit_sha and uploads candidate.apk (artifact aiqa-apk) and, separately,
+# acceptance.md (artifact aiqa-requirements). Keep tools/ci_pr.py on the trusted base.
+jobs:
+  submit:
+    name: AI QA · APK
+    needs: candidate
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      run_id: ${{ steps.upload.outputs.run_id }}
+      apk_sha256: ${{ steps.upload.outputs.apk_sha256 }}
+      commit_sha: ${{ needs.candidate.outputs.commit_sha }}
+    steps:
+      - name: Require trusted source
+        if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
+        run: exit 1
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: aiqa-apk
+          path: input
+      - id: upload
+        env:
+          AIQA_ORIGIN: ${{ vars.AIQA_ORIGIN }}
+          AIQA_CI_TOKEN: ${{ secrets.AIQA_CI_TOKEN }}
+          AIQA_COMMIT_SHA: ${{ needs.candidate.outputs.commit_sha }}
+        run: python3 -I tools/ci_pr.py submit --apk input/candidate.apk
+
+  smoke:
+    name: AI QA · Smoke
+    needs: submit
+    if: always()
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Require successful submission
+        if: needs.submit.result != 'success'
+        run: exit 1
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          persist-credentials: false
+      - env:
+          AIQA_ORIGIN: ${{ vars.AIQA_ORIGIN }}
+          AIQA_CI_TOKEN: ${{ secrets.AIQA_CI_TOKEN }}
+          AIQA_COMMIT_SHA: ${{ needs.submit.outputs.commit_sha }}
+          AIQA_RUN_ID: ${{ needs.submit.outputs.run_id }}
+          AIQA_APK_SHA256: ${{ needs.submit.outputs.apk_sha256 }}
+        run: python3 -I tools/ci_pr.py smoke
+
+  feature:
+    name: AI QA · Advisory
+    needs: submit
+    continue-on-error: true
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: aiqa-requirements
+          path: input
+      - env:
+          AIQA_ORIGIN: ${{ vars.AIQA_ORIGIN }}
+          AIQA_CI_TOKEN: ${{ secrets.AIQA_CI_TOKEN }}
+          AIQA_COMMIT_SHA: ${{ needs.submit.outputs.commit_sha }}
+          AIQA_RUN_ID: ${{ needs.submit.outputs.run_id }}
+          AIQA_APK_SHA256: ${{ needs.submit.outputs.apk_sha256 }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+        run: python3 -I tools/ci_pr.py feature --requirements input/acceptance.md

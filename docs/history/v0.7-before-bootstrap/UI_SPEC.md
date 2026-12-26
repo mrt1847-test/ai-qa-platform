@@ -2,13 +2,13 @@
 
 개정일: **2026-10-31 (Asia/Seoul)** · 상태: 검토용 설계, 제품 코드 미구현.
 
-기준: 첨부 UI 문서보다 최신인 사용자 결정 — 검증 내용과 녹화 기록을 자동화 케이스 하나에 보관하고 TC 관리는 선택적으로 둔다. [DESIGN.md](DESIGN.md)는 중심 설계, [RESEARCH.md](RESEARCH.md)는 공개 엔진 근거, [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md)는 구현 준비 문서다. [v0.3 UI](docs/history/v0.3/UI_SPEC.md)와 [v0.4 UI](docs/history/v0.4/UI_SPEC.md)는 보관했다. DB 제약·원자 승인·전체 재녹화·장기 분석/보관은 [DATA_DESIGN.md](DATA_DESIGN.md)가 상세 규범이다. 아래 화면/API는 제안 플랫폼 계약이며 현재 엔진에 이미 있는 제품 기능이 아니다.
+기준: 첨부 UI 문서보다 최신인 사용자 결정 — 검증 내용과 녹화 기록을 자동화 케이스 하나에 보관하고 TC 관리는 선택적으로 둔다. [DESIGN.md](DESIGN.md)는 중심 설계, [RESEARCH.md](../2026-12-26/RESEARCH.md)는 공개 엔진 근거, [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md)는 구현 준비 문서다. [v0.3 UI](../v0.3/UI_SPEC.md)와 [v0.4 UI](../v0.4/UI_SPEC.md)는 보관했다. DB 제약·원자 승인·전체 재녹화·장기 분석/보관은 [DATA_DESIGN.md](DATA_DESIGN.md)가 상세 규범이다. 아래 화면/API는 제안 플랫폼 계약이며 현재 엔진에 이미 있는 제품 기능이 아니다.
 
-v0.6 실행 방향은 **AI 녹화 → 저장된 코드/동작 재생 → 필요 검증 AI → 예외 시 선택 셀프힐링**이다. Web은 CUAWright 코드 authoring/replay, Android는 Mobile-Agent authoring/플랫폼 action replay다. [실행 상세](docs/superpowers/specs/2026-10-31-replay-and-self-healing-design.md)가 package/격리/healing 규범이며 [v0.5 UI](docs/history/v0.5/UI_SPEC.md)는 보관했다. 기존 샘플은 v0.5 모의 화면이며 이번 문서 수정으로 기능이 구현된 것은 아니다.
+v0.6 실행 방향은 **AI 녹화 → 저장된 코드/동작 재생 → 필요 검증 AI → 예외 시 선택 셀프힐링**이다. Web은 CUAWright 코드 authoring/replay, Android는 Mobile-Agent authoring/플랫폼 action replay다. [실행 상세](../2026-12-26/superpowers/specs/2026-10-31-replay-and-self-healing-design.md)가 package/격리/healing 규범이며 [v0.5 UI](../v0.5/UI_SPEC.md)는 보관했다. 기존 샘플은 v0.5 모의 화면이며 이번 문서 수정으로 기능이 구현된 것은 아니다.
 
 ## 1. 검토 결론과 저장·승인 순서
 
-**동작 체험용 샘플:** [로컬 프런트 실행·체험 안내](prototype/README.md), [샘플 HTML](prototype/index.html). 화면·기기·모델 결과는 모의 데이터이며 제품/DB 구현과 구분한다. 검증한 동선은 [샘플 확인 기록](prototype/VALIDATION.md)에 남겼다.
+**동작 체험용 샘플:** [로컬 프런트 실행·체험 안내](../../../prototype/README.md), [샘플 HTML](../../../prototype/index.html). 화면·기기·모델 결과는 모의 데이터이며 제품/DB 구현과 구분한다. 검증한 동선은 [샘플 확인 기록](../../../prototype/VALIDATION.md)에 남겼다.
 
 **자동화 케이스 하나가 검증 정의·실행 설정·녹화된 단계·동작별 증거를 함께 소유한다.** 사용자는 TC를 먼저 등록하지 않고 디바이스/테스트 브라우저 선택→필요 정보→자연어 검증 내용→AI 녹화→저장본 검토/승인으로 진행한다. 별도 TC 관리는 선택 기능이며 케이스 생성·녹화·저장·시범·승인·정식 실행의 선행 조건이 아니다. 시범/회귀는 recorded_replay가 기본이고 일반 actor 호출0, 검증과 healing은 각각 명시 정책을 따른다.
 
@@ -484,7 +484,7 @@ worker claim/heartbeat/attempt events/artifact/finish는 유지하며 job_id와 
 
 ### 7.3 대표 JSON — 설명용 축약
 
-아래는 화면/관계 설명용 축약이며 실제 API fixture가 아니다. AUT/REC/RUN 표시 ID·예시 hash와 생략된 필드는 실제 UUID/hash/DTO schema로 대체한다. 정식 request/response 필드 이름은 [공통 계약](docs/execution/CONTRACTS.md)의 C01/C02/C07–C09 및 요청 필드 보완을 따른다.
+아래는 화면/관계 설명용 축약이며 실제 API fixture가 아니다. AUT/REC/RUN 표시 ID·예시 hash와 생략된 필드는 실제 UUID/hash/DTO schema로 대체한다. 정식 request/response 필드 이름은 [공통 계약](execution/CONTRACTS.md)의 C01/C02/C07–C09 및 요청 필드 보완을 따른다.
 
 **저장된 녹화 동작:**
 
@@ -589,17 +589,17 @@ Idempotency-Key는 header다. preview는 자원 예약이 아니며 enqueue/clai
 
 ## 10. v0.7 구현 지시·UI 누락 점검 보완
 
-[실행 안내](docs/execution/README.md)에서158개 작업을14개 영역으로 나눈다. [UI_COVERAGE](docs/execution/UI_COVERAGE.md)는 기본15화면+선택TC1화면과 공통 상태를94개 조작·상태 묶음으로 연결한다. 각 묶음의 필드/버튼/이동/성공/거부/빈 상태를 담당 leaf가 구현하며 W28에서 실제 UI로 통합 확인한다. 화면/메뉴 존재만으로 합격하지 않는다. 기존7개 와이어프레임과21개 UI 합격 조건은 유지한다.
+[실행 안내](execution/README.md)에서158개 작업을14개 영역으로 나눈다. [UI_COVERAGE](execution/UI_COVERAGE.md)는 기본15화면+선택TC1화면과 공통 상태를94개 조작·상태 묶음으로 연결한다. 각 묶음의 필드/버튼/이동/성공/거부/빈 상태를 담당 leaf가 구현하며 W28에서 실제 UI로 통합 확인한다. 화면/메뉴 존재만으로 합격하지 않는다. 기존7개 와이어프레임과21개 UI 합격 조건은 유지한다.
 
 - UI04의 case별 실행 설정·verifier method/binding·healing allowed/scope/상한은 W10-11이 편집한다. UI15 global/default 변경과 구별하며 의미 변경은 새 draft/package=null·새 전체 REC다.
 - UI04/05 구조화·UI16 TC import diff는 영속 proposal/base/hash로 조회하고 명시 수락만 새 version으로 저장한다. 거부/실패/중복/오래된 base/409의 입력과 사유를 표시한다.
 - UI05 메모는 recording_notes의 독립 append이며 worker action 순번이나 검증 목표를 바꾸지 않는다. 녹화 중 승인 버튼은 없다.
 - UI14/05의 기기 화면은 최근 권한 있는 정제 capture+시각/상태다. 새 관찰은 읽기 resource_probe/lease/typed owner를 거친다. 다른 project 점유 화면을 노출하거나 raw ADB/CDP/수동 제어로 연결하지 않는다.
 - UI06 재컴파일는 recordings/{r}/package-rebuilds이며 관리 작업의 진행/실패·새 manifest/version·기존 version 보존을 표시한다.
-- UI07 review 보호 연장·UI11 repair proposal 저장·UI15 worker enrollment/revoke·pin/release·backup/restore의 누락 route는 [공통 계약 C11](docs/execution/CONTRACTS.md#c11--추가-route와-ui-책임-경계)에 담당을 명시했다.
+- UI07 review 보호 연장·UI11 repair proposal 저장·UI15 worker enrollment/revoke·pin/release·backup/restore의 누락 route는 [공통 계약 C11](execution/CONTRACTS.md#c11--추가-route와-ui-책임-경계)에 담당을 명시했다.
 - 새 terminal 취소는409·기존 동일 key 취소 receipt 재전송은 원래 결과다. UI는 취소 요청/정지/정리를 구분하고 terminal FAIL을 바꾸지 않는다.
 - UI15 복원은 별도 경로 검사/명시 활성화·key 재설정·옛 실행 재개 금지 안내다. 파괴적 이력 purge는 이번 MVP 버튼으로 제공하지 않는다.
 
-앞선 작업에서 UI shell만 있는 탭은 실제 기능의 담당 ID/미준비 이유를 표시한다. 성공 mock으로 대체하지 않는다. [모델 인계](docs/execution/HANDOFF.md)는 해당 카드/공통 계약 절/직접 선행 근거만 전달하도록 하며 이전 대화 기억을 전제로 하지 않는다. 이 개정은 샘플 제품 코드를 수정하지 않았다.
+앞선 작업에서 UI shell만 있는 탭은 실제 기능의 담당 ID/미준비 이유를 표시한다. 성공 mock으로 대체하지 않는다. [모델 인계](execution/HANDOFF.md)는 해당 카드/공통 계약 절/직접 선행 근거만 전달하도록 하며 이전 대화 기억을 전제로 하지 않는다. 이 개정은 샘플 제품 코드를 수정하지 않았다.
 
 UI15 백업/복원은 **이 PC 전체 저장소**라는 범위·모든 project에 미치는 영향·진행 작업 정리를 표시한다. local_owner만 접수/조회/다운로드/활성화할 수 있고 project별 백업으로 표시하지 않는다.

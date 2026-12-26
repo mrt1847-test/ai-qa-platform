@@ -25,7 +25,7 @@ def runtime_for_app(app):
 def _credential(connection,token_id,project,worker,now):
     row=connection.execute("""SELECT e.project_id,e.worker_id,t.purpose,t.expires_at FROM worker_tokens t
         JOIN worker_enrollments e USING(enrollment_id) WHERE t.token_id=?""",(token_id,)).fetchone()
-    if row is None or row[:3]!=(str(project),worker,'recording'):return False
+    if row is None or row[:2]!=(str(project),worker) or row[2] not in ('recording','ci_android'):return False
     try:return row[3] is None or datetime.fromisoformat(row[3])>now
     except (ValueError,TypeError):return False
 
@@ -38,7 +38,7 @@ def authenticated_authoring_permissions(connection,worker,raw,*,target_kind):
     body.pop('authoring_report',None)
     names=('authoring_mode','authoring_engine','authoring_engine_boot_id','authoring_engine_session_id')
     claimed={name:body.pop(name) for name in names if name in body}
-    if target_kind!='android' or worker.permitted_purposes!=('recording',) or len(worker.permitted_projects)!=1:
+    if target_kind!='android' or worker.permitted_purposes not in (('recording',),('ci_android','recording','trial','regression')) or len(worker.permitted_projects)!=1:
         return json.dumps(body,sort_keys=True)
     project=worker.permitted_projects[0];now=datetime.now(timezone.utc)
     presence=get_presence(connection,worker.worker_id,now,project_id=project)

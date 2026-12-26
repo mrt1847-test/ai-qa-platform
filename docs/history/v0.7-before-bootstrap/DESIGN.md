@@ -2,21 +2,21 @@
 
 문서 버전: **0.6** · 개정일: **2026-10-31 (Asia/Seoul)** · 상태: **설계 검토용, 구현 승인 전**
 
-읽는 순서: [기술 조사](RESEARCH.md) → 이 문서 → [화면 명세·와이어프레임](UI_SPEC.md) → [데이터·승인·재녹화 상세](DATA_DESIGN.md) → [단계별 구현 계획](IMPLEMENTATION_PLAN.md).
+읽는 순서: [기술 조사](../2026-12-26/RESEARCH.md) → 이 문서 → [화면 명세·와이어프레임](UI_SPEC.md) → [데이터·승인·재녹화 상세](DATA_DESIGN.md) → [단계별 구현 계획](IMPLEMENTATION_PLAN.md).
 
-개정 근거: 사용자가 확정한 **디바이스 선택→필요 정보→자연어 검증→AI 녹화** 동선과 케이스 중심 관리다. 검증 정의와 녹화 기록을 케이스 버전에 함께 두고 별도 TC는 선택 기능으로 둔다. [v0.3 전체 설계](docs/history/v0.3/DESIGN.md)는 보관했다.
+개정 근거: 사용자가 확정한 **디바이스 선택→필요 정보→자연어 검증→AI 녹화** 동선과 케이스 중심 관리다. 검증 정의와 녹화 기록을 케이스 버전에 함께 두고 별도 TC는 선택 기능으로 둔다. [v0.3 전체 설계](../v0.3/DESIGN.md)는 보관했다.
 
 **v0.6 핵심:** AUT(자동화 케이스)가 원문/검증 정의·실행 설정·녹화 절차·증거를 함께 소유한다. TC 등록/연결/버전 일치가 녹화·저장·시범·승인·정식 실행의 조건이 아니다. REC의 action별 PNG/로그는 승인 없이 먼저 저장하고, 완료 후 저장본을 사람이 검토·승인한다. 단일/선택/묶음 RUN과 ITEM·job·QA 정책은 유지한다. 제품 구현·설치·모델 호출·배포는 진행하지 않는다.
 
-이번 DB/수명 점검에서 PK/FK·멱등 materialization·승인 원자성·재녹화 교체·장기 facts/통계·보관 규칙의 구체화가 필요했다. [DATA_DESIGN.md](DATA_DESIGN.md)가 해당 규범이다. 현재 설계는 DB 구현/부하/복원 시험을 통과했다는 의미가 아니다. [v0.4 설계](docs/history/v0.4/DESIGN.md)는 변경 없이 보관했다.
+이번 DB/수명 점검에서 PK/FK·멱등 materialization·승인 원자성·재녹화 교체·장기 facts/통계·보관 규칙의 구체화가 필요했다. [DATA_DESIGN.md](DATA_DESIGN.md)가 해당 규범이다. 현재 설계는 DB 구현/부하/복원 시험을 통과했다는 의미가 아니다. [v0.4 설계](../v0.4/DESIGN.md)는 변경 없이 보관했다.
 
-v0.6은 **AI 녹화 → 저장된 code/action replay → 필요한 검증 AI → 예외 시 선택 셀프힐링**을 기본으로 변경한다. CUAWright Web 코드 재생·Android 별도 재생·격리·정책/비용/치유 데이터의 상세 규범은 [실행 상세](docs/superpowers/specs/2026-10-31-replay-and-self-healing-design.md)다. [v0.5 설계](docs/history/v0.5/DESIGN.md)는 변경 없이 보관했다. 현재 프런트 샘플은 이전 모의 동선이며 v0.6 구현 증거가 아니다.
+v0.6은 **AI 녹화 → 저장된 code/action replay → 필요한 검증 AI → 예외 시 선택 셀프힐링**을 기본으로 변경한다. CUAWright Web 코드 재생·Android 별도 재생·격리·정책/비용/치유 데이터의 상세 규범은 [실행 상세](../2026-12-26/superpowers/specs/2026-10-31-replay-and-self-healing-design.md)다. [v0.5 설계](../v0.5/DESIGN.md)는 변경 없이 보관했다. 현재 프런트 샘플은 이전 모의 동선이며 v0.6 구현 증거가 아니다.
 
 ## 1. 추천안과 전제
 
 **Web은 CUAWright authoring + 승인 코드 replay, Android는 Mobile-Agent v3.5 authoring + 플랫폼의 recorded action replay를 채택한다.** 녹화 시 AI가 탐색하고 동작/코드·현재 검증 binding·증거를 만든다. 시범/정식 재실행은 `recorded_replay`로 저장된 package를 직접 수행하며 일반 동작 actor 호출은0이다. 플랫폼이 exact 버전·lease·동작 계측·현재 QA·승인·비용을 통제한다.
 
-검증은 결정적 oracle을 우선하고 명시한 ai_visual/unknown 보완에만 모델을 사용한다. 셀프힐링은 기본 OFF, 승인된 capability 안에서 실행 접수 시 ON을 선택할 수 있다. 미dispatch된 같은 대상의 locator/좌표 재탐색만 허용하며 expected/path 변경·이미 처리됐을지 모르는 동작 반복은 금지한다. 치유 후 PASS에는 healing_used를 표시하고 기존 필수 위반은 FAIL로 유지한다. [실행 상세](docs/superpowers/specs/2026-10-31-replay-and-self-healing-design.md)의 한도·승인/수정 제안·VM/broker 경계가 필수 gate다.
+검증은 결정적 oracle을 우선하고 명시한 ai_visual/unknown 보완에만 모델을 사용한다. 셀프힐링은 기본 OFF, 승인된 capability 안에서 실행 접수 시 ON을 선택할 수 있다. 미dispatch된 같은 대상의 locator/좌표 재탐색만 허용하며 expected/path 변경·이미 처리됐을지 모르는 동작 반복은 금지한다. 치유 후 PASS에는 healing_used를 표시하고 기존 필수 위반은 FAIL로 유지한다. [실행 상세](../2026-12-26/superpowers/specs/2026-10-31-replay-and-self-healing-design.md)의 한도·승인/수정 제안·VM/broker 경계가 필수 gate다.
 
 ### 확정된 목표와 임시 가정
 
@@ -264,7 +264,7 @@ AUT content와 replay package/script/plan/lock·mapping은 생성 즉시 append-
 
 ### 5.4 재생·선택 검증·bounded healing
 
-[실행 상세](docs/superpowers/specs/2026-10-31-replay-and-self-healing-design.md)를 규범으로 한다. 기본 재생의 AI actor는0이며 저장된 code/action을 실행한다. 결정적 검사 우선, 명시 ai_visual/허용 unknown 보완만 verifier를 호출한다. healing OFF와 검증 AI는 독립이다. ON은 승인된 capability·binding·예산 안에서 미dispatch locator/동일 target 재탐색만 허용한다. 초기 한도는 ITEM당 episode1/모델 합계2회/30초이며 job/lease/예산 상한이 우선한다. 위반·입력/클릭 결과 불명·rotation mismatch는 치유 재dispatch 금지다.
+[실행 상세](../2026-12-26/superpowers/specs/2026-10-31-replay-and-self-healing-design.md)를 규범으로 한다. 기본 재생의 AI actor는0이며 저장된 code/action을 실행한다. 결정적 검사 우선, 명시 ai_visual/허용 unknown 보완만 verifier를 호출한다. healing OFF와 검증 AI는 독립이다. ON은 승인된 capability·binding·예산 안에서 미dispatch locator/동일 target 재탐색만 허용한다. 초기 한도는 ITEM당 episode1/모델 합계2회/30초이며 job/lease/예산 상한이 우선한다. 위반·입력/클릭 결과 불명·rotation mismatch는 치유 재dispatch 금지다.
 
 치유 성공+필수 검사 모두 만족이면 PASS·healing_used=true, 유효 위반은 FAIL 유지, terminal 결과 변경은 새 RUN만 허용한다. 원본 오류/전후 증거/override·usage를 남기고 repair proposal을 재사용하려면 새 전체 녹화→OFF trial→사후 승인한다. 원본/기본본 자동 수정은 없다.
 
@@ -379,7 +379,7 @@ upstream의 직접 PNG/messages 파일 쓰기는 그대로 두지 않는다. 캡
 | 실행 환경 | 격리 로컬 Linux VM+새 Chromium context | Windows 호스트+USB ADB |
 | multi_tab/file_io/rotation | MVP 미지원·필요 시 gate | MVP 회전 고정·불일치 차단 |
 
-인터페이스는 기존 EngineAdapter의 authoring 용도 외 `ReplayRunner.run`, `ReplayActionExecutor.execute`, `HealingService.propose`로 분리한다. package 생성/검사·healing structured proposal·broker 계약은 [실행 상세](docs/superpowers/specs/2026-10-31-replay-and-self-healing-design.md) §7을 따른다.
+인터페이스는 기존 EngineAdapter의 authoring 용도 외 `ReplayRunner.run`, `ReplayActionExecutor.execute`, `HealingService.propose`로 분리한다. package 생성/검사·healing structured proposal·broker 계약은 [실행 상세](../2026-12-26/superpowers/specs/2026-10-31-replay-and-self-healing-design.md) §7을 따른다.
 
 #### 실행 환경 어댑터 — 에이전트와 별도 책임
 
@@ -566,7 +566,7 @@ v0.6은 replay/선택 AI 검증/bounded healing과 DB/수명 상세 규범을 �
 
 ## 16. v0.7 구현 작업서 세분화·계약 보완
 
-제품 방향은 v0.6을 유지하고, 실행 지시는 [32 W/158개 상세 작업·14개 영역](docs/execution/README.md)으로 구체화했다. [공통 계약 C00–C12](docs/execution/CONTRACTS.md)는 이 절의 구현 보완이며 [검토32건](docs/execution/REVIEW.md)과 함께 읽는다. 제품 구현/기기/모델/DB 시험을 수행한 것은 아니다.
+제품 방향은 v0.6을 유지하고, 실행 지시는 [32 W/158개 상세 작업·14개 영역](execution/README.md)으로 구체화했다. [공통 계약 C00–C12](execution/CONTRACTS.md)는 이 절의 구현 보완이며 [검토32건](execution/REVIEW.md)과 함께 읽는다. 제품 구현/기기/모델/DB 시험을 수행한 것은 아니다.
 
 - 부모 W는 진행/통합 검수, 한 모델 요청은 leaf1개다. W16-05 source 저장→W29/W30 package→W16-07 finish 통합의 선행을 따른다. 앞 화면 shell만 완료됐다고 후속 기능을 완료 처리하지 않는다.
 - 케이스별 설정/check method/binding/healing capability 편집은 W10-11이다. 의미 편집은 새 draft/package=null·새 전체 REC이고 같은 source 재컴파일만 package_rebuild다.
@@ -578,6 +578,6 @@ v0.6은 replay/선택 AI 검증/bounded healing과 DB/수명 상세 규범을 �
 - 복원은 별도 경로 검사·명시 활성화·옛 queued/running 재개0·lease/token/session 폐기·resource quarantine/key 재설정이다. manual pin 해제 API로 approval 보호를 해제하지 않는다.
 - 파일 전체20GB 한도는 project 합산 저장소이며 보호 때문에 초과해도 근거를 몰래 삭제하지 않는다. 파괴적 이력 purge UI는 MVP 밖으로 명시한다.
 
-UI94개 조작은 [UI 추적](docs/execution/UI_COVERAGE.md), P0 32개/P1 3개·UI21/DATA22/실행10 검증은 [요구 추적](docs/execution/COVERAGE.md)에 담당을 연결했다. 담당 배정은 실제 검증 통과를 뜻하지 않는다.
+UI94개 조작은 [UI 추적](execution/UI_COVERAGE.md), P0 32개/P1 3개·UI21/DATA22/실행10 검증은 [요구 추적](execution/COVERAGE.md)에 담당을 연결했다. 담당 배정은 실제 검증 통과를 뜻하지 않는다.
 
 백업은 local_owner 전용 **이 PC 전체 저장소** 대상이며 project URL은 요청 이력 namespace다. API 저장 계층이 DB snapshot/project별 commit cursor map을 만들고 worker는 범위가 고정된 HTTP bytes만 복사한다. 일반 project 권한/일반 artifact 조회로 전체 DB를 노출하지 않는다. 복원도 모든 project의 진행 작업을 정리한 뒤 API 유지보수 모드에서 명시 활성화한다. CONTRACTS C10–C12/W26-04·05를 따른다.

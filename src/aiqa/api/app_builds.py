@@ -67,23 +67,46 @@ async def post_app_build(project_id: str, request: Request) -> JSONResponse:
     project = _uuid(project_id)
     if isinstance(project, JSONResponse):
         return project
-    payload = await _body(request)
-    if isinstance(payload, JSONResponse):
-        return payload
+    from aiqa.store.artifacts import APK_BYTE_LIMIT
+    from urllib.parse import unquote
+
+    # Authorize before buffering or inspecting upload bytes.
+    with _bound(request):
+        try:
+            actor = authorize_browser(request, project, "app_build")
+        except (CsrfRejected, OriginRejected):
+            return _error(403, "permission", "request was rejected")
+        except AuthRequired:
+            return _error(401, "unauthorized", "session is missing")
+        except ProjectHidden:
+            return _error(404, "not_found", "project was not found")
+    project_total = 0
+    if request.headers.get("content-type", "").split(";")[0] == "application/vnd.android.package-archive":
+        filename = unquote(request.headers.get("x-apk-filename", ""))
+        buffer = bytearray()
+        async for chunk in request.stream():
+            if len(buffer) + len(chunk) > APK_BYTE_LIMIT:
+                return _error(413, "validation", "APK exceeds the upload limit")
+            buffer.extend(chunk)
+        body = bytes(buffer)
+        del buffer
+        declared = len(body)
+    else:
+        payload = await _body(request)
+        if isinstance(payload, JSONResponse):
+            return payload
+        try:
+            filename = str(payload.get("filename", ""))
+            body = base64.b64decode(payload["body_base64"], validate=True)
+            declared = int(payload["declared_length"])
+            project_total = int(payload.get("project_total", 0))
+        except (KeyError, ValueError, TypeError):
+            return _error(422, "validation", "invalid apk")
+        if declared != len(body) or "tool_path" in payload:
+            return _error(422, "validation", "invalid upload parameters")
+    tool = getattr(request.app.state, "apk_metadata_tool", ...)
     try:
-        filename = str(payload.get("filename", ""))
-        encoded = payload.get("body_base64")
-        if type(encoded) is not str:
-            raise ValueError("invalid apk")
-        body = base64.b64decode(encoded, validate=True)
-        declared = int(payload.get("declared_length"))
-    except (ValueError, TypeError):
-        return _error(422, "validation", "invalid apk")
-    tool = payload.get("tool_path", ...)
-    if tool is not ... and tool is not None and type(tool) is not str:
-        return _error(422, "validation", "invalid apk")
-    try:
-        spec = ApkInspectionSpec(project, filename, body, declared, int(payload.get('project_total', 0)))
+        spec = ApkInspectionSpec(project, filename, body, declared, project_total, registered_by=str(actor.actor_id))
     except (ValueError, TypeError):
         return _error(422, 'validation', 'invalid apk')
     from starlette.concurrency import run_in_threadpool
@@ -118,6 +141,9 @@ def _post_app_build(request: Request, project: UUID, spec: ApkInspectionSpec, to
             "signature_status": view.signature_status,
             "package_name": view.package_name,
             "content_hash": view.content_hash,
+            "version_code": view.version_code,
+            "signer_sha256": view.signer_sha256,
+            "version_name": view.version_name,
             "byte_length": view.byte_length,
         },
     )
@@ -170,8 +196,13 @@ def get_app_build_content(project_id: str, build_id: str, request: Request) -> R
         return _error(404, "not_found", "build was not found")
     with _bound(request) as store:
         try:
-            _authorize_read(request, project)
+            from datetime import datetime, timezone
+            from aiqa.store.queue import can_download_apk
+
+            worker = _authorize_read(request, project)
             with store.read_transaction() as connection:
+                if worker and not can_download_apk(connection, worker, project, build, datetime.now(timezone.utc)):
+                    return _error(404, "not_found", "build was not found")
                 loaded = load_app_build_bytes(connection, store.config.artifacts_dir, project, build)
         except _ReadDenied as denied:
             return denied.response
@@ -207,7 +238,7 @@ async def post_app_install(resource_id: str, request: Request) -> JSONResponse:
     build_id = payload.get("build_id")
     content_hash = payload.get("content_hash")
     policy = payload.get("policy", "use_installed")
-    serial = payload.get("serial")
+    serial = payload.get("serial", "")
     confirmed = payload.get("confirmed", False)
     cancel_requested = payload.get("cancel_requested", False)
     if (
@@ -340,6 +371,8 @@ def _submit_app_install(
             build = get_app_build(project_id, build_id, connection=lookup)
         if build is None:
             raise AppInstallBlocked("build was not found")
+        if provider == "worker" and build.content_hash != content_hash:
+            raise AppInstallBlocked("build hash mismatch")
         if policy not in {"use_installed", "install_if_needed", "force_reinstall", "clear"}:
             raise AppInstallBlocked("policy is invalid")
         if policy in {"install_if_needed", "force_reinstall", "clear"} and not confirmed:
@@ -360,6 +393,12 @@ def _submit_app_install(
                 if str(alias[0]) != "android":
                     raise AppInstallBlocked("app install requires android")
                 enrolled = str(alias[1])
+                if provider == "worker":
+                    if serial and serial != enrolled:
+                        raise AppInstallBlocked("serial does not match selected device")
+                    if not build.ready:
+                        raise AppInstallBlocked("APK metadata or signature is unavailable")
+                    serial = enrolled
                 lease = connection.execute(
                     """
                     SELECT 1 FROM leases
@@ -522,6 +561,7 @@ def _list_install_jobs(request: Request, project_id: UUID) -> tuple[dict[str, ob
         listed.append(
             {
                 "job_id": str(row[0]),
+                "build_id": limits.get("build_id", ""),
                 "status": str(row[1]),
                 "ready": bool(limits.get("ready")),
                 "state": str(limits.get("state", "")),
@@ -529,6 +569,8 @@ def _list_install_jobs(request: Request, project_id: UUID) -> tuple[dict[str, ob
                 "observed_at": str(limits.get("observed_at", "")),
                 "policy": str(limits.get("policy", "")),
                 "package": limits.get("package"),
+                "resource_id": limits.get("resource_id"),
+                "provider": limits.get("provider"),
                 "install_calls": int(limits.get("install_calls", 0) or 0),
                 "reset_calls": int(limits.get("reset_calls", 0) or 0),
             }
@@ -566,7 +608,7 @@ class _ReadDenied(Exception):
         self.response = response
 
 
-def _authorize_read(request: Request, project: UUID) -> None:
+def _authorize_read(request: Request, project: UUID):
     """Worker Bearer token or browser session. Both stay inside one project."""
 
     header = request.headers.get("authorization", "")
@@ -575,7 +617,7 @@ def _authorize_read(request: Request, project: UUID) -> None:
             worker = worker_scope_from_token(header[7:].strip())
             if project not in worker.permitted_projects:
                 raise _ReadDenied(_error(404, "not_found", "project was not found"))
-            return
+            return worker
         authorize_page(request, project)
     except AuthRequired as exc:
         raise _ReadDenied(_error(401, "unauthorized", "session is missing")) from exc
@@ -603,6 +645,8 @@ def _build_json(view: AppBuildView) -> dict[str, object]:
         "signature_status": view.signature_status,
         "ready": view.ready,
         "content_hash": view.content_hash,
+        "version_code": view.version_code,
+        "signer_sha256": view.signer_sha256,
         "byte_length": view.byte_length,
         "created_at": view.created_at,
     }

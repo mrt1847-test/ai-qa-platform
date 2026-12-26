@@ -1,6 +1,6 @@
 # AI QA 플랫폼 Implementation Plan v0.4
 
-개정일: **2026-10-31**. [v0.3 계획](docs/history/v0.3/IMPLEMENTATION_PLAN.md)은 보관했다.
+개정일: **2026-10-31**. [v0.3 계획](../v0.3/IMPLEMENTATION_PLAN.md)은 보관했다.
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task.
 >

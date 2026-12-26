@@ -1,20 +1,20 @@
 # 작은 컨텍스트 모델을 위한 실행 작업서 v0.7
 
 기준일: **2026-10-31** · 제품 설계: **v0.6 + 이번 보완 계약** · 제품 구현: **상세 1/158**.
-[상위 진행표](../../WORK_PROGRESS.md) · [설계](../../DESIGN.md) · [기존 T 계획](../../IMPLEMENTATION_PLAN.md).
+[상위 진행표](../WORK_PROGRESS.md) · [설계](../DESIGN.md) · [기존 T 계획](../IMPLEMENTATION_PLAN.md).
 
 기존 32개 W는 상위 기능 묶음이다. 실제 모델에게는 **158개 상세 작업 중 한 ID만** 맡긴다.
 이전 채팅이나 전체 설계 문서를 기억한다는 가정으로 작성하지 않는다.
 새 기능 추가보다 담당 누락·불명확한 계약·선행 충돌을 찾아 보완하는 것이 이번 개정의 목적이다.
 
-**매 실행의 진입점과 Current/우선순위는 [NEXT_ACTION](../../NEXT_ACTION.md) 하나다.** 이 README/WORK_PROGRESS/TASK_INDEX는 범위·상태·선행을 제공하며 별도 실행 큐를 만들지 않는다.
+**매 실행의 진입점과 Current/우선순위는 [NEXT_ACTION](../NEXT_ACTION.md) 하나다.** 이 README/WORK_PROGRESS/TASK_INDEX는 범위·상태·선행을 제공하며 별도 실행 큐를 만들지 않는다.
 
 ## 1. 문서 역할과 읽는 순서
 
 | 문서 | 읽는 때 | 역할 |
 |---|---|---|
-| [NEXT_ACTION](../../NEXT_ACTION.md) | 매 시작/종료 | Current 하나·가까운 후보·최소 입력·종료 후 큐 갱신 |
-| [WORK_PROGRESS](../../WORK_PROGRESS.md) | 관리자/진행 갱신 | 32개 W와 영역별 진행·통합 검수 |
+| [NEXT_ACTION](../NEXT_ACTION.md) | 매 시작/종료 | Current 하나·가까운 후보·최소 입력·종료 후 큐 갱신 |
+| [WORK_PROGRESS](../WORK_PROGRESS.md) | 관리자/진행 갱신 | 32개 W와 영역별 진행·통합 검수 |
 | 이 README | 첫 시작 | 작업 선택·상태·완료 방법 |
 | [CONTRACTS](CONTRACTS.md) | 매 작업의 지정 절만 | 공통 DTO/API/상태/한도·보완 결정 |
 | 아래 영역별 작업서 | 담당 카드만 | 선행 ID·변경 파일·계약·행동·시험·완료 |
@@ -54,7 +54,7 @@ TASK_INDEX의 status와 root 요약도 같은 작업 종료 시 함께 갱신한
 그래서 W16 전체 완료를 W29의 선행으로 걸면 안 된다. W10-11은 ID상 뒤지만 W10-08 다음에 실행한다.
 결과 산식 kernel W23-01은 W06-06 뒤·W09-04의 첫 사용 전에 구현한다. W06-10은 resource 기본 schema라 W06-02보다 먼저다. 숫자를 단순 정렬해 시키지 않는다.
 
-큐의 첫 leaf는 **[W01-01](01-foundation-probes.md#w01-01)**였고 완료되어 있다. 다음 실행은 [NEXT_ACTION](../../NEXT_ACTION.md)의 Current만 고른다.
+큐의 첫 leaf는 **[W01-01](01-foundation-probes.md#w01-01)**였고 완료되어 있다. 다음 실행은 [NEXT_ACTION](../NEXT_ACTION.md)의 Current만 고른다.
 원본의 제품 코드는 아직 없으므로 파일 경로/시험은 앞으로 만들 산출물이다.
 
 ## 3. 모델에게 한 번에 전달할 범위

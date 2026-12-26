@@ -189,6 +189,27 @@ def authorize_page(request: Request, project_id: UUID) -> Actor:
     )
 
 
+def require_browser_access(actor: Actor, project_id: UUID, capability: str) -> None:
+    from aiqa.domain.projects import MembershipDenied, require_project_capability
+    from aiqa.store.models import Transaction
+
+    try:
+        require_project_capability(Transaction(_bound_store()._connection), actor, project_id, capability)
+    except MembershipDenied:
+        raise OriginRejected("project permission denied") from None
+
+
+def _admin_operation(operation: str) -> bool:
+    # BrowserMutationRoute checks the templated path BEFORE returning a cached receipt.
+    if operation in {"secret", "model-binding", "model_check", "settings", "ai_safety"}:
+        return True
+    route = operation.partition(":")[2]
+    return (route.startswith("/api/v1/model-bindings")
+            or "/secret-refs" in route or route.endswith("/model-bindings")
+            or route.endswith("/ai-safety")
+            or route.endswith("/projects/{project_id}/settings"))
+
+
 def authorize_browser(request: Request, project_id: UUID, operation: str) -> Actor:
     if type(operation) is not str or operation.strip() == "":
         raise CsrfRejected("csrf token is missing")
@@ -220,11 +241,16 @@ def authorize_browser(request: Request, project_id: UUID, operation: str) -> Act
     scope = UUID(str(row[3]))
     if scope != project_id:
         raise ProjectHidden("approval was not found")
-    return Actor(
+    actor = Actor(
         actor_id=UUID(str(row[2])),
         project_scope=scope,
         is_local_owner=bool(int(row[4])),
     )
+    if _admin_operation(operation):
+        require_browser_access(actor, project_id, "manage_ai")
+    elif request.method in {"POST", "PUT", "PATCH", "DELETE"}:
+        require_browser_access(actor, project_id, "project_write")
+    return actor
 
 
 def session_cookie_secure(settings: AppSettings) -> bool:
@@ -286,7 +312,7 @@ def worker_scope_from_token(token: str) -> WorkerScope:
     return WorkerScope(
         worker_id=str(row[0]),
         permitted_projects=(UUID(str(row[1])),),
-        permitted_purposes=(str(row[2]),),
+        permitted_purposes=(("ci_android","recording","trial","regression") if row[2]=="ci_android" else (str(row[2]),)),
         token_id=str(row[3]),
     )
 

@@ -1,5 +1,7 @@
 # Android 자연어 자동화 데모
 
+[새 데모 촬영 계획](DEMO_PLAN.md) · 아래 영상과 실행 결과는 2026-11-19 촬영본입니다.
+
 [MP4 영상](android-no-code-demo.mp4) · [GIF 미리보기](android-no-code-demo.gif) · [실행 근거 JSON](android-no-code-demo-evidence.json)
 
 2026-11-19(KST)에 QA Studio 전용 브라우저 창을 Windows Graphics Capture로 **연속 녹화**했다. 웹의 실제 Android 실시간 영상에서 탭 전환과 상품 로딩이 보인다. MP4와 GIF는 이 동영상만 잘라 편집했으며, 캡처 이미지를 이어 붙였던 기존 파일을 교체했다.

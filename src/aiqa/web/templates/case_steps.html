@@ -50,5 +50,5 @@
   {% include "components/structure_proposal.html" %}
   {% include "components/tc_import.html" %}
   <script src="/static/step_editor.js?v={{ ui_asset_version }}"></script>
-  {# proposals.js is loaded once by structure_proposal; tc_import also references it idempotently #}
+  <script src="/static/proposals.js?v={{ ui_asset_version }}"></script>
 {% endblock %}

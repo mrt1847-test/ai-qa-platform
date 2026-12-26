@@ -1,6 +1,6 @@
 # AI QA 플랫폼 Implementation Plan v0.6
 
-개정일: **2026-10-31**. [v0.3 계획](docs/history/v0.3/IMPLEMENTATION_PLAN.md)과 [v0.4 계획](docs/history/v0.4/IMPLEMENTATION_PLAN.md)은 보관했다.
+개정일: **2026-10-31**. [v0.3 계획](../v0.3/IMPLEMENTATION_PLAN.md)과 [v0.4 계획](../v0.4/IMPLEMENTATION_PLAN.md)은 보관했다.
 
 **코드 작업의 착수 순서·작업 단위·완료 체크는 [WORK_PROGRESS.md](WORK_PROGRESS.md)가 담당한다.** 이 문서의 T0–T14는 상세 설계/인터페이스 추적 단위이며, 실제 진행은 W01–W32로 나누어 기록한다. 모의 프런트의 완료와 제품 구현 완료는 구분한다.
 
@@ -14,7 +14,7 @@
 
 **Tech Stack:** Python 3.11 잠정, FastAPI/Jinja2/HTMX, SQLAlchemy/Alembic/SQLite, 로컬 artifact, worker/runner, Playwright Chromium/ADB, 호환성 검증할 API 모델.
 
-**Spec:** [실행·재생·셀프힐링 상세](docs/superpowers/specs/2026-10-31-replay-and-self-healing-design.md), [DESIGN.md](DESIGN.md), UI/API 요약은 [UI_SPEC.md](UI_SPEC.md), 상세 DB·transaction·수명/분석 규범은 [DATA_DESIGN.md](DATA_DESIGN.md), upstream은 [RESEARCH.md](RESEARCH.md). 아래 파일/함수는 신규 플랫폼 제안이며 upstream API가 아니다.
+**Spec:** [실행·재생·셀프힐링 상세](../2026-12-26/superpowers/specs/2026-10-31-replay-and-self-healing-design.md), [DESIGN.md](DESIGN.md), UI/API 요약은 [UI_SPEC.md](UI_SPEC.md), 상세 DB·transaction·수명/분석 규범은 [DATA_DESIGN.md](DATA_DESIGN.md), upstream은 [RESEARCH.md](RESEARCH.md). 아래 파일/함수는 신규 플랫폼 제안이며 upstream API가 아니다.
 
 ## Global Constraints
 
@@ -36,7 +36,7 @@
 - 기본 `recorded_replay`의 actor는0, verifier는 check별 명시, healing은 defaultOFF·승인 scope 안에서 접수 ON/OFF snapshot이다. 결정적 검사/OFF는 모델 key 없이 동작해야 한다.
 - ITEM당 치유 episode1·healer 모델 합계2회(전송 retry 포함)·30초 제안. read-only lookup 실패·미dispatch·동일 target 결정적 증명만 허용, 실제 QA 위반/불명 결과의 재클릭은 금지한다.
 - 치유 후 PASS는 기존 PASS의 healing_used 부분집합, unassisted와 별도 집계한다. 원본 package/기본본은 수정하지 않고 repair proposal→새 전체 REC→OFF clean trial→사후 승인이다.
-- 월1회3,000 TC의 authoring/verification/healing/maintenance 비용·시간·저장량을 표본 계측한다. 고정 월 예산과 실제 결과는 미확정이다. [v0.5 보관본](docs/history/v0.5/IMPLEMENTATION_PLAN.md)을 참조한다.
+- 월1회3,000 TC의 authoring/verification/healing/maintenance 비용·시간·저장량을 표본 계측한다. 고정 월 예산과 실제 결과는 미확정이다. [v0.5 보관본](../v0.5/IMPLEMENTATION_PLAN.md)을 참조한다.
 
 ## Review Focus
 
@@ -282,6 +282,6 @@ docs/validation/                      # 실제 측정/시나리오 근거
 
 ## 3. 현재 상태
 
-설계 문서와 v0.5 보관본이 있고, 후속 요청으로 [모의 프런트](prototype/README.md) 및 [그 확인 기록](prototype/VALIDATION.md)을 작성했다. 실제 제품의 DB/API/worker/기기·모델 연동/배포는 미착수다. 샘플의 화면/모의 상태 관리가 제품 구현 완료를 뜻하지 않는다. 구현 진행률·현재/다음 작업·완료 근거는 [WORK_PROGRESS](WORK_PROGRESS.md)에서 관리한다. 총32개 W 단위이며 새 W29/Web replay·W30/Android replay·W31/healing·W32/비용을 선행 관계에 맞춰 배치한다.
+설계 문서와 v0.5 보관본이 있고, 후속 요청으로 [모의 프런트](../../../prototype/README.md) 및 [그 확인 기록](../../../prototype/VALIDATION.md)을 작성했다. 실제 제품의 DB/API/worker/기기·모델 연동/배포는 미착수다. 샘플의 화면/모의 상태 관리가 제품 구현 완료를 뜻하지 않는다. 구현 진행률·현재/다음 작업·완료 근거는 [WORK_PROGRESS](WORK_PROGRESS.md)에서 관리한다. 총32개 W 단위이며 새 W29/Web replay·W30/Android replay·W31/healing·W32/비용을 선행 관계에 맞춰 배치한다.
 
 v0.6의 T0–T14(T11 후속)가 상세 계획이며 필수 주 TC·TC version FK/변경차단은 제거했다. 이전 버전의 분리/동기화 규칙은 보관본 기록이며 구현하지 않는다. 화면/상태/API 요약은 UI_SPEC, 데이터 제약·원자성/재녹화·누적 facts/보관은 DATA_DESIGN, 운영/QA는 DESIGN, upstream 사실은 RESEARCH를 기준으로 삼는다.

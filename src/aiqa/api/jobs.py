@@ -16,12 +16,14 @@ from aiqa.api.auth import (
     OriginRejected,
     ProjectHidden,
     authorize_browser,
+    authorize_page,
     bound_auth_store,
 )
 from aiqa.contracts.jobs import IdempotencyKey, JobReceipt, JobSnapshot, JobSubmission
 from aiqa.domain.hashing import canonical_json
 from aiqa.store.database import migrate_store
 from aiqa.store.models import Transaction
+from aiqa.store.queue import RecordingPaused
 from aiqa.store.queue import CancelRejected, JobConflict, JobNotFound, ResourceOffline, cancel_job, enqueue_job, load_job
 
 router = APIRouter(prefix="/api/v1")
@@ -71,6 +73,8 @@ async def post_job(project_id: str, request: Request) -> JSONResponse:
             return _error(404, "not_found", "job was not found", {})
         except AuthRequired:
             return _error(401, "unauthorized", "session is missing", {})
+        except RecordingPaused as exc:
+            return _error(409, "ai_paused", str(exc), {})
         except JobConflict:
             return _error(409, "conflict", "idempotency body does not match", {})
         except ResourceOffline as exc:
@@ -88,8 +92,8 @@ async def get_job(project_id: str, job_id: str, request: Request) -> JSONRespons
         return _error(404, "not_found", "job was not found", {})
     with _bound(request) as store:
         try:
-            authorize_browser(request, project, "job")
-            with store.transaction() as connection:
+            authorize_page(request, project)
+            with store.read_transaction() as connection:
                 receipt = load_job(Transaction(connection), project, parsed_job)
         except CsrfRejected:
             return _error(403, "permission", "csrf token was rejected", {})

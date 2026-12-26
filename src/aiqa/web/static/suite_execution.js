@@ -59,6 +59,7 @@
       return checked.map(input => ({...baseItem, entry_id: baseItem.entry_id + ':' + input.value, row_id: input.value}));
     })};
     return {
+      build_id: form.querySelector('#execution-build')?.value || undefined,
       ...window.aiqaPrep?.waitSetting?.(),
       name: value('name'), purpose: 'regression', source: source,
       failure_policy: value('failure_policy'), release_label: value('release_label'),

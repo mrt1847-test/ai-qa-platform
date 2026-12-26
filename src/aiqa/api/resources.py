@@ -236,6 +236,7 @@ def apply_recording_wizard(settings: dict[str, object]) -> dict[str, object]:
     if target == "web":
         cleaned["android_package"] = ""
         cleaned["build"] = ""
+        cleaned.pop("build_id", None)
         cleaned["account_ref"] = ""
     else:
         cleaned["web_url"] = ""
@@ -270,6 +271,8 @@ async def recording_wizard_page(project_id: str, request: Request) -> HTMLRespon
             from aiqa.worker.resources import _bound_store
             profiles,datasets = fixed_revision_choices(_bound_store()._connection,project,profiles,datasets,draft)
             with _bound_store().transaction() as connection:
+                from aiqa.environments.app_builds import list_app_builds
+                builds = list_app_builds(project, connection=connection)
                 verification_bindings=[{'binding_id':row[0],'model':row[1]} for row in connection.execute(
                     """SELECT r.binding_id,r.model FROM binding_revisions r JOIN model_bindings b
                     ON b.project_id=r.project_id AND b.binding_id=r.binding_id AND b.latest_revision_id=r.revision_id
@@ -281,6 +284,12 @@ async def recording_wizard_page(project_id: str, request: Request) -> HTMLRespon
                     return HTMLResponse(status_code=404, content="기기를 찾지 못했습니다.")
                 draft["resource_id"] = requested_resource
                 draft["target_kind"] = chosen["target_kind"]
+                if not case_text and chosen["target_kind"] == "android":
+                    build_id = request.query_params.get("build_id")
+                    build = next((b for b in builds if str(b.build_id) == build_id and b.ready
+                                  and b.signer_sha256 and b.version_code), None)
+                    if build:
+                        draft.update(build_id=str(build.build_id), android_package=build.package_name)
         except (OriginRejected, ProjectHidden, AuthRequired):
             return HTMLResponse(status_code=401, content="이 화면을 볼 권한이 없습니다.")
     target = request.query_params.get("target") or str(draft.get("target_kind") or "web")
@@ -293,6 +302,7 @@ async def recording_wizard_page(project_id: str, request: Request) -> HTMLRespon
         request,
         "recording_setup.html",
         {
+            "builds": builds,
             "shell": True,
             "title": "녹화 준비",
             "heading": "녹화 준비",
@@ -430,7 +440,14 @@ async def get_installed_apps(resource_id: str, request: Request) -> JSONResponse
             listed = list_resources(project)
             if not any(item["resource_id"] == str(parsed) for item in listed):
                 return _error(404, "not_found", "resource was not found", {})
-            observation = latest_installed_apps(project, parsed)
+            raw_job = request.query_params.get("job_id")
+            if raw_job is not None:
+                job = _uuid(raw_job)
+                if isinstance(job, JSONResponse):
+                    return _error(422, "validation", "invalid job", {})
+                observation = latest_installed_apps(project, parsed, job)
+            else:
+                observation = latest_installed_apps(project, parsed)
         except (OriginRejected, ProjectHidden, AuthRequired) as exc:
             return _auth_response(exc)
     if observation is None:
@@ -482,7 +499,7 @@ async def _diagnostic(resource_id: str, kind: str, request: Request) -> JSONResp
                 request.headers.get("idempotency-key", ""),
             )
             observation = None
-            if kind == "installed_apps":
+            if kind == "installed_apps" and provider == "fixture":
                 observation = latest_installed_apps(project, parsed)
         except DiagnosticBlocked:
             return _error(422, "validation", "diagnostic was blocked", {})

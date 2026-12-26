@@ -1,6 +1,6 @@
 # Hosted 비밀 설정과 참조 등록
 
-HS-1 코드 계약, 2026-11-25. 대상 배치는 [Fly.io · Supabase · 워커 PC](../superpowers/specs/2026-11-20-render-supabase-worker-design.md)다. 이 문서는 배포 작업을 실행하지 않는다. Postgres 연결은 HS-2, Storage는 HS-3, 실제 Fly 설정/컨테이너/HTTPS는 HS-4에서 한다.
+HS-1 코드 계약, 2026-11-25. 대상 배치는 [Fly.io · Supabase · 워커 PC](../design/DEPLOYMENT.md)다. 이 문서는 배포 작업을 실행하지 않는다. Postgres 연결은 HS-2, Storage는 HS-3, 실제 Fly 설정/컨테이너/HTTPS는 HS-4에서 한다.
 
 ## 비밀의 소유 위치
 
@@ -9,7 +9,7 @@ HS-1 코드 계약, 2026-11-25. 대상 배치는 [Fly.io · Supabase · 워커 P
 | local | Windows Credential Manager | 기존 DB의 DPAPI 보호 envelope |
 | hosted | 배포 플랫폼이 환경 변수로 주입 | 배포 플랫폼이 환경 변수로 주입한 고정 32-byte 키 |
 
-hosted 기본 backend는 `EnvironmentSecretBackend`다. 테스트의 명시 backend 주입은 보존한다. 원문은 settings DTO·DB·백업 manifest·worker DTO에 추가하지 않는다. UI/API의 키 생성/교체는 `503 deployment_managed_secret`으로 거절한다. 환경 변수를 메모리에서 바꾸어 저장했다고 응답하지 않는다. 설정 페이지에서는 키 교체 선택을 숨기고 배포 관리 안내를 표시한다. 모델 연결의 이름/모델/역할과 key_ref는 기존 모델 binding API로 등록한다.
+hosted 기본 backend는 `EnvironmentSecretBackend`다. 테스트의 명시 backend 주입은 보존한다. 원문은 settings DTO·DB·백업 manifest·worker DTO에 추가하지 않는다. UI/API의 키 생성/교체는 `503 deployment_managed_secret`으로 거절한다. 환경 변수를 메모리에서 바꾸어 저장했다고 응답하지 않는다. 설정 페이지에서는 관리자가 역할별로 모델과 등록된 키의 이름·버전을 선택한다. 배포판에서는 키 원문 입력란을 렌더링하지 않는다. 선택한 프로젝트 키는 실행 권한이 있는 구성원이 함께 사용한다.
 
 ## 배포 환경 변수
 

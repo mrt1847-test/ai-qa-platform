@@ -314,10 +314,10 @@ class ServerModelGateway:
                     prior[1].generation,
                 )
             if store is None:
-                receipt = self._admit(worker, request, project_id, item_id, actor_id, before_provider=before_provider, observation=observation, provider_pin=provider_pin, mobile_context=mobile_context, episode_policy=episode_policy)
+                receipt = self._admit(worker, request, project_id, item_id, actor_id, store=store, before_provider=before_provider, observation=observation, provider_pin=provider_pin, mobile_context=mobile_context, episode_policy=episode_policy)
             else:
                 with bind_secret_store(store):  # type: ignore[arg-type]
-                    receipt = self._admit(worker, request, project_id, item_id, actor_id, before_provider=before_provider, observation=observation, provider_pin=provider_pin, mobile_context=mobile_context, episode_policy=episode_policy)
+                    receipt = self._admit(worker, request, project_id, item_id, actor_id, store=store, before_provider=before_provider, observation=observation, provider_pin=provider_pin, mobile_context=mobile_context, episode_policy=episode_policy)
             self._receipts[idempotency_key] = (fingerprint, receipt)
             self._attempt_receipts.setdefault((project_id, item_id), []).append(receipt)
             return receipt
@@ -378,7 +378,7 @@ class ServerModelGateway:
         project_id: UUID,
         item_id: str,
         actor_id: UUID,
-        *, before_provider=None, observation=None, provider_pin=None, mobile_context=None, episode_policy=None,
+        *, store=None, before_provider=None, observation=None, provider_pin=None, mobile_context=None, episode_policy=None,
     ) -> ModelRequestReceipt:
         provider=self.provider if provider_pin is None else provider_pin
         if provider_pin is not None and self.provider is not provider_pin:
@@ -466,12 +466,26 @@ class ServerModelGateway:
         except SecretUnavailable as exc:
             raise ModelRequestDenied("secret", status=503) from exc
 
+        from aiqa.models.safety import DispatchAudit
+        live = getattr(provider, 'kind', None) in {'openai', 'operational'}
+        if live and store is None:
+            raise ModelRequestDenied('ai_safety_unavailable', status=503)
+        audit = DispatchAudit(store, project_id, actor_id, request, binding.model) if live else None
+
+        def send_boundary():
+            if before_provider is not None:
+                before_provider()
+            if audit is not None:
+                audit.start()
+
         if before_provider is not None:
             before_provider()
         try:
             call_options = {"request_key":f"{project_id}:{item_id}:{request.call_id}"} if isinstance(provider,OperationalProviderHttp) else {}
-            if before_provider is not None and getattr(provider,'supports_send_boundary',False):
-                call_options['before_send']=before_provider
+            if getattr(provider, 'supports_send_boundary', False):
+                call_options['before_send'] = send_boundary
+            elif audit is not None:
+                audit.start()
             if mobile_context is not None:call_options['mobile_context']=mobile_context
             if observation is not None:
                 if not getattr(provider, 'supports_observation', False):
@@ -486,6 +500,8 @@ class ServerModelGateway:
                 **call_options,
             )
         except ProviderHttpError as exc:
+            if audit is not None:
+                audit.finish()
             # Explicit pre-send refusals are free; attempted/legacy-unknown sends consume a call.
             dispatched = exc.provider_dispatched is not False
             if dispatched:
@@ -493,9 +509,17 @@ class ServerModelGateway:
                 ledger[request.role] = ledger.get(request.role, 0) + 1
             raise ModelRequestDenied(exc.reason, status=exc.status or (504 if exc.reason=="provider_timeout" else 502), provider_dispatched=dispatched) from exc
         except TimeoutError as exc:
+            if audit is not None:
+                audit.finish()
             broker.meter(model_request)
             ledger[request.role] = ledger.get(request.role, 0) + 1
             raise ModelRequestDenied("provider_timeout", status=504, provider_dispatched=True) from exc
+        except Exception:
+            if audit is not None:
+                audit.finish()
+            raise
+        if audit is not None:
+            audit.finish(result)
         # A provider may echo its credential. Never cache or persist that value.
         result = replace(result,content=result.content.replace(secret.value,"[redacted]"),
             actual_model=result.actual_model.replace(secret.value,"[redacted]"),

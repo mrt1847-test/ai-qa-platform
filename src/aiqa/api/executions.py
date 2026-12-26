@@ -27,6 +27,7 @@ from aiqa.domain.executions import (
     cancel_case_run,
     cancel_execution,
     enqueue_execution,
+    execution_item_pins,
     preview_execution,
     preview_rerun,
     rerun_targets,
@@ -133,6 +134,8 @@ async def selection_execution_page(project_id: str, request: Request) -> HTMLRes
             return HTMLResponse(status_code=404, content="선택한 케이스를 찾지 못했습니다.")
         choices = []
         with store.transaction() as connection:
+            from aiqa.environments.app_builds import list_app_builds
+            builds = list_app_builds(project, connection=connection)
             for case_id in ids:
                 row = connection.execute(
                     """SELECT c.name, c.archived_at, c.current_approval_id,
@@ -170,7 +173,7 @@ async def selection_execution_page(project_id: str, request: Request) -> HTMLRes
             datasets = list_datasets(project)
             resources = list_resources(project)
     return render_template(request, "selection_execution.html", {
-        "project_id": str(project), "choices": choices, "profiles": profiles,
+        "project_id": str(project), "choices": choices, "profiles": profiles, "builds": builds,
         "datasets": datasets, "resources": resources,
         "blocked": any(choice["problem"] for choice in choices),
         "crumbs": (("자동화 케이스", f"/ui/projects/{project}/cases"), ("선택 정식 실행", "")),
@@ -192,6 +195,8 @@ async def execution_setup_page(project_id: str, case_id: str, request: Request) 
             case = connection.execute('SELECT name FROM automation_cases WHERE project_id=? AND case_id=?',(str(project),str(parsed))).fetchone()
             if case is None:
                 return HTMLResponse(status_code=404,content="케이스를 찾지 못했습니다.")
+            from aiqa.environments.app_builds import list_app_builds
+            builds = list_app_builds(project, connection=connection)
             versions = [dict(id=row[0],revision=row[1],package_id=row[2]) for row in connection.execute('SELECT version_id,revision,replay_package_id FROM case_versions WHERE project_id=? AND case_id=? ORDER BY revision DESC',(str(project),str(parsed)))]
         from aiqa.domain.environments import bind_environment_store, list_environment_profiles
         from aiqa.domain.datasets import bind_dataset_store, list_datasets
@@ -203,7 +208,7 @@ async def execution_setup_page(project_id: str, case_id: str, request: Request) 
     return render_template(
         request,
         "execution_setup.html",
-        {"project_id": str(project), "case_id": str(parsed), "case_name": str(case[0]), "versions": versions, "profiles": profiles, "datasets": datasets, "resources": resources, "shell": True, "crumbs": ((str(case[0]),f'/ui/projects/{project}/cases/{parsed}'),('시범 준비',''))},
+        {"project_id": str(project), "case_id": str(parsed), "case_name": str(case[0]), "versions": versions, "profiles": profiles, "builds": builds, "datasets": datasets, "resources": resources, "shell": True, "crumbs": ((str(case[0]),f'/ui/projects/{project}/cases/{parsed}'),('시범 준비',''))},
     )
 
 
@@ -1035,23 +1040,7 @@ def _preview_json(preview: object) -> dict[str, object]:
         "confirmation": _confirmation(preview),
         "exclusions": [{"entry_id": item.entry_id, "reason": item.reason} for item in preview.exclusions],
         "blockers": [{"code": blocker.code, "message": blocker.message, **({"entry_id": blocker.entry_id} if blocker.entry_id is not None else {})} for blocker in preview.blockers],
-        "resolved_items": [
-            {
-                "entry_id": item.entry_id,
-                "case_version_id": str(item.case_version_id),
-                "manifest_hash": item.manifest_hash,
-                "replay_package_id": None if item.replay_package_id is None else str(item.replay_package_id),
-                "replay_package_hash": item.replay_package_hash,
-                "healing_policy_hash": item.healing_policy_hash,
-                **({"healing_resolution": item.healing_resolution, "healing_binding": item.healing_binding} if item.healing_resolution else {}),
-                "environment_revision_id": str(item.environment_revision_id),
-                "dataset_version_id":None if item.dataset_version_id is None else str(item.dataset_version_id),
-                **({"row_id": item.limits["dataset_pin"]["row_id"]} if "dataset_pin" in item.limits else {}),
-                "resource_id": str(item.resource_id),
-                "approval_id": None if item.approval_id is None else str(item.approval_id),
-            }
-            for item in preview.resolved_items
-        ],
+        "resolved_items": execution_item_pins(preview),
     }
 
 

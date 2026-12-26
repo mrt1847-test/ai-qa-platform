@@ -38,14 +38,14 @@
       "test_file": "tests/unit/test_bootstrap.py",
       "test_name": "test_w00_01",
       "test_command": "python -m pytest tests/unit/test_bootstrap.py::test_w00_01 tests/integration/test_w01.py::test_w01_01 -q",
-      "evidence_path": "docs/validation/tasks/W00-01.md",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/W00-01.md",
       "read_contracts": [
         "C00",
         "C01",
         "C13",
         "C14"
       ],
-      "doc_file": "00-bootstrap.md",
+      "doc_file": "../history/2026-12-26/execution/00-bootstrap.md",
       "work_kind": "bootstrap",
       "environment_requirements": [
         "local_python"
@@ -88,14 +88,14 @@
       "test_file": "tests/integration/test_bootstrap_http.py",
       "test_name": "test_w00_02",
       "test_command": "python -m pytest tests/integration/test_bootstrap_http.py::test_w00_02 -q",
-      "evidence_path": "docs/validation/tasks/W00-02.md",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/W00-02.md",
       "read_contracts": [
         "C00",
         "C01",
         "C13",
         "C14"
       ],
-      "doc_file": "00-bootstrap.md",
+      "doc_file": "../history/2026-12-26/execution/00-bootstrap.md",
       "work_kind": "bootstrap",
       "environment_requirements": [
         "local_python"
@@ -139,14 +139,14 @@
       "test_file": "tests/acceptance/test_bootstrap_page.py",
       "test_name": "test_w00_03",
       "test_command": "python -m pytest tests/acceptance/test_bootstrap_page.py::test_w00_03 -q",
-      "evidence_path": "docs/validation/tasks/W00-03.md",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/W00-03.md",
       "read_contracts": [
         "C00",
         "C01",
         "C13",
         "C14"
       ],
-      "doc_file": "00-bootstrap.md",
+      "doc_file": "../history/2026-12-26/execution/00-bootstrap.md",
       "work_kind": "bootstrap",
       "environment_requirements": [
         "local_python"
@@ -163,7 +163,7 @@
       ],
       "files": [
         "tests/acceptance/test_bootstrap_startup.py",
-        "README.md",
+        "../history/2026-12-26/execution/README.md",
         "docs/validation/bootstrap.md"
       ],
       "contract": "python -m uvicorn aiqa.api.app:create_app --factory --host 127.0.0.1 --port 8000; BootstrapSmokeReport",
@@ -187,14 +187,14 @@
       "test_file": "tests/acceptance/test_bootstrap_startup.py",
       "test_name": "test_w00_04",
       "test_command": "python -m pytest tests/unit/test_bootstrap.py tests/integration/test_bootstrap_http.py tests/acceptance/test_bootstrap_page.py tests/acceptance/test_bootstrap_startup.py tests/integration/test_w01.py::test_w01_01 -q",
-      "evidence_path": "docs/validation/tasks/W00-04.md",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/W00-04.md",
       "read_contracts": [
         "C00",
         "C01",
         "C13",
         "C14"
       ],
-      "doc_file": "00-bootstrap.md",
+      "doc_file": "../history/2026-12-26/execution/00-bootstrap.md",
       "work_kind": "bootstrap",
       "environment_requirements": [
         "local_python"
@@ -210,7 +210,7 @@
       "files": [
         "third_party/cuawright/SOURCE.json",
         "patches/cuawright/README.md",
-        "docs/validation/web-source.md"
+        "docs/history/2026-12-26/validation/web-source.md"
       ],
       "contract": "inspect_cuawright_source(source: EngineRef) -> SourceInventory(files, code_outputs, writers, action_calls)",
       "behavior": "기존 조사 SHA 35dbcf389ce2d9a77eb22f539c79a1274ea53559 의 실제 파일/함수/line 을 기록한다. 원본 code 생성·직접 Playwright·LLM helper·PNG/debug writer 를 구별하고 각 hook 후보를 명시한다. 제품 API 에서 생성 코드를 실행하지 않는다.",
@@ -229,14 +229,14 @@
       "test_file": "tests/integration/test_w01.py",
       "test_name": "test_w01_01",
       "test_command": "python -m pytest tests/integration/test_w01.py::test_w01_01 -q",
-      "evidence_path": "docs/validation/tasks/W01-01.md",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/W01-01.md",
       "read_contracts": [
         "C00",
         "C01",
         "C05",
         "C07"
       ],
-      "doc_file": "01-foundation-probes.md",
+      "doc_file": "../history/2026-12-26/execution/01-foundation-probes.md",
       "work_kind": "source_audit",
       "environment_requirements": [
         "local_python"
@@ -256,7 +256,7 @@
         "src/aiqa/worker/isolated_web.py",
         "src/aiqa/replay/driver.py",
         "src/aiqa/replay/ipc.py",
-        "docs/validation/web-isolation.md"
+        "docs/history/2026-12-26/validation/web-isolation.md"
       ],
       "contract": "probe_web_isolation(config: VmProbeConfig) -> IsolationProbeReport",
       "behavior": "동일 PC disposable Linux VM 에서 Chromium·driver 와 별도 script 권한/네트워크를 마련한다. driver 만 browser/CDP handle 을 갖고 IPC 는 typed action 만 받는다. 정확한 VM 제품/버전·필요 권한·준비·파기 방법을 이 탐색의 ADR 에 고정한다. 미지원이면 차단 근거를 남긴다.",
@@ -284,7 +284,7 @@
         "C05",
         "C07"
       ],
-      "doc_file": "01-foundation-probes.md",
+      "doc_file": "../history/2026-12-26/execution/01-foundation-probes.md",
       "work_kind": "live_integration",
       "environment_requirements": [
         "local_python",
@@ -332,7 +332,7 @@
         "C05",
         "C07"
       ],
-      "doc_file": "01-foundation-probes.md",
+      "doc_file": "../history/2026-12-26/execution/01-foundation-probes.md",
       "work_kind": "live_integration",
       "environment_requirements": [
         "local_python",
@@ -378,7 +378,7 @@
         "C05",
         "C07"
       ],
-      "doc_file": "01-foundation-probes.md",
+      "doc_file": "../history/2026-12-26/execution/01-foundation-probes.md",
       "work_kind": "live_integration",
       "environment_requirements": [
         "local_python",
@@ -421,7 +421,7 @@
         "C01",
         "C05"
       ],
-      "doc_file": "01-foundation-probes.md",
+      "doc_file": "../history/2026-12-26/execution/01-foundation-probes.md",
       "work_kind": "live_integration",
       "environment_requirements": [
         "local_python",
@@ -468,7 +468,7 @@
         "C01",
         "C05"
       ],
-      "doc_file": "01-foundation-probes.md",
+      "doc_file": "../history/2026-12-26/execution/01-foundation-probes.md",
       "work_kind": "live_integration",
       "environment_requirements": [
         "local_python",
@@ -512,7 +512,7 @@
         "C01",
         "C05"
       ],
-      "doc_file": "01-foundation-probes.md",
+      "doc_file": "../history/2026-12-26/execution/01-foundation-probes.md",
       "work_kind": "live_integration",
       "environment_requirements": [
         "local_python",
@@ -560,7 +560,7 @@
         "C01",
         "C05"
       ],
-      "doc_file": "01-foundation-probes.md",
+      "doc_file": "../history/2026-12-26/execution/01-foundation-probes.md",
       "work_kind": "live_integration",
       "environment_requirements": [
         "local_python",
@@ -605,7 +605,7 @@
         "C06",
         "C07"
       ],
-      "doc_file": "01-foundation-probes.md",
+      "doc_file": "../history/2026-12-26/execution/01-foundation-probes.md",
       "work_kind": "live_integration",
       "environment_requirements": [
         "local_python",
@@ -652,7 +652,7 @@
         "C06",
         "C07"
       ],
-      "doc_file": "01-foundation-probes.md",
+      "doc_file": "../history/2026-12-26/execution/01-foundation-probes.md",
       "work_kind": "adoption_gate",
       "environment_requirements": [
         "local_python"
@@ -695,7 +695,7 @@
         "C06",
         "C07"
       ],
-      "doc_file": "01-foundation-probes.md",
+      "doc_file": "../history/2026-12-26/execution/01-foundation-probes.md",
       "work_kind": "integration_gate",
       "environment_requirements": [
         "local_python",
@@ -735,14 +735,14 @@
       "test_file": "tests/integration/test_w04.py",
       "test_name": "test_w04_01",
       "test_command": "python -m pytest tests/integration/test_w04.py::test_w04_01 -q",
-      "evidence_path": "docs/validation/tasks/W04-01.md",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/W04-01.md",
       "read_contracts": [
         "C00",
         "C01",
         "C02",
         "C14"
       ],
-      "doc_file": "02a-assets-and-scope.md",
+      "doc_file": "../history/2026-12-26/execution/02a-assets-and-scope.md",
       "work_kind": "core",
       "environment_requirements": [
         "local_python"
@@ -784,14 +784,14 @@
       "test_file": "tests/integration/test_w04.py",
       "test_name": "test_w04_02",
       "test_command": "python -m pytest tests/integration/test_w04.py::test_w04_02 -q",
-      "evidence_path": "docs/validation/tasks/W04-02.md",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/W04-02.md",
       "read_contracts": [
         "C00",
         "C01",
         "C02",
         "C14"
       ],
-      "doc_file": "02a-assets-and-scope.md",
+      "doc_file": "../history/2026-12-26/execution/02a-assets-and-scope.md",
       "work_kind": "core",
       "environment_requirements": [
         "local_python"
@@ -832,14 +832,14 @@
       "test_file": "tests/integration/test_w04.py",
       "test_name": "test_w04_03",
       "test_command": "python -m pytest tests/integration/test_w04.py::test_w04_03 -q",
-      "evidence_path": "docs/validation/tasks/W04-03.md",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/W04-03.md",
       "read_contracts": [
         "C00",
         "C01",
         "C02",
         "C14"
       ],
-      "doc_file": "02a-assets-and-scope.md",
+      "doc_file": "../history/2026-12-26/execution/02a-assets-and-scope.md",
       "work_kind": "core",
       "environment_requirements": [
         "local_python"
@@ -881,14 +881,14 @@
       "test_file": "tests/integration/test_w04.py",
       "test_name": "test_w04_04",
       "test_command": "python -m pytest tests/integration/test_w04.py::test_w04_04 -q",
-      "evidence_path": "docs/validation/tasks/W04-04.md",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/W04-04.md",
       "read_contracts": [
         "C00",
         "C01",
         "C02",
         "C14"
       ],
-      "doc_file": "02a-assets-and-scope.md",
+      "doc_file": "../history/2026-12-26/execution/02a-assets-and-scope.md",
       "work_kind": "core",
       "environment_requirements": [
         "local_python"
@@ -929,7 +929,7 @@
       "test_file": "tests/integration/test_w05.py",
       "test_name": "test_w05_01",
       "test_command": "python -m pytest tests/integration/test_w05.py::test_w05_01 -q",
-      "evidence_path": "docs/validation/tasks/W05-01.md",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/W05-01.md",
       "read_contracts": [
         "C00",
         "C01",
@@ -937,7 +937,7 @@
         "C03",
         "C14"
       ],
-      "doc_file": "02a-assets-and-scope.md",
+      "doc_file": "../history/2026-12-26/execution/02a-assets-and-scope.md",
       "work_kind": "core",
       "environment_requirements": [
         "local_python"
@@ -980,7 +980,7 @@
       "test_file": "tests/integration/test_w05.py",
       "test_name": "test_w05_02",
       "test_command": "python -m pytest tests/integration/test_w05.py::test_w05_02 -q",
-      "evidence_path": "docs/validation/tasks/W05-02.md",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/W05-02.md",
       "read_contracts": [
         "C00",
         "C01",
@@ -988,7 +988,7 @@
         "C03",
         "C14"
       ],
-      "doc_file": "02a-assets-and-scope.md",
+      "doc_file": "../history/2026-12-26/execution/02a-assets-and-scope.md",
       "work_kind": "core",
       "environment_requirements": [
         "local_python"
@@ -1031,7 +1031,7 @@
       "test_file": "tests/integration/test_w05.py",
       "test_name": "test_w05_03",
       "test_command": "python -m pytest tests/integration/test_w05.py::test_w05_03 -q",
-      "evidence_path": "docs/validation/tasks/W05-03.md",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/W05-03.md",
       "read_contracts": [
         "C00",
         "C01",
@@ -1039,7 +1039,7 @@
         "C03",
         "C14"
       ],
-      "doc_file": "02a-assets-and-scope.md",
+      "doc_file": "../history/2026-12-26/execution/02a-assets-and-scope.md",
       "work_kind": "core",
       "environment_requirements": [
         "local_python"
@@ -1082,7 +1082,7 @@
       "test_file": "tests/integration/test_w05.py",
       "test_name": "test_w05_04",
       "test_command": "python -m pytest tests/integration/test_w05.py::test_w05_04 -q",
-      "evidence_path": "docs/validation/tasks/W05-04.md",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/W05-04.md",
       "read_contracts": [
         "C00",
         "C01",
@@ -1091,7 +1091,7 @@
         "C12",
         "C14"
       ],
-      "doc_file": "02a-assets-and-scope.md",
+      "doc_file": "../history/2026-12-26/execution/02a-assets-and-scope.md",
       "work_kind": "core",
       "environment_requirements": [
         "local_python"
@@ -1136,7 +1136,7 @@
       "test_file": "tests/integration/test_w05.py",
       "test_name": "test_w05_05",
       "test_command": "python -m pytest tests/integration/test_w05.py::test_w05_05 -q",
-      "evidence_path": "docs/validation/tasks/W05-05.md",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/W05-05.md",
       "read_contracts": [
         "C00",
         "C01",
@@ -1145,7 +1145,7 @@
         "C06",
         "C14"
       ],
-      "doc_file": "02a-assets-and-scope.md",
+      "doc_file": "../history/2026-12-26/execution/02a-assets-and-scope.md",
       "work_kind": "core",
       "environment_requirements": [
         "local_python"
@@ -1188,7 +1188,7 @@
       "test_file": "tests/integration/test_w05.py",
       "test_name": "test_w05_06",
       "test_command": "python -m pytest tests/integration/test_w05.py::test_w05_06 -q",
-      "evidence_path": "docs/validation/tasks/W05-06.md",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/W05-06.md",
       "read_contracts": [
         "C00",
         "C01",
@@ -1196,7 +1196,7 @@
         "C03",
         "C14"
       ],
-      "doc_file": "02a-assets-and-scope.md",
+      "doc_file": "../history/2026-12-26/execution/02a-assets-and-scope.md",
       "work_kind": "core",
       "environment_requirements": [
         "local_python"
@@ -1238,7 +1238,7 @@
       "test_file": "tests/integration/test_w06.py",
       "test_name": "test_w06_01",
       "test_command": "python -m pytest tests/integration/test_w06.py::test_w06_01 -q",
-      "evidence_path": "docs/validation/tasks/W06-01.md",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/W06-01.md",
       "read_contracts": [
         "C00",
         "C01",
@@ -1248,7 +1248,7 @@
         "C12",
         "C14"
       ],
-      "doc_file": "02b-job-evidence-schema.md",
+      "doc_file": "../history/2026-12-26/execution/02b-job-evidence-schema.md",
       "work_kind": "core",
       "environment_requirements": [
         "local_python"
@@ -1291,7 +1291,7 @@
       "test_file": "tests/integration/test_w06.py",
       "test_name": "test_w06_10",
       "test_command": "python -m pytest tests/integration/test_w06.py::test_w06_10 -q",
-      "evidence_path": "docs/validation/tasks/W06-10.md",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/W06-10.md",
       "read_contracts": [
         "C00",
         "C01",
@@ -1299,7 +1299,7 @@
         "C12",
         "C14"
       ],
-      "doc_file": "02b-job-evidence-schema.md",
+      "doc_file": "../history/2026-12-26/execution/02b-job-evidence-schema.md",
       "work_kind": "core",
       "environment_requirements": [
         "local_python"
@@ -1341,7 +1341,7 @@
       "test_file": "tests/integration/test_w06.py",
       "test_name": "test_w06_02",
       "test_command": "python -m pytest tests/integration/test_w06.py::test_w06_02 -q",
-      "evidence_path": "docs/validation/tasks/W06-02.md",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/W06-02.md",
       "read_contracts": [
         "C00",
         "C01",
@@ -1349,7 +1349,7 @@
         "C09",
         "C14"
       ],
-      "doc_file": "02b-job-evidence-schema.md",
+      "doc_file": "../history/2026-12-26/execution/02b-job-evidence-schema.md",
       "work_kind": "core",
       "environment_requirements": [
         "local_python"
@@ -1393,7 +1393,7 @@
       "test_file": "tests/integration/test_w06.py",
       "test_name": "test_w06_03",
       "test_command": "python -m pytest tests/integration/test_w06.py::test_w06_03 -q",
-      "evidence_path": "docs/validation/tasks/W06-03.md",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/W06-03.md",
       "read_contracts": [
         "C00",
         "C01",
@@ -1402,7 +1402,7 @@
         "C10",
         "C14"
       ],
-      "doc_file": "02b-job-evidence-schema.md",
+      "doc_file": "../history/2026-12-26/execution/02b-job-evidence-schema.md",
       "work_kind": "core",
       "environment_requirements": [
         "local_python"
@@ -1445,7 +1445,7 @@
       "test_file": "tests/integration/test_w06.py",
       "test_name": "test_w06_04",
       "test_command": "python -m pytest tests/integration/test_w06.py::test_w06_04 -q",
-      "evidence_path": "docs/validation/tasks/W06-04.md",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/W06-04.md",
       "read_contracts": [
         "C00",
         "C01",
@@ -1454,7 +1454,7 @@
         "C10",
         "C14"
       ],
-      "doc_file": "02b-job-evidence-schema.md",
+      "doc_file": "../history/2026-12-26/execution/02b-job-evidence-schema.md",
       "work_kind": "core",
       "environment_requirements": [
         "local_python"
@@ -1496,7 +1496,7 @@
       "test_file": "tests/integration/test_w06.py",
       "test_name": "test_w06_05",
       "test_command": "python -m pytest tests/integration/test_w06.py::test_w06_05 -q",
-      "evidence_path": "docs/validation/tasks/W06-05.md",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/W06-05.md",
       "read_contracts": [
         "C00",
         "C01",
@@ -1504,7 +1504,7 @@
         "C09",
         "C14"
       ],
-      "doc_file": "02b-job-evidence-schema.md",
+      "doc_file": "../history/2026-12-26/execution/02b-job-evidence-schema.md",
       "work_kind": "core",
       "environment_requirements": [
         "local_python"
@@ -1546,7 +1546,7 @@
       "test_file": "tests/integration/test_w06.py",
       "test_name": "test_w06_06",
       "test_command": "python -m pytest tests/integration/test_w06.py::test_w06_06 -q",
-      "evidence_path": "docs/validation/tasks/W06-06.md",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/W06-06.md",
       "read_contracts": [
         "C00",
         "C01",
@@ -1554,7 +1554,7 @@
         "C10",
         "C14"
       ],
-      "doc_file": "02b-job-evidence-schema.md",
+      "doc_file": "../history/2026-12-26/execution/02b-job-evidence-schema.md",
       "work_kind": "core",
       "environment_requirements": [
         "local_python"
@@ -1576,7 +1576,7 @@
       "files": [
         "migrations/versions/0009_indexes.py",
         "tests/integration/test_schema_integrity.py",
-        "docs/validation/schema.md"
+        "docs/history/2026-12-26/validation/schema.md"
       ],
       "contract": "validate_schema(store: Store) -> SchemaIntegrityReport",
       "behavior": "빈 DB 와 앞선 revision DB 의 upgrade·재시작·FK 활성화·partial UNIQUE·불변 trigger·필수 query index 를 검증한다. 승인/GC 경합의 실제 서비스 검증은 W19/W26 에 남긴다. SQL DDL의 모든 FK 대상 테이블이 canonical migration 결과에 존재하는지 검사하고 nullable FK에도 실제 insert를 수행해 누락된 미래 부모를 검출한다.",
@@ -1599,7 +1599,7 @@
       "test_file": "tests/integration/test_w06.py",
       "test_name": "test_w06_07",
       "test_command": "python -m pytest tests/integration/test_w06.py::test_w06_07 -q",
-      "evidence_path": "docs/validation/tasks/W06-07.md",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/W06-07.md",
       "read_contracts": [
         "C00",
         "C01",
@@ -1611,7 +1611,7 @@
         "C10",
         "C14"
       ],
-      "doc_file": "02b-job-evidence-schema.md",
+      "doc_file": "../history/2026-12-26/execution/02b-job-evidence-schema.md",
       "work_kind": "core",
       "environment_requirements": [
         "local_python"
@@ -1653,8 +1653,8 @@
       "test_file": "tests/integration/test_w06.py",
       "test_name": "test_w06_08",
       "test_command": "python -m pytest tests/integration/test_w06.py::test_w06_08 tests/integration/test_w06.py::test_w06_07 -q",
-      "evidence_path": "docs/validation/tasks/W06-08.md",
-      "doc_file": "02b-job-evidence-schema.md",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/W06-08.md",
+      "doc_file": "../history/2026-12-26/execution/02b-job-evidence-schema.md",
       "read_contracts": [
         "C00",
         "C01",
@@ -1710,8 +1710,8 @@
       "test_file": "tests/integration/test_w06.py",
       "test_name": "test_w06_09",
       "test_command": "python -m pytest tests/integration/test_w06.py::test_w06_09 tests/integration/test_w06.py::test_w06_07 -q",
-      "evidence_path": "docs/validation/tasks/W06-09.md",
-      "doc_file": "02b-job-evidence-schema.md",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/W06-09.md",
+      "doc_file": "../history/2026-12-26/execution/02b-job-evidence-schema.md",
       "read_contracts": [
         "C00",
         "C01",
@@ -1762,7 +1762,7 @@
       "test_file": "tests/integration/test_w07.py",
       "test_name": "test_w07_01",
       "test_command": "python -m pytest tests/integration/test_w07.py::test_w07_01 -q",
-      "evidence_path": "docs/validation/tasks/W07-01.md",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/W07-01.md",
       "read_contracts": [
         "C00",
         "C01",
@@ -1770,7 +1770,7 @@
         "C05",
         "C14"
       ],
-      "doc_file": "03-worker-and-sessions.md",
+      "doc_file": "../history/2026-12-26/execution/03-worker-and-sessions.md",
       "work_kind": "core",
       "environment_requirements": [
         "local_python"
@@ -1821,7 +1821,7 @@
         "C04",
         "C05"
       ],
-      "doc_file": "03-worker-and-sessions.md",
+      "doc_file": "../history/2026-12-26/execution/03-worker-and-sessions.md",
       "work_kind": "live_integration",
       "environment_requirements": [
         "local_python",
@@ -1867,7 +1867,7 @@
         "C04",
         "C05"
       ],
-      "doc_file": "03-worker-and-sessions.md",
+      "doc_file": "../history/2026-12-26/execution/03-worker-and-sessions.md",
       "work_kind": "live_integration",
       "environment_requirements": [
         "local_python",
@@ -1915,7 +1915,7 @@
         "C04",
         "C05"
       ],
-      "doc_file": "03-worker-and-sessions.md",
+      "doc_file": "../history/2026-12-26/execution/03-worker-and-sessions.md",
       "work_kind": "live_integration",
       "environment_requirements": [
         "local_python",
@@ -1955,7 +1955,7 @@
       "test_file": "tests/integration/test_w08.py",
       "test_name": "test_w08_01",
       "test_command": "python -m pytest tests/integration/test_w08.py::test_w08_01 -q",
-      "evidence_path": "docs/validation/tasks/W08-01.md",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/W08-01.md",
       "read_contracts": [
         "C00",
         "C01",
@@ -1963,7 +1963,7 @@
         "C05",
         "C14"
       ],
-      "doc_file": "03-worker-and-sessions.md",
+      "doc_file": "../history/2026-12-26/execution/03-worker-and-sessions.md",
       "work_kind": "core",
       "environment_requirements": [
         "local_python"
@@ -2006,7 +2006,7 @@
       "test_file": "tests/integration/test_w08.py",
       "test_name": "test_w08_02",
       "test_command": "python -m pytest tests/integration/test_w08.py::test_w08_02 -q",
-      "evidence_path": "docs/validation/tasks/W08-02.md",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/W08-02.md",
       "read_contracts": [
         "C00",
         "C01",
@@ -2014,7 +2014,7 @@
         "C05",
         "C14"
       ],
-      "doc_file": "03-worker-and-sessions.md",
+      "doc_file": "../history/2026-12-26/execution/03-worker-and-sessions.md",
       "work_kind": "core",
       "environment_requirements": [
         "local_python"
@@ -2055,7 +2055,7 @@
       "test_file": "tests/integration/test_w08.py",
       "test_name": "test_w08_03",
       "test_command": "python -m pytest tests/integration/test_w08.py::test_w08_03 -q",
-      "evidence_path": "docs/validation/tasks/W08-03.md",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/W08-03.md",
       "read_contracts": [
         "C00",
         "C01",
@@ -2063,7 +2063,7 @@
         "C05",
         "C14"
       ],
-      "doc_file": "03-worker-and-sessions.md",
+      "doc_file": "../history/2026-12-26/execution/03-worker-and-sessions.md",
       "work_kind": "core",
       "environment_requirements": [
         "local_python"
@@ -2105,7 +2105,7 @@
       "test_file": "tests/integration/test_w08.py",
       "test_name": "test_w08_04",
       "test_command": "python -m pytest tests/integration/test_w08.py::test_w08_04 -q",
-      "evidence_path": "docs/validation/tasks/W08-04.md",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/W08-04.md",
       "read_contracts": [
         "C00",
         "C01",
@@ -2113,7 +2113,7 @@
         "C05",
         "C14"
       ],
-      "doc_file": "03-worker-and-sessions.md",
+      "doc_file": "../history/2026-12-26/execution/03-worker-and-sessions.md",
       "work_kind": "core",
       "environment_requirements": [
         "local_python"
@@ -2155,7 +2155,7 @@
       "test_file": "tests/integration/test_w08.py",
       "test_name": "test_w08_05",
       "test_command": "python -m pytest tests/integration/test_w08.py::test_w08_05 -q",
-      "evidence_path": "docs/validation/tasks/W08-05.md",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/W08-05.md",
       "read_contracts": [
         "C00",
         "C01",
@@ -2163,7 +2163,7 @@
         "C05",
         "C14"
       ],
-      "doc_file": "03-worker-and-sessions.md",
+      "doc_file": "../history/2026-12-26/execution/03-worker-and-sessions.md",
       "work_kind": "core",
       "environment_requirements": [
         "local_python"
@@ -2203,7 +2203,7 @@
       "test_file": "tests/integration/test_w09.py",
       "test_name": "test_w09_01",
       "test_command": "python -m pytest tests/integration/test_w09.py::test_w09_01 -q",
-      "evidence_path": "docs/validation/tasks/W09-01.md",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/W09-01.md",
       "read_contracts": [
         "C00",
         "C01",
@@ -2212,7 +2212,7 @@
         "C09",
         "C14"
       ],
-      "doc_file": "03-worker-and-sessions.md",
+      "doc_file": "../history/2026-12-26/execution/03-worker-and-sessions.md",
       "work_kind": "core",
       "environment_requirements": [
         "local_python"
@@ -2253,7 +2253,7 @@
       "test_file": "tests/integration/test_w09.py",
       "test_name": "test_w09_02",
       "test_command": "python -m pytest tests/integration/test_w09.py::test_w09_02 -q",
-      "evidence_path": "docs/validation/tasks/W09-02.md",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/W09-02.md",
       "read_contracts": [
         "C00",
         "C01",
@@ -2262,7 +2262,7 @@
         "C09",
         "C14"
       ],
-      "doc_file": "03-worker-and-sessions.md",
+      "doc_file": "../history/2026-12-26/execution/03-worker-and-sessions.md",
       "work_kind": "core",
       "environment_requirements": [
         "local_python"
@@ -2304,7 +2304,7 @@
       "test_file": "tests/integration/test_w09.py",
       "test_name": "test_w09_03",
       "test_command": "python -m pytest tests/integration/test_w09.py::test_w09_03 -q",
-      "evidence_path": "docs/validation/tasks/W09-03.md",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/W09-03.md",
       "read_contracts": [
         "C00",
         "C01",
@@ -2313,7 +2313,7 @@
         "C09",
         "C14"
       ],
-      "doc_file": "03-worker-and-sessions.md",
+      "doc_file": "../history/2026-12-26/execution/03-worker-and-sessions.md",
       "work_kind": "core",
       "environment_requirements": [
         "local_python"
@@ -2357,7 +2357,7 @@
       "test_file": "tests/integration/test_w09.py",
       "test_name": "test_w09_04",
       "test_command": "python -m pytest tests/integration/test_w09.py::test_w09_04 -q",
-      "evidence_path": "docs/validation/tasks/W09-04.md",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/W09-04.md",
       "read_contracts": [
         "C00",
         "C01",
@@ -2366,7 +2366,7 @@
         "C09",
         "C14"
       ],
-      "doc_file": "03-worker-and-sessions.md",
+      "doc_file": "../history/2026-12-26/execution/03-worker-and-sessions.md",
       "work_kind": "core",
       "environment_requirements": [
         "local_python"
@@ -2414,7 +2414,7 @@
       "test_file": "tests/acceptance/test_w10.py",
       "test_name": "test_w10_01",
       "test_command": "python -m pytest tests/acceptance/test_w10.py::test_w10_01 -q",
-      "evidence_path": "docs/validation/tasks/W10-01.md",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/W10-01.md",
       "read_contracts": [
         "C00",
         "C01",
@@ -2423,7 +2423,7 @@
         "C11",
         "C14"
       ],
-      "doc_file": "04a-case-management-ui.md",
+      "doc_file": "../history/2026-12-26/execution/04a-case-management-ui.md",
       "work_kind": "core",
       "environment_requirements": [
         "local_python"
@@ -2467,7 +2467,7 @@
       "test_file": "tests/acceptance/test_w10.py",
       "test_name": "test_w10_02",
       "test_command": "python -m pytest tests/acceptance/test_w10.py::test_w10_02 -q",
-      "evidence_path": "docs/validation/tasks/W10-02.md",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/W10-02.md",
       "read_contracts": [
         "C00",
         "C01",
@@ -2476,7 +2476,7 @@
         "C11",
         "C14"
       ],
-      "doc_file": "04a-case-management-ui.md",
+      "doc_file": "../history/2026-12-26/execution/04a-case-management-ui.md",
       "work_kind": "core",
       "environment_requirements": [
         "local_python"
@@ -2518,7 +2518,7 @@
       "test_file": "tests/acceptance/test_w10.py",
       "test_name": "test_w10_03",
       "test_command": "python -m pytest tests/acceptance/test_w10.py::test_w10_03 -q",
-      "evidence_path": "docs/validation/tasks/W10-03.md",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/W10-03.md",
       "read_contracts": [
         "C00",
         "C01",
@@ -2527,7 +2527,7 @@
         "C11",
         "C14"
       ],
-      "doc_file": "04a-case-management-ui.md",
+      "doc_file": "../history/2026-12-26/execution/04a-case-management-ui.md",
       "work_kind": "core",
       "environment_requirements": [
         "local_python"
@@ -2571,7 +2571,7 @@
       "test_file": "tests/acceptance/test_w10.py",
       "test_name": "test_w10_04",
       "test_command": "python -m pytest tests/acceptance/test_w10.py::test_w10_04 -q",
-      "evidence_path": "docs/validation/tasks/W10-04.md",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/W10-04.md",
       "read_contracts": [
         "C00",
         "C01",
@@ -2580,7 +2580,7 @@
         "C11",
         "C14"
       ],
-      "doc_file": "04a-case-management-ui.md",
+      "doc_file": "../history/2026-12-26/execution/04a-case-management-ui.md",
       "work_kind": "core",
       "environment_requirements": [
         "local_python"
@@ -2623,7 +2623,7 @@
       "test_file": "tests/acceptance/test_w10.py",
       "test_name": "test_w10_05",
       "test_command": "python -m pytest tests/acceptance/test_w10.py::test_w10_05 -q",
-      "evidence_path": "docs/validation/tasks/W10-05.md",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/W10-05.md",
       "read_contracts": [
         "C00",
         "C01",
@@ -2632,7 +2632,7 @@
         "C11",
         "C14"
       ],
-      "doc_file": "04a-case-management-ui.md",
+      "doc_file": "../history/2026-12-26/execution/04a-case-management-ui.md",
       "work_kind": "core",
       "environment_requirements": [
         "local_python"
@@ -2675,7 +2675,7 @@
       "test_file": "tests/acceptance/test_w10.py",
       "test_name": "test_w10_06",
       "test_command": "python -m pytest tests/acceptance/test_w10.py::test_w10_06 -q",
-      "evidence_path": "docs/validation/tasks/W10-06.md",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/W10-06.md",
       "read_contracts": [
         "C00",
         "C01",
@@ -2684,7 +2684,7 @@
         "C11",
         "C14"
       ],
-      "doc_file": "04a-case-management-ui.md",
+      "doc_file": "../history/2026-12-26/execution/04a-case-management-ui.md",
       "work_kind": "core",
       "environment_requirements": [
         "local_python"
@@ -2728,7 +2728,7 @@
       "test_file": "tests/acceptance/test_w10.py",
       "test_name": "test_w10_07",
       "test_command": "python -m pytest tests/acceptance/test_w10.py::test_w10_07 -q",
-      "evidence_path": "docs/validation/tasks/W10-07.md",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/W10-07.md",
       "read_contracts": [
         "C00",
         "C01",
@@ -2738,7 +2738,7 @@
         "C12",
         "C14"
       ],
-      "doc_file": "04a-case-management-ui.md",
+      "doc_file": "../history/2026-12-26/execution/04a-case-management-ui.md",
       "work_kind": "core",
       "environment_requirements": [
         "local_python"
@@ -2783,7 +2783,7 @@
       "test_file": "tests/acceptance/test_w10.py",
       "test_name": "test_w10_08",
       "test_command": "python -m pytest tests/acceptance/test_w10.py::test_w10_08 -q",
-      "evidence_path": "docs/validation/tasks/W10-08.md",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/W10-08.md",
       "read_contracts": [
         "C00",
         "C01",
@@ -2792,7 +2792,7 @@
         "C11",
         "C14"
       ],
-      "doc_file": "04a-case-management-ui.md",
+      "doc_file": "../history/2026-12-26/execution/04a-case-management-ui.md",
       "work_kind": "core",
       "environment_requirements": [
         "local_python"
@@ -2838,7 +2838,7 @@
       "test_file": "tests/acceptance/test_w10.py",
       "test_name": "test_w10_11",
       "test_command": "python -m pytest tests/acceptance/test_w10.py::test_w10_11 -q",
-      "evidence_path": "docs/validation/tasks/W10-11.md",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/W10-11.md",
       "read_contracts": [
         "C00",
         "C01",
@@ -2849,7 +2849,7 @@
         "C09",
         "C14"
       ],
-      "doc_file": "04a-case-management-ui.md",
+      "doc_file": "../history/2026-12-26/execution/04a-case-management-ui.md",
       "work_kind": "core",
       "environment_requirements": [
         "local_python"
@@ -2895,7 +2895,7 @@
       "test_file": "tests/acceptance/test_w10.py",
       "test_name": "test_w10_09",
       "test_command": "python -m pytest tests/acceptance/test_w10.py::test_w10_09 -q",
-      "evidence_path": "docs/validation/tasks/W10-09.md",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/W10-09.md",
       "read_contracts": [
         "C00",
         "C01",
@@ -2905,7 +2905,7 @@
         "C06",
         "C14"
       ],
-      "doc_file": "04a-case-management-ui.md",
+      "doc_file": "../history/2026-12-26/execution/04a-case-management-ui.md",
       "work_kind": "core",
       "environment_requirements": [
         "local_python"
@@ -2949,7 +2949,7 @@
       "test_file": "tests/acceptance/test_w10.py",
       "test_name": "test_w10_10",
       "test_command": "python -m pytest tests/acceptance/test_w10.py::test_w10_10 -q",
-      "evidence_path": "docs/validation/tasks/W10-10.md",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/W10-10.md",
       "read_contracts": [
         "C00",
         "C01",
@@ -2958,7 +2958,7 @@
         "C11",
         "C14"
       ],
-      "doc_file": "04a-case-management-ui.md",
+      "doc_file": "../history/2026-12-26/execution/04a-case-management-ui.md",
       "work_kind": "core",
       "environment_requirements": [
         "local_python"
@@ -3006,7 +3006,7 @@
       "test_file": "tests/acceptance/test_w11.py",
       "test_name": "test_w11_01",
       "test_command": "python -m pytest tests/acceptance/test_w11.py::test_w11_01 -q",
-      "evidence_path": "docs/validation/tasks/W11-01.md",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/W11-01.md",
       "read_contracts": [
         "C00",
         "C01",
@@ -3017,7 +3017,7 @@
         "C12",
         "C14"
       ],
-      "doc_file": "04b-environments-and-launcher.md",
+      "doc_file": "../history/2026-12-26/execution/04b-environments-and-launcher.md",
       "work_kind": "core",
       "environment_requirements": [
         "local_python"
@@ -3059,7 +3059,7 @@
       "test_file": "tests/acceptance/test_w11.py",
       "test_name": "test_w11_02",
       "test_command": "python -m pytest tests/acceptance/test_w11.py::test_w11_02 -q",
-      "evidence_path": "docs/validation/tasks/W11-02.md",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/W11-02.md",
       "read_contracts": [
         "C00",
         "C01",
@@ -3069,7 +3069,7 @@
         "C11",
         "C14"
       ],
-      "doc_file": "04b-environments-and-launcher.md",
+      "doc_file": "../history/2026-12-26/execution/04b-environments-and-launcher.md",
       "work_kind": "core",
       "environment_requirements": [
         "local_python"
@@ -3111,7 +3111,7 @@
       "test_file": "tests/acceptance/test_w11.py",
       "test_name": "test_w11_03",
       "test_command": "python -m pytest tests/acceptance/test_w11.py::test_w11_03 -q",
-      "evidence_path": "docs/validation/tasks/W11-03.md",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/W11-03.md",
       "read_contracts": [
         "C00",
         "C01",
@@ -3121,7 +3121,7 @@
         "C11",
         "C14"
       ],
-      "doc_file": "04b-environments-and-launcher.md",
+      "doc_file": "../history/2026-12-26/execution/04b-environments-and-launcher.md",
       "work_kind": "core",
       "environment_requirements": [
         "local_python"
@@ -3174,7 +3174,7 @@
         "C04",
         "C11"
       ],
-      "doc_file": "04b-environments-and-launcher.md",
+      "doc_file": "../history/2026-12-26/execution/04b-environments-and-launcher.md",
       "work_kind": "live_integration",
       "environment_requirements": [
         "local_python",
@@ -3215,7 +3215,7 @@
       "test_file": "tests/acceptance/test_w11.py",
       "test_name": "test_w11_05",
       "test_command": "python -m pytest tests/acceptance/test_w11.py::test_w11_05 -q",
-      "evidence_path": "docs/validation/tasks/W11-05.md",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/W11-05.md",
       "read_contracts": [
         "C00",
         "C01",
@@ -3224,7 +3224,7 @@
         "C04",
         "C11"
       ],
-      "doc_file": "04b-environments-and-launcher.md",
+      "doc_file": "../history/2026-12-26/execution/04b-environments-and-launcher.md",
       "work_kind": "tool_integration",
       "environment_requirements": [
         "local_python",
@@ -3275,7 +3275,7 @@
         "C04",
         "C11"
       ],
-      "doc_file": "04b-environments-and-launcher.md",
+      "doc_file": "../history/2026-12-26/execution/04b-environments-and-launcher.md",
       "work_kind": "live_integration",
       "environment_requirements": [
         "local_python",
@@ -3318,7 +3318,7 @@
       "test_file": "tests/acceptance/test_w11.py",
       "test_name": "test_w11_07",
       "test_command": "python -m pytest tests/acceptance/test_w11.py::test_w11_07 -q",
-      "evidence_path": "docs/validation/tasks/W11-07.md",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/W11-07.md",
       "read_contracts": [
         "C00",
         "C01",
@@ -3328,7 +3328,7 @@
         "C11",
         "C14"
       ],
-      "doc_file": "04b-environments-and-launcher.md",
+      "doc_file": "../history/2026-12-26/execution/04b-environments-and-launcher.md",
       "work_kind": "core",
       "environment_requirements": [
         "local_python"
@@ -3372,7 +3372,7 @@
       "test_file": "tests/acceptance/test_w11.py",
       "test_name": "test_w11_08",
       "test_command": "python -m pytest tests/acceptance/test_w11.py::test_w11_08 -q",
-      "evidence_path": "docs/validation/tasks/W11-08.md",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/W11-08.md",
       "read_contracts": [
         "C00",
         "C01",
@@ -3382,7 +3382,7 @@
         "C11",
         "C14"
       ],
-      "doc_file": "04b-environments-and-launcher.md",
+      "doc_file": "../history/2026-12-26/execution/04b-environments-and-launcher.md",
       "work_kind": "core",
       "environment_requirements": [
         "local_python"
@@ -3426,7 +3426,7 @@
       "test_file": "tests/acceptance/test_w12.py",
       "test_name": "test_w12_01",
       "test_command": "python -m pytest tests/acceptance/test_w12.py::test_w12_01 -q",
-      "evidence_path": "docs/validation/tasks/W12-01.md",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/W12-01.md",
       "read_contracts": [
         "C00",
         "C01",
@@ -3434,7 +3434,7 @@
         "C11",
         "C14"
       ],
-      "doc_file": "04b-environments-and-launcher.md",
+      "doc_file": "../history/2026-12-26/execution/04b-environments-and-launcher.md",
       "work_kind": "core",
       "environment_requirements": [
         "local_python"
@@ -3477,7 +3477,7 @@
       "test_file": "tests/acceptance/test_w12.py",
       "test_name": "test_w12_02",
       "test_command": "python -m pytest tests/acceptance/test_w12.py::test_w12_02 -q",
-      "evidence_path": "docs/validation/tasks/W12-02.md",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/W12-02.md",
       "read_contracts": [
         "C00",
         "C01",
@@ -3485,7 +3485,7 @@
         "C11",
         "C14"
       ],
-      "doc_file": "04b-environments-and-launcher.md",
+      "doc_file": "../history/2026-12-26/execution/04b-environments-and-launcher.md",
       "work_kind": "core",
       "environment_requirements": [
         "local_python"
@@ -3528,7 +3528,7 @@
       "test_file": "tests/acceptance/test_w12.py",
       "test_name": "test_w12_03",
       "test_command": "python -m pytest tests/acceptance/test_w12.py::test_w12_03 -q",
-      "evidence_path": "docs/validation/tasks/W12-03.md",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/W12-03.md",
       "read_contracts": [
         "C00",
         "C01",
@@ -3536,7 +3536,7 @@
         "C11",
         "C14"
       ],
-      "doc_file": "04b-environments-and-launcher.md",
+      "doc_file": "../history/2026-12-26/execution/04b-environments-and-launcher.md",
       "work_kind": "core",
       "environment_requirements": [
         "local_python"
@@ -3577,7 +3577,7 @@
       "test_file": "tests/integration/test_w13.py",
       "test_name": "test_w13_01",
       "test_command": "python -m pytest tests/integration/test_w13.py::test_w13_01 -q",
-      "evidence_path": "docs/validation/tasks/W13-01.md",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/W13-01.md",
       "read_contracts": [
         "C00",
         "C01",
@@ -3585,7 +3585,7 @@
         "C05",
         "C14"
       ],
-      "doc_file": "05a-action-evidence-and-models.md",
+      "doc_file": "../history/2026-12-26/execution/05a-action-evidence-and-models.md",
       "work_kind": "core",
       "environment_requirements": [
         "local_python"
@@ -3629,7 +3629,7 @@
       "test_file": "tests/integration/test_w13.py",
       "test_name": "test_w13_02",
       "test_command": "python -m pytest tests/integration/test_w13.py::test_w13_02 -q",
-      "evidence_path": "docs/validation/tasks/W13-02.md",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/W13-02.md",
       "read_contracts": [
         "C00",
         "C01",
@@ -3637,7 +3637,7 @@
         "C05",
         "C14"
       ],
-      "doc_file": "05a-action-evidence-and-models.md",
+      "doc_file": "../history/2026-12-26/execution/05a-action-evidence-and-models.md",
       "work_kind": "core",
       "environment_requirements": [
         "local_python"
@@ -3680,7 +3680,7 @@
       "test_file": "tests/integration/test_w13.py",
       "test_name": "test_w13_03",
       "test_command": "python -m pytest tests/integration/test_w13.py::test_w13_03 -q",
-      "evidence_path": "docs/validation/tasks/W13-03.md",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/W13-03.md",
       "read_contracts": [
         "C00",
         "C01",
@@ -3688,7 +3688,7 @@
         "C05",
         "C14"
       ],
-      "doc_file": "05a-action-evidence-and-models.md",
+      "doc_file": "../history/2026-12-26/execution/05a-action-evidence-and-models.md",
       "work_kind": "core",
       "environment_requirements": [
         "local_python"
@@ -3731,7 +3731,7 @@
       "test_file": "tests/integration/test_w13.py",
       "test_name": "test_w13_04",
       "test_command": "python -m pytest tests/integration/test_w13.py::test_w13_04 -q",
-      "evidence_path": "docs/validation/tasks/W13-04.md",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/W13-04.md",
       "read_contracts": [
         "C00",
         "C01",
@@ -3739,7 +3739,7 @@
         "C05",
         "C14"
       ],
-      "doc_file": "05a-action-evidence-and-models.md",
+      "doc_file": "../history/2026-12-26/execution/05a-action-evidence-and-models.md",
       "work_kind": "core",
       "environment_requirements": [
         "local_python"
@@ -3783,7 +3783,7 @@
       "test_file": "tests/integration/test_w14.py",
       "test_name": "test_w14_01",
       "test_command": "python -m pytest tests/integration/test_w14.py::test_w14_01 -q",
-      "evidence_path": "docs/validation/tasks/W14-01.md",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/W14-01.md",
       "read_contracts": [
         "C00",
         "C01",
@@ -3792,7 +3792,7 @@
         "C07",
         "C14"
       ],
-      "doc_file": "05a-action-evidence-and-models.md",
+      "doc_file": "../history/2026-12-26/execution/05a-action-evidence-and-models.md",
       "work_kind": "core",
       "environment_requirements": [
         "local_python"
@@ -3835,7 +3835,7 @@
       "test_file": "tests/integration/test_w14.py",
       "test_name": "test_w14_02",
       "test_command": "python -m pytest tests/integration/test_w14.py::test_w14_02 -q",
-      "evidence_path": "docs/validation/tasks/W14-02.md",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/W14-02.md",
       "read_contracts": [
         "C00",
         "C01",
@@ -3844,7 +3844,7 @@
         "C07",
         "C14"
       ],
-      "doc_file": "05a-action-evidence-and-models.md",
+      "doc_file": "../history/2026-12-26/execution/05a-action-evidence-and-models.md",
       "work_kind": "core",
       "environment_requirements": [
         "local_python"
@@ -3885,7 +3885,7 @@
       "test_file": "tests/integration/test_w14.py",
       "test_name": "test_w14_03",
       "test_command": "python -m pytest tests/integration/test_w14.py::test_w14_03 -q",
-      "evidence_path": "docs/validation/tasks/W14-03.md",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/W14-03.md",
       "read_contracts": [
         "C00",
         "C01",
@@ -3894,7 +3894,7 @@
         "C07",
         "C14"
       ],
-      "doc_file": "05a-action-evidence-and-models.md",
+      "doc_file": "../history/2026-12-26/execution/05a-action-evidence-and-models.md",
       "work_kind": "core",
       "environment_requirements": [
         "local_python"
@@ -3936,7 +3936,7 @@
       "test_file": "tests/integration/test_w14.py",
       "test_name": "test_w14_04",
       "test_command": "python -m pytest tests/integration/test_w14.py::test_w14_04 -q",
-      "evidence_path": "docs/validation/tasks/W14-04.md",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/W14-04.md",
       "read_contracts": [
         "C00",
         "C01",
@@ -3945,7 +3945,7 @@
         "C07",
         "C14"
       ],
-      "doc_file": "05a-action-evidence-and-models.md",
+      "doc_file": "../history/2026-12-26/execution/05a-action-evidence-and-models.md",
       "work_kind": "core",
       "environment_requirements": [
         "local_python"
@@ -3990,7 +3990,7 @@
       "test_file": "tests/integration/test_w15.py",
       "test_name": "test_w15_01",
       "test_command": "python -m pytest tests/integration/test_w15.py::test_w15_01 -q",
-      "evidence_path": "docs/validation/tasks/W15-01.md",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/W15-01.md",
       "read_contracts": [
         "C00",
         "C01",
@@ -3998,7 +3998,7 @@
         "C06",
         "C14"
       ],
-      "doc_file": "05a-action-evidence-and-models.md",
+      "doc_file": "../history/2026-12-26/execution/05a-action-evidence-and-models.md",
       "work_kind": "core",
       "environment_requirements": [
         "local_python"
@@ -4039,7 +4039,7 @@
       "test_file": "tests/integration/test_w15.py",
       "test_name": "test_w15_02",
       "test_command": "python -m pytest tests/integration/test_w15.py::test_w15_02 -q",
-      "evidence_path": "docs/validation/tasks/W15-02.md",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/W15-02.md",
       "read_contracts": [
         "C00",
         "C01",
@@ -4047,7 +4047,7 @@
         "C06",
         "C14"
       ],
-      "doc_file": "05a-action-evidence-and-models.md",
+      "doc_file": "../history/2026-12-26/execution/05a-action-evidence-and-models.md",
       "work_kind": "core",
       "environment_requirements": [
         "local_python"
@@ -4089,7 +4089,7 @@
       "test_file": "tests/integration/test_w15.py",
       "test_name": "test_w15_03",
       "test_command": "python -m pytest tests/integration/test_w15.py::test_w15_03 -q",
-      "evidence_path": "docs/validation/tasks/W15-03.md",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/W15-03.md",
       "read_contracts": [
         "C00",
         "C01",
@@ -4097,7 +4097,7 @@
         "C06",
         "C14"
       ],
-      "doc_file": "05a-action-evidence-and-models.md",
+      "doc_file": "../history/2026-12-26/execution/05a-action-evidence-and-models.md",
       "work_kind": "core",
       "environment_requirements": [
         "local_python"
@@ -4148,7 +4148,7 @@
         "C04",
         "C06"
       ],
-      "doc_file": "05a-action-evidence-and-models.md",
+      "doc_file": "../history/2026-12-26/execution/05a-action-evidence-and-models.md",
       "work_kind": "live_integration",
       "environment_requirements": [
         "local_python",
@@ -4192,7 +4192,7 @@
       "test_file": "tests/integration/test_w16.py",
       "test_name": "test_w16_01",
       "test_command": "python -m pytest tests/integration/test_w16.py::test_w16_01 -q",
-      "evidence_path": "docs/validation/tasks/W16-01.md",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/W16-01.md",
       "read_contracts": [
         "C00",
         "C01",
@@ -4203,7 +4203,7 @@
         "C07",
         "C14"
       ],
-      "doc_file": "05b-recording-workflow.md",
+      "doc_file": "../history/2026-12-26/execution/05b-recording-workflow.md",
       "work_kind": "core",
       "environment_requirements": [
         "local_python"
@@ -4259,7 +4259,7 @@
         "C07",
         "C12"
       ],
-      "doc_file": "05b-recording-workflow.md",
+      "doc_file": "../history/2026-12-26/execution/05b-recording-workflow.md",
       "work_kind": "live_integration",
       "environment_requirements": [
         "local_python",
@@ -4301,7 +4301,7 @@
       "test_file": "tests/integration/test_w16.py",
       "test_name": "test_w16_03",
       "test_command": "python -m pytest tests/integration/test_w16.py::test_w16_03 -q",
-      "evidence_path": "docs/validation/tasks/W16-03.md",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/W16-03.md",
       "read_contracts": [
         "C00",
         "C01",
@@ -4312,7 +4312,7 @@
         "C07",
         "C14"
       ],
-      "doc_file": "05b-recording-workflow.md",
+      "doc_file": "../history/2026-12-26/execution/05b-recording-workflow.md",
       "work_kind": "core",
       "environment_requirements": [
         "local_python"
@@ -4378,7 +4378,7 @@
         "C07",
         "C12"
       ],
-      "doc_file": "05b-recording-workflow.md",
+      "doc_file": "../history/2026-12-26/execution/05b-recording-workflow.md",
       "work_kind": "live_integration",
       "environment_requirements": [
         "local_python",
@@ -4423,7 +4423,7 @@
       "test_file": "tests/integration/test_w16.py",
       "test_name": "test_w16_05",
       "test_command": "python -m pytest tests/integration/test_w16.py::test_w16_05 -q",
-      "evidence_path": "docs/validation/tasks/W16-05.md",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/W16-05.md",
       "read_contracts": [
         "C00",
         "C01",
@@ -4434,7 +4434,7 @@
         "C07",
         "C14"
       ],
-      "doc_file": "05b-recording-workflow.md",
+      "doc_file": "../history/2026-12-26/execution/05b-recording-workflow.md",
       "work_kind": "core",
       "environment_requirements": [
         "local_python"
@@ -4480,7 +4480,7 @@
       "test_file": "tests/integration/test_w16.py",
       "test_name": "test_w16_06",
       "test_command": "python -m pytest tests/integration/test_w16.py::test_w16_06 -q",
-      "evidence_path": "docs/validation/tasks/W16-06.md",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/W16-06.md",
       "read_contracts": [
         "C00",
         "C01",
@@ -4491,7 +4491,7 @@
         "C07",
         "C14"
       ],
-      "doc_file": "05b-recording-workflow.md",
+      "doc_file": "../history/2026-12-26/execution/05b-recording-workflow.md",
       "work_kind": "core",
       "environment_requirements": [
         "local_python"
@@ -4548,7 +4548,7 @@
         "C05",
         "C07"
       ],
-      "doc_file": "05b-recording-workflow.md",
+      "doc_file": "../history/2026-12-26/execution/05b-recording-workflow.md",
       "work_kind": "live_integration",
       "environment_requirements": [
         "local_python",
@@ -4591,7 +4591,7 @@
       "test_file": "tests/integration/test_w16.py",
       "test_name": "test_w16_08",
       "test_command": "python -m pytest tests/integration/test_w16.py::test_w16_08 -q",
-      "evidence_path": "docs/validation/tasks/W16-08.md",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/W16-08.md",
       "read_contracts": [
         "C00",
         "C01",
@@ -4603,7 +4603,7 @@
         "C08",
         "C14"
       ],
-      "doc_file": "05b-recording-workflow.md",
+      "doc_file": "../history/2026-12-26/execution/05b-recording-workflow.md",
       "work_kind": "core",
       "environment_requirements": [
         "local_python"
@@ -4644,7 +4644,7 @@
       "test_file": "tests/integration/test_w29.py",
       "test_name": "test_w29_01",
       "test_command": "python -m pytest tests/integration/test_w29.py::test_w29_01 -q",
-      "evidence_path": "docs/validation/tasks/W29-01.md",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/W29-01.md",
       "read_contracts": [
         "C00",
         "C01",
@@ -4653,7 +4653,7 @@
         "C07",
         "C14"
       ],
-      "doc_file": "06-replay-packages.md",
+      "doc_file": "../history/2026-12-26/execution/06-replay-packages.md",
       "work_kind": "core",
       "environment_requirements": [
         "local_python"
@@ -4695,7 +4695,7 @@
       "test_file": "tests/integration/test_w29.py",
       "test_name": "test_w29_02",
       "test_command": "python -m pytest tests/integration/test_w29.py::test_w29_02 -q",
-      "evidence_path": "docs/validation/tasks/W29-02.md",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/W29-02.md",
       "read_contracts": [
         "C00",
         "C01",
@@ -4704,7 +4704,7 @@
         "C07",
         "C14"
       ],
-      "doc_file": "06-replay-packages.md",
+      "doc_file": "../history/2026-12-26/execution/06-replay-packages.md",
       "work_kind": "core",
       "environment_requirements": [
         "local_python"
@@ -4760,7 +4760,7 @@
         "C05",
         "C07"
       ],
-      "doc_file": "06-replay-packages.md",
+      "doc_file": "../history/2026-12-26/execution/06-replay-packages.md",
       "work_kind": "live_integration",
       "environment_requirements": [
         "local_python",
@@ -4800,7 +4800,7 @@
       "test_file": "tests/integration/test_w29.py",
       "test_name": "test_w29_04",
       "test_command": "python -m pytest tests/integration/test_w29.py::test_w29_04 -q",
-      "evidence_path": "docs/validation/tasks/W29-04.md",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/W29-04.md",
       "read_contracts": [
         "C00",
         "C01",
@@ -4809,7 +4809,7 @@
         "C07",
         "C14"
       ],
-      "doc_file": "06-replay-packages.md",
+      "doc_file": "../history/2026-12-26/execution/06-replay-packages.md",
       "work_kind": "core",
       "environment_requirements": [
         "local_python"
@@ -4860,7 +4860,7 @@
         "C05",
         "C07"
       ],
-      "doc_file": "06-replay-packages.md",
+      "doc_file": "../history/2026-12-26/execution/06-replay-packages.md",
       "work_kind": "live_integration",
       "environment_requirements": [
         "local_python",
@@ -4902,7 +4902,7 @@
       "test_file": "tests/integration/test_w29.py",
       "test_name": "test_w29_06",
       "test_command": "python -m pytest tests/integration/test_w29.py::test_w29_06 -q",
-      "evidence_path": "docs/validation/tasks/W29-06.md",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/W29-06.md",
       "read_contracts": [
         "C00",
         "C01",
@@ -4911,7 +4911,7 @@
         "C07",
         "C14"
       ],
-      "doc_file": "06-replay-packages.md",
+      "doc_file": "../history/2026-12-26/execution/06-replay-packages.md",
       "work_kind": "core",
       "environment_requirements": [
         "local_python"
@@ -4961,7 +4961,7 @@
       "test_file": "tests/integration/test_w30.py",
       "test_name": "test_w30_01",
       "test_command": "python -m pytest tests/integration/test_w30.py::test_w30_01 -q",
-      "evidence_path": "docs/validation/tasks/W30-01.md",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/W30-01.md",
       "read_contracts": [
         "C00",
         "C01",
@@ -4970,7 +4970,7 @@
         "C07",
         "C14"
       ],
-      "doc_file": "06-replay-packages.md",
+      "doc_file": "../history/2026-12-26/execution/06-replay-packages.md",
       "work_kind": "core",
       "environment_requirements": [
         "local_python"
@@ -5012,7 +5012,7 @@
       "test_file": "tests/integration/test_w30.py",
       "test_name": "test_w30_02",
       "test_command": "python -m pytest tests/integration/test_w30.py::test_w30_02 -q",
-      "evidence_path": "docs/validation/tasks/W30-02.md",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/W30-02.md",
       "read_contracts": [
         "C00",
         "C01",
@@ -5021,7 +5021,7 @@
         "C07",
         "C14"
       ],
-      "doc_file": "06-replay-packages.md",
+      "doc_file": "../history/2026-12-26/execution/06-replay-packages.md",
       "work_kind": "core",
       "environment_requirements": [
         "local_python"
@@ -5074,7 +5074,7 @@
         "C05",
         "C07"
       ],
-      "doc_file": "06-replay-packages.md",
+      "doc_file": "../history/2026-12-26/execution/06-replay-packages.md",
       "work_kind": "live_integration",
       "environment_requirements": [
         "local_python",
@@ -5124,7 +5124,7 @@
         "C05",
         "C07"
       ],
-      "doc_file": "06-replay-packages.md",
+      "doc_file": "../history/2026-12-26/execution/06-replay-packages.md",
       "work_kind": "live_integration",
       "environment_requirements": [
         "local_python",
@@ -5172,7 +5172,7 @@
       "test_file": "tests/acceptance/test_w17.py",
       "test_name": "test_w17_01",
       "test_command": "python -m pytest tests/acceptance/test_w17.py::test_w17_01 -q",
-      "evidence_path": "docs/validation/tasks/W17-01.md",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/W17-01.md",
       "read_contracts": [
         "C00",
         "C01",
@@ -5182,7 +5182,7 @@
         "C09",
         "C14"
       ],
-      "doc_file": "07-trial-and-review.md",
+      "doc_file": "../history/2026-12-26/execution/07-trial-and-review.md",
       "work_kind": "core",
       "environment_requirements": [
         "local_python"
@@ -5226,7 +5226,7 @@
       "test_file": "tests/integration/test_w17.py",
       "test_name": "test_w17_02",
       "test_command": "python -m pytest tests/integration/test_w17.py::test_w17_02 -q",
-      "evidence_path": "docs/validation/tasks/W17-02.md",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/W17-02.md",
       "read_contracts": [
         "C00",
         "C01",
@@ -5236,7 +5236,7 @@
         "C09",
         "C14"
       ],
-      "doc_file": "07-trial-and-review.md",
+      "doc_file": "../history/2026-12-26/execution/07-trial-and-review.md",
       "work_kind": "core",
       "environment_requirements": [
         "local_python"
@@ -5279,7 +5279,7 @@
       "test_file": "tests/integration/test_w17.py",
       "test_name": "test_w17_03",
       "test_command": "python -m pytest tests/integration/test_w17.py::test_w17_03 -q",
-      "evidence_path": "docs/validation/tasks/W17-03.md",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/W17-03.md",
       "read_contracts": [
         "C00",
         "C01",
@@ -5289,7 +5289,7 @@
         "C09",
         "C14"
       ],
-      "doc_file": "07-trial-and-review.md",
+      "doc_file": "../history/2026-12-26/execution/07-trial-and-review.md",
       "work_kind": "core",
       "environment_requirements": [
         "local_python"
@@ -5346,7 +5346,7 @@
         "C07",
         "C09"
       ],
-      "doc_file": "07-trial-and-review.md",
+      "doc_file": "../history/2026-12-26/execution/07-trial-and-review.md",
       "work_kind": "live_integration",
       "environment_requirements": [
         "local_python",
@@ -5390,7 +5390,7 @@
       "test_file": "tests/acceptance/test_w18.py",
       "test_name": "test_w18_01",
       "test_command": "python -m pytest tests/acceptance/test_w18.py::test_w18_01 -q",
-      "evidence_path": "docs/validation/tasks/W18-01.md",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/W18-01.md",
       "read_contracts": [
         "C00",
         "C01",
@@ -5400,7 +5400,7 @@
         "C08",
         "C14"
       ],
-      "doc_file": "07-trial-and-review.md",
+      "doc_file": "../history/2026-12-26/execution/07-trial-and-review.md",
       "work_kind": "core",
       "environment_requirements": [
         "local_python"
@@ -5445,7 +5445,7 @@
       "test_file": "tests/acceptance/test_w18.py",
       "test_name": "test_w18_02",
       "test_command": "python -m pytest tests/acceptance/test_w18.py::test_w18_02 -q",
-      "evidence_path": "docs/validation/tasks/W18-02.md",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/W18-02.md",
       "read_contracts": [
         "C00",
         "C01",
@@ -5455,7 +5455,7 @@
         "C08",
         "C14"
       ],
-      "doc_file": "07-trial-and-review.md",
+      "doc_file": "../history/2026-12-26/execution/07-trial-and-review.md",
       "work_kind": "core",
       "environment_requirements": [
         "local_python"
@@ -5498,7 +5498,7 @@
       "test_file": "tests/acceptance/test_w18.py",
       "test_name": "test_w18_03",
       "test_command": "python -m pytest tests/acceptance/test_w18.py::test_w18_03 -q",
-      "evidence_path": "docs/validation/tasks/W18-03.md",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/W18-03.md",
       "read_contracts": [
         "C00",
         "C01",
@@ -5508,7 +5508,7 @@
         "C08",
         "C14"
       ],
-      "doc_file": "07-trial-and-review.md",
+      "doc_file": "../history/2026-12-26/execution/07-trial-and-review.md",
       "work_kind": "core",
       "environment_requirements": [
         "local_python"
@@ -5553,7 +5553,7 @@
       "test_file": "tests/acceptance/test_w18.py",
       "test_name": "test_w18_04",
       "test_command": "python -m pytest tests/acceptance/test_w18.py::test_w18_04 -q",
-      "evidence_path": "docs/validation/tasks/W18-04.md",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/W18-04.md",
       "read_contracts": [
         "C00",
         "C01",
@@ -5563,7 +5563,7 @@
         "C08",
         "C14"
       ],
-      "doc_file": "07-trial-and-review.md",
+      "doc_file": "../history/2026-12-26/execution/07-trial-and-review.md",
       "work_kind": "core",
       "environment_requirements": [
         "local_python"
@@ -5606,7 +5606,7 @@
       "test_file": "tests/acceptance/test_w18.py",
       "test_name": "test_w18_05",
       "test_command": "python -m pytest tests/acceptance/test_w18.py::test_w18_05 -q",
-      "evidence_path": "docs/validation/tasks/W18-05.md",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/W18-05.md",
       "read_contracts": [
         "C00",
         "C01",
@@ -5616,7 +5616,7 @@
         "C08",
         "C14"
       ],
-      "doc_file": "07-trial-and-review.md",
+      "doc_file": "../history/2026-12-26/execution/07-trial-and-review.md",
       "work_kind": "core",
       "environment_requirements": [
         "local_python"
@@ -5660,7 +5660,7 @@
       "test_file": "tests/integration/test_w19.py",
       "test_name": "test_w19_01",
       "test_command": "python -m pytest tests/integration/test_w19.py::test_w19_01 -q",
-      "evidence_path": "docs/validation/tasks/W19-01.md",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/W19-01.md",
       "read_contracts": [
         "C00",
         "C01",
@@ -5670,7 +5670,7 @@
         "C10",
         "C14"
       ],
-      "doc_file": "07-trial-and-review.md",
+      "doc_file": "../history/2026-12-26/execution/07-trial-and-review.md",
       "work_kind": "core",
       "environment_requirements": [
         "local_python"
@@ -5714,7 +5714,7 @@
       "test_file": "tests/acceptance/test_w19.py",
       "test_name": "test_w19_02",
       "test_command": "python -m pytest tests/acceptance/test_w19.py::test_w19_02 -q",
-      "evidence_path": "docs/validation/tasks/W19-02.md",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/W19-02.md",
       "read_contracts": [
         "C00",
         "C01",
@@ -5724,7 +5724,7 @@
         "C10",
         "C14"
       ],
-      "doc_file": "07-trial-and-review.md",
+      "doc_file": "../history/2026-12-26/execution/07-trial-and-review.md",
       "work_kind": "core",
       "environment_requirements": [
         "local_python"
@@ -5769,7 +5769,7 @@
       "test_file": "tests/acceptance/test_w19.py",
       "test_name": "test_w19_03",
       "test_command": "python -m pytest tests/acceptance/test_w19.py::test_w19_03 -q",
-      "evidence_path": "docs/validation/tasks/W19-03.md",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/W19-03.md",
       "read_contracts": [
         "C00",
         "C01",
@@ -5779,7 +5779,7 @@
         "C10",
         "C14"
       ],
-      "doc_file": "07-trial-and-review.md",
+      "doc_file": "../history/2026-12-26/execution/07-trial-and-review.md",
       "work_kind": "core",
       "environment_requirements": [
         "local_python"
@@ -5834,7 +5834,7 @@
         "C09",
         "C10"
       ],
-      "doc_file": "07-trial-and-review.md",
+      "doc_file": "../history/2026-12-26/execution/07-trial-and-review.md",
       "work_kind": "live_integration",
       "environment_requirements": [
         "local_python",
@@ -5877,7 +5877,7 @@
       "test_file": "tests/integration/test_w31.py",
       "test_name": "test_w31_01",
       "test_command": "python -m pytest tests/integration/test_w31.py::test_w31_01 -q",
-      "evidence_path": "docs/validation/tasks/W31-01.md",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/W31-01.md",
       "read_contracts": [
         "C00",
         "C01",
@@ -5888,7 +5888,7 @@
         "C09",
         "C14"
       ],
-      "doc_file": "08a-self-healing.md",
+      "doc_file": "../history/2026-12-26/execution/08a-self-healing.md",
       "work_kind": "core",
       "environment_requirements": [
         "local_python"
@@ -5930,7 +5930,7 @@
       "test_file": "tests/integration/test_w31.py",
       "test_name": "test_w31_02",
       "test_command": "python -m pytest tests/integration/test_w31.py::test_w31_02 -q",
-      "evidence_path": "docs/validation/tasks/W31-02.md",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/W31-02.md",
       "read_contracts": [
         "C00",
         "C01",
@@ -5941,7 +5941,7 @@
         "C09",
         "C14"
       ],
-      "doc_file": "08a-self-healing.md",
+      "doc_file": "../history/2026-12-26/execution/08a-self-healing.md",
       "work_kind": "core",
       "environment_requirements": [
         "local_python"
@@ -5983,7 +5983,7 @@
       "test_file": "tests/integration/test_w31.py",
       "test_name": "test_w31_03",
       "test_command": "python -m pytest tests/integration/test_w31.py::test_w31_03 -q",
-      "evidence_path": "docs/validation/tasks/W31-03.md",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/W31-03.md",
       "read_contracts": [
         "C00",
         "C01",
@@ -5994,7 +5994,7 @@
         "C09",
         "C14"
       ],
-      "doc_file": "08a-self-healing.md",
+      "doc_file": "../history/2026-12-26/execution/08a-self-healing.md",
       "work_kind": "core",
       "environment_requirements": [
         "local_python"
@@ -6037,7 +6037,7 @@
       "test_file": "tests/integration/test_w31.py",
       "test_name": "test_w31_04",
       "test_command": "python -m pytest tests/integration/test_w31.py::test_w31_04 -q",
-      "evidence_path": "docs/validation/tasks/W31-04.md",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/W31-04.md",
       "read_contracts": [
         "C00",
         "C01",
@@ -6048,7 +6048,7 @@
         "C09",
         "C14"
       ],
-      "doc_file": "08a-self-healing.md",
+      "doc_file": "../history/2026-12-26/execution/08a-self-healing.md",
       "work_kind": "core",
       "environment_requirements": [
         "local_python"
@@ -6093,7 +6093,7 @@
       "test_file": "tests/acceptance/test_w31.py",
       "test_name": "test_w31_05",
       "test_command": "python -m pytest tests/acceptance/test_w31.py::test_w31_05 -q",
-      "evidence_path": "docs/validation/tasks/W31-05.md",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/W31-05.md",
       "read_contracts": [
         "C00",
         "C01",
@@ -6105,7 +6105,7 @@
         "C08",
         "C14"
       ],
-      "doc_file": "08a-self-healing.md",
+      "doc_file": "../history/2026-12-26/execution/08a-self-healing.md",
       "work_kind": "core",
       "environment_requirements": [
         "local_python"
@@ -6153,7 +6153,7 @@
       "test_file": "tests/acceptance/test_w31.py",
       "test_name": "test_w31_06",
       "test_command": "python -m pytest tests/acceptance/test_w31.py::test_w31_06 -q",
-      "evidence_path": "docs/validation/tasks/W31-06.md",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/W31-06.md",
       "read_contracts": [
         "C00",
         "C01",
@@ -6164,7 +6164,7 @@
         "C09",
         "C14"
       ],
-      "doc_file": "08a-self-healing.md",
+      "doc_file": "../history/2026-12-26/execution/08a-self-healing.md",
       "work_kind": "core",
       "environment_requirements": [
         "local_python"
@@ -6223,7 +6223,7 @@
         "C09",
         "C14"
       ],
-      "doc_file": "08a-self-healing.md",
+      "doc_file": "../history/2026-12-26/execution/08a-self-healing.md",
       "work_kind": "live_integration",
       "environment_requirements": [
         "local_python",
@@ -6268,7 +6268,7 @@
       "test_file": "tests/acceptance/test_w20.py",
       "test_name": "test_w20_01",
       "test_command": "python -m pytest tests/acceptance/test_w20.py::test_w20_01 -q",
-      "evidence_path": "docs/validation/tasks/W20-01.md",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/W20-01.md",
       "read_contracts": [
         "C00",
         "C01",
@@ -6277,7 +6277,7 @@
         "C09",
         "C14"
       ],
-      "doc_file": "08b-execution-and-suites.md",
+      "doc_file": "../history/2026-12-26/execution/08b-execution-and-suites.md",
       "work_kind": "core",
       "environment_requirements": [
         "local_python"
@@ -6319,7 +6319,7 @@
       "test_file": "tests/integration/test_w20.py",
       "test_name": "test_w20_02",
       "test_command": "python -m pytest tests/integration/test_w20.py::test_w20_02 -q",
-      "evidence_path": "docs/validation/tasks/W20-02.md",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/W20-02.md",
       "read_contracts": [
         "C00",
         "C01",
@@ -6328,7 +6328,7 @@
         "C09",
         "C14"
       ],
-      "doc_file": "08b-execution-and-suites.md",
+      "doc_file": "../history/2026-12-26/execution/08b-execution-and-suites.md",
       "work_kind": "core",
       "environment_requirements": [
         "local_python"
@@ -6370,7 +6370,7 @@
       "test_file": "tests/acceptance/test_w20.py",
       "test_name": "test_w20_03",
       "test_command": "python -m pytest tests/acceptance/test_w20.py::test_w20_03 -q",
-      "evidence_path": "docs/validation/tasks/W20-03.md",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/W20-03.md",
       "read_contracts": [
         "C00",
         "C01",
@@ -6379,7 +6379,7 @@
         "C09",
         "C14"
       ],
-      "doc_file": "08b-execution-and-suites.md",
+      "doc_file": "../history/2026-12-26/execution/08b-execution-and-suites.md",
       "work_kind": "core",
       "environment_requirements": [
         "local_python"
@@ -6424,7 +6424,7 @@
       "test_file": "tests/acceptance/test_w20.py",
       "test_name": "test_w20_04",
       "test_command": "python -m pytest tests/acceptance/test_w20.py::test_w20_04 -q",
-      "evidence_path": "docs/validation/tasks/W20-04.md",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/W20-04.md",
       "read_contracts": [
         "C00",
         "C01",
@@ -6433,7 +6433,7 @@
         "C09",
         "C14"
       ],
-      "doc_file": "08b-execution-and-suites.md",
+      "doc_file": "../history/2026-12-26/execution/08b-execution-and-suites.md",
       "work_kind": "core",
       "environment_requirements": [
         "local_python"
@@ -6473,7 +6473,7 @@
       "test_file": "tests/acceptance/test_w21.py",
       "test_name": "test_w21_01",
       "test_command": "python -m pytest tests/acceptance/test_w21.py::test_w21_01 -q",
-      "evidence_path": "docs/validation/tasks/W21-01.md",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/W21-01.md",
       "read_contracts": [
         "C00",
         "C01",
@@ -6481,7 +6481,7 @@
         "C09",
         "C14"
       ],
-      "doc_file": "08b-execution-and-suites.md",
+      "doc_file": "../history/2026-12-26/execution/08b-execution-and-suites.md",
       "work_kind": "core",
       "environment_requirements": [
         "local_python"
@@ -6522,7 +6522,7 @@
       "test_file": "tests/acceptance/test_w21.py",
       "test_name": "test_w21_02",
       "test_command": "python -m pytest tests/acceptance/test_w21.py::test_w21_02 -q",
-      "evidence_path": "docs/validation/tasks/W21-02.md",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/W21-02.md",
       "read_contracts": [
         "C00",
         "C01",
@@ -6530,7 +6530,7 @@
         "C09",
         "C14"
       ],
-      "doc_file": "08b-execution-and-suites.md",
+      "doc_file": "../history/2026-12-26/execution/08b-execution-and-suites.md",
       "work_kind": "core",
       "environment_requirements": [
         "local_python"
@@ -6572,7 +6572,7 @@
       "test_file": "tests/acceptance/test_w21.py",
       "test_name": "test_w21_03",
       "test_command": "python -m pytest tests/acceptance/test_w21.py::test_w21_03 -q",
-      "evidence_path": "docs/validation/tasks/W21-03.md",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/W21-03.md",
       "read_contracts": [
         "C00",
         "C01",
@@ -6580,7 +6580,7 @@
         "C09",
         "C14"
       ],
-      "doc_file": "08b-execution-and-suites.md",
+      "doc_file": "../history/2026-12-26/execution/08b-execution-and-suites.md",
       "work_kind": "core",
       "environment_requirements": [
         "local_python"
@@ -6624,7 +6624,7 @@
       "test_file": "tests/acceptance/test_w21.py",
       "test_name": "test_w21_04",
       "test_command": "python -m pytest tests/acceptance/test_w21.py::test_w21_04 -q",
-      "evidence_path": "docs/validation/tasks/W21-04.md",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/W21-04.md",
       "read_contracts": [
         "C00",
         "C01",
@@ -6632,7 +6632,7 @@
         "C09",
         "C14"
       ],
-      "doc_file": "08b-execution-and-suites.md",
+      "doc_file": "../history/2026-12-26/execution/08b-execution-and-suites.md",
       "work_kind": "core",
       "environment_requirements": [
         "local_python"
@@ -6675,7 +6675,7 @@
       "test_file": "tests/acceptance/test_w21.py",
       "test_name": "test_w21_05",
       "test_command": "python -m pytest tests/acceptance/test_w21.py::test_w21_05 -q",
-      "evidence_path": "docs/validation/tasks/W21-05.md",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/W21-05.md",
       "read_contracts": [
         "C00",
         "C01",
@@ -6683,7 +6683,7 @@
         "C09",
         "C14"
       ],
-      "doc_file": "08b-execution-and-suites.md",
+      "doc_file": "../history/2026-12-26/execution/08b-execution-and-suites.md",
       "work_kind": "core",
       "environment_requirements": [
         "local_python"
@@ -6725,7 +6725,7 @@
       "test_file": "tests/acceptance/test_w22.py",
       "test_name": "test_w22_01",
       "test_command": "python -m pytest tests/acceptance/test_w22.py::test_w22_01 -q",
-      "evidence_path": "docs/validation/tasks/W22-01.md",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/W22-01.md",
       "read_contracts": [
         "C00",
         "C01",
@@ -6733,7 +6733,7 @@
         "C09",
         "C14"
       ],
-      "doc_file": "08b-execution-and-suites.md",
+      "doc_file": "../history/2026-12-26/execution/08b-execution-and-suites.md",
       "work_kind": "core",
       "environment_requirements": [
         "local_python"
@@ -6776,7 +6776,7 @@
       "test_file": "tests/acceptance/test_w22.py",
       "test_name": "test_w22_02",
       "test_command": "python -m pytest tests/acceptance/test_w22.py::test_w22_02 -q",
-      "evidence_path": "docs/validation/tasks/W22-02.md",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/W22-02.md",
       "read_contracts": [
         "C00",
         "C01",
@@ -6784,7 +6784,7 @@
         "C09",
         "C14"
       ],
-      "doc_file": "08b-execution-and-suites.md",
+      "doc_file": "../history/2026-12-26/execution/08b-execution-and-suites.md",
       "work_kind": "core",
       "environment_requirements": [
         "local_python"
@@ -6829,7 +6829,7 @@
       "test_file": "tests/acceptance/test_w22.py",
       "test_name": "test_w22_03",
       "test_command": "python -m pytest tests/acceptance/test_w22.py::test_w22_03 -q",
-      "evidence_path": "docs/validation/tasks/W22-03.md",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/W22-03.md",
       "read_contracts": [
         "C00",
         "C01",
@@ -6837,7 +6837,7 @@
         "C09",
         "C14"
       ],
-      "doc_file": "08b-execution-and-suites.md",
+      "doc_file": "../history/2026-12-26/execution/08b-execution-and-suites.md",
       "work_kind": "core",
       "environment_requirements": [
         "local_python"
@@ -6890,7 +6890,7 @@
         "C04",
         "C09"
       ],
-      "doc_file": "08b-execution-and-suites.md",
+      "doc_file": "../history/2026-12-26/execution/08b-execution-and-suites.md",
       "work_kind": "live_integration",
       "environment_requirements": [
         "local_python",
@@ -6930,7 +6930,7 @@
       "test_file": "tests/integration/test_w23.py",
       "test_name": "test_w23_01",
       "test_command": "python -m pytest tests/integration/test_w23.py::test_w23_01 -q",
-      "evidence_path": "docs/validation/tasks/W23-01.md",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/W23-01.md",
       "read_contracts": [
         "C00",
         "C01",
@@ -6940,7 +6940,7 @@
         "C10",
         "C14"
       ],
-      "doc_file": "09-results-and-analytics.md",
+      "doc_file": "../history/2026-12-26/execution/09-results-and-analytics.md",
       "work_kind": "core",
       "environment_requirements": [
         "local_python"
@@ -6987,7 +6987,7 @@
       "test_file": "tests/acceptance/test_w23.py",
       "test_name": "test_w23_02",
       "test_command": "python -m pytest tests/acceptance/test_w23.py::test_w23_02 -q",
-      "evidence_path": "docs/validation/tasks/W23-02.md",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/W23-02.md",
       "read_contracts": [
         "C00",
         "C01",
@@ -6997,7 +6997,7 @@
         "C10",
         "C14"
       ],
-      "doc_file": "09-results-and-analytics.md",
+      "doc_file": "../history/2026-12-26/execution/09-results-and-analytics.md",
       "work_kind": "core",
       "environment_requirements": [
         "local_python"
@@ -7041,7 +7041,7 @@
       "test_file": "tests/acceptance/test_w23.py",
       "test_name": "test_w23_03",
       "test_command": "python -m pytest tests/acceptance/test_w23.py::test_w23_03 -q",
-      "evidence_path": "docs/validation/tasks/W23-03.md",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/W23-03.md",
       "read_contracts": [
         "C00",
         "C01",
@@ -7051,7 +7051,7 @@
         "C10",
         "C14"
       ],
-      "doc_file": "09-results-and-analytics.md",
+      "doc_file": "../history/2026-12-26/execution/09-results-and-analytics.md",
       "work_kind": "core",
       "environment_requirements": [
         "local_python"
@@ -7100,7 +7100,7 @@
       "test_file": "tests/acceptance/test_w23.py",
       "test_name": "test_w23_04",
       "test_command": "python -m pytest tests/acceptance/test_w23.py::test_w23_04 -q",
-      "evidence_path": "docs/validation/tasks/W23-04.md",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/W23-04.md",
       "read_contracts": [
         "C00",
         "C01",
@@ -7110,7 +7110,7 @@
         "C10",
         "C14"
       ],
-      "doc_file": "09-results-and-analytics.md",
+      "doc_file": "../history/2026-12-26/execution/09-results-and-analytics.md",
       "work_kind": "core",
       "environment_requirements": [
         "local_python"
@@ -7156,7 +7156,7 @@
       "test_file": "tests/acceptance/test_w23.py",
       "test_name": "test_w23_05",
       "test_command": "python -m pytest tests/acceptance/test_w23.py::test_w23_05 -q",
-      "evidence_path": "docs/validation/tasks/W23-05.md",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/W23-05.md",
       "read_contracts": [
         "C00",
         "C01",
@@ -7166,7 +7166,7 @@
         "C10",
         "C14"
       ],
-      "doc_file": "09-results-and-analytics.md",
+      "doc_file": "../history/2026-12-26/execution/09-results-and-analytics.md",
       "work_kind": "core",
       "environment_requirements": [
         "local_python"
@@ -7208,7 +7208,7 @@
       "test_file": "tests/integration/test_w24.py",
       "test_name": "test_w24_01",
       "test_command": "python -m pytest tests/integration/test_w24.py::test_w24_01 -q",
-      "evidence_path": "docs/validation/tasks/W24-01.md",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/W24-01.md",
       "read_contracts": [
         "C00",
         "C01",
@@ -7216,7 +7216,7 @@
         "C10",
         "C14"
       ],
-      "doc_file": "09-results-and-analytics.md",
+      "doc_file": "../history/2026-12-26/execution/09-results-and-analytics.md",
       "work_kind": "core",
       "environment_requirements": [
         "local_python"
@@ -7258,7 +7258,7 @@
       "test_file": "tests/integration/test_w24.py",
       "test_name": "test_w24_02",
       "test_command": "python -m pytest tests/integration/test_w24.py::test_w24_02 -q",
-      "evidence_path": "docs/validation/tasks/W24-02.md",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/W24-02.md",
       "read_contracts": [
         "C00",
         "C01",
@@ -7266,7 +7266,7 @@
         "C10",
         "C14"
       ],
-      "doc_file": "09-results-and-analytics.md",
+      "doc_file": "../history/2026-12-26/execution/09-results-and-analytics.md",
       "work_kind": "core",
       "environment_requirements": [
         "local_python"
@@ -7311,7 +7311,7 @@
       "test_file": "tests/acceptance/test_w24.py",
       "test_name": "test_w24_03",
       "test_command": "python -m pytest tests/acceptance/test_w24.py::test_w24_03 -q",
-      "evidence_path": "docs/validation/tasks/W24-03.md",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/W24-03.md",
       "read_contracts": [
         "C00",
         "C01",
@@ -7319,7 +7319,7 @@
         "C10",
         "C14"
       ],
-      "doc_file": "09-results-and-analytics.md",
+      "doc_file": "../history/2026-12-26/execution/09-results-and-analytics.md",
       "work_kind": "core",
       "environment_requirements": [
         "local_python"
@@ -7365,7 +7365,7 @@
       "test_file": "tests/acceptance/test_w24.py",
       "test_name": "test_w24_04",
       "test_command": "python -m pytest tests/acceptance/test_w24.py::test_w24_04 -q",
-      "evidence_path": "docs/validation/tasks/W24-04.md",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/W24-04.md",
       "read_contracts": [
         "C00",
         "C01",
@@ -7373,7 +7373,7 @@
         "C10",
         "C14"
       ],
-      "doc_file": "09-results-and-analytics.md",
+      "doc_file": "../history/2026-12-26/execution/09-results-and-analytics.md",
       "work_kind": "core",
       "environment_requirements": [
         "local_python"
@@ -7396,7 +7396,7 @@
         "src/aiqa/domain/analytics.py",
         "src/aiqa/store/usage.py",
         "tests/integration/test_analytics_asof.py",
-        "docs/validation/analytics.md"
+        "docs/history/2026-12-26/validation/analytics.md"
       ],
       "contract": "resolve_report_snapshot(input: ReportSnapshotQuery) -> ReportSnapshot",
       "behavior": "detail90 일/PNG30 일만료뒤에도최소 facts/key/hash/lifecycle/ledger 로이전 asof 분모/진행/확정/비용을재현한다. 새로운산식은 criteriaVersion 으로분리하고 cache 는재생성 projection 이다.",
@@ -7417,7 +7417,7 @@
       "test_file": "tests/integration/test_w24.py",
       "test_name": "test_w24_05",
       "test_command": "python -m pytest tests/integration/test_w24.py::test_w24_05 -q",
-      "evidence_path": "docs/validation/tasks/W24-05.md",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/W24-05.md",
       "read_contracts": [
         "C00",
         "C01",
@@ -7425,7 +7425,7 @@
         "C10",
         "C14"
       ],
-      "doc_file": "09-results-and-analytics.md",
+      "doc_file": "../history/2026-12-26/execution/09-results-and-analytics.md",
       "work_kind": "core",
       "environment_requirements": [
         "local_python"
@@ -7468,7 +7468,7 @@
       "test_file": "tests/integration/test_w25.py",
       "test_name": "test_w25_01",
       "test_command": "python -m pytest tests/integration/test_w25.py::test_w25_01 -q",
-      "evidence_path": "docs/validation/tasks/W25-01.md",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/W25-01.md",
       "read_contracts": [
         "C00",
         "C01",
@@ -7477,7 +7477,7 @@
         "C10",
         "C14"
       ],
-      "doc_file": "09-results-and-analytics.md",
+      "doc_file": "../history/2026-12-26/execution/09-results-and-analytics.md",
       "work_kind": "core",
       "environment_requirements": [
         "local_python"
@@ -7519,7 +7519,7 @@
       "test_file": "tests/acceptance/test_w25.py",
       "test_name": "test_w25_02",
       "test_command": "python -m pytest tests/acceptance/test_w25.py::test_w25_02 -q",
-      "evidence_path": "docs/validation/tasks/W25-02.md",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/W25-02.md",
       "read_contracts": [
         "C00",
         "C01",
@@ -7528,7 +7528,7 @@
         "C10",
         "C14"
       ],
-      "doc_file": "09-results-and-analytics.md",
+      "doc_file": "../history/2026-12-26/execution/09-results-and-analytics.md",
       "work_kind": "core",
       "environment_requirements": [
         "local_python"
@@ -7572,7 +7572,7 @@
       "test_file": "tests/acceptance/test_w25.py",
       "test_name": "test_w25_03",
       "test_command": "python -m pytest tests/acceptance/test_w25.py::test_w25_03 -q",
-      "evidence_path": "docs/validation/tasks/W25-03.md",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/W25-03.md",
       "read_contracts": [
         "C00",
         "C01",
@@ -7581,7 +7581,7 @@
         "C10",
         "C14"
       ],
-      "doc_file": "09-results-and-analytics.md",
+      "doc_file": "../history/2026-12-26/execution/09-results-and-analytics.md",
       "work_kind": "core",
       "environment_requirements": [
         "local_python"
@@ -7624,7 +7624,7 @@
       "test_file": "tests/integration/test_w26.py",
       "test_name": "test_w26_01",
       "test_command": "python -m pytest tests/integration/test_w26.py::test_w26_01 -q",
-      "evidence_path": "docs/validation/tasks/W26-01.md",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/W26-01.md",
       "read_contracts": [
         "C00",
         "C01",
@@ -7635,7 +7635,7 @@
         "C11",
         "C14"
       ],
-      "doc_file": "10-retention-and-release-gates.md",
+      "doc_file": "../history/2026-12-26/execution/10-retention-and-release-gates.md",
       "work_kind": "core",
       "environment_requirements": [
         "local_python"
@@ -7678,7 +7678,7 @@
       "test_file": "tests/integration/test_w26.py",
       "test_name": "test_w26_02",
       "test_command": "python -m pytest tests/integration/test_w26.py::test_w26_02 -q",
-      "evidence_path": "docs/validation/tasks/W26-02.md",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/W26-02.md",
       "read_contracts": [
         "C00",
         "C01",
@@ -7689,7 +7689,7 @@
         "C11",
         "C14"
       ],
-      "doc_file": "10-retention-and-release-gates.md",
+      "doc_file": "../history/2026-12-26/execution/10-retention-and-release-gates.md",
       "work_kind": "core",
       "environment_requirements": [
         "local_python"
@@ -7734,7 +7734,7 @@
       "test_file": "tests/integration/test_w26.py",
       "test_name": "test_w26_03",
       "test_command": "python -m pytest tests/integration/test_w26.py::test_w26_03 -q",
-      "evidence_path": "docs/validation/tasks/W26-03.md",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/W26-03.md",
       "read_contracts": [
         "C00",
         "C01",
@@ -7745,7 +7745,7 @@
         "C11",
         "C14"
       ],
-      "doc_file": "10-retention-and-release-gates.md",
+      "doc_file": "../history/2026-12-26/execution/10-retention-and-release-gates.md",
       "work_kind": "core",
       "environment_requirements": [
         "local_python"
@@ -7790,7 +7790,7 @@
       "test_file": "tests/integration/test_w26.py",
       "test_name": "test_w26_04",
       "test_command": "python -m pytest tests/integration/test_w26.py::test_w26_04 -q",
-      "evidence_path": "docs/validation/tasks/W26-04.md",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/W26-04.md",
       "read_contracts": [
         "C00",
         "C01",
@@ -7802,7 +7802,7 @@
         "C12",
         "C14"
       ],
-      "doc_file": "10-retention-and-release-gates.md",
+      "doc_file": "../history/2026-12-26/execution/10-retention-and-release-gates.md",
       "work_kind": "core",
       "environment_requirements": [
         "local_python"
@@ -7849,7 +7849,7 @@
       "test_file": "tests/integration/test_w26.py",
       "test_name": "test_w26_05",
       "test_command": "python -m pytest tests/integration/test_w26.py::test_w26_05 -q",
-      "evidence_path": "docs/validation/tasks/W26-05.md",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/W26-05.md",
       "read_contracts": [
         "C00",
         "C01",
@@ -7861,7 +7861,7 @@
         "C12",
         "C14"
       ],
-      "doc_file": "10-retention-and-release-gates.md",
+      "doc_file": "../history/2026-12-26/execution/10-retention-and-release-gates.md",
       "work_kind": "core",
       "environment_requirements": [
         "local_python"
@@ -7916,7 +7916,7 @@
         "C09",
         "C10"
       ],
-      "doc_file": "10-retention-and-release-gates.md",
+      "doc_file": "../history/2026-12-26/execution/10-retention-and-release-gates.md",
       "work_kind": "live_integration",
       "environment_requirements": [
         "local_python",
@@ -7971,7 +7971,7 @@
         "C09",
         "C10"
       ],
-      "doc_file": "10-retention-and-release-gates.md",
+      "doc_file": "../history/2026-12-26/execution/10-retention-and-release-gates.md",
       "work_kind": "live_integration",
       "environment_requirements": [
         "local_python",
@@ -8025,7 +8025,7 @@
         "C09",
         "C10"
       ],
-      "doc_file": "10-retention-and-release-gates.md",
+      "doc_file": "../history/2026-12-26/execution/10-retention-and-release-gates.md",
       "work_kind": "live_integration",
       "environment_requirements": [
         "local_python",
@@ -8048,7 +8048,7 @@
       "files": [
         "tools/validation/benchmark_metadata.py",
         "tests/integration/test_metadata_queries.py",
-        "docs/validation/metadata-load.md"
+        "docs/history/2026-12-26/validation/metadata-load.md"
       ],
       "contract": "benchmark_metadata(input: MetadataWorkload) -> MetadataBenchmarkReport",
       "behavior": "합성 ITEM10000/action100000 의실제 DB/queryplan·최근 30 일추세 p95≤1000ms·event200 개 pagep95≤500ms 제안목표를측정한다. 파일 IO/기기지연은별도, DATA22/실행 10 시나리오의근거 task/결함상태를대조한다.",
@@ -8070,7 +8070,7 @@
       "test_file": "tests/integration/test_w27.py",
       "test_name": "test_w27_04",
       "test_command": "python -m pytest tests/integration/test_w27.py::test_w27_04 -q",
-      "evidence_path": "docs/validation/tasks/W27-04.md",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/W27-04.md",
       "read_contracts": [
         "C00",
         "C01",
@@ -8083,7 +8083,7 @@
         "C10",
         "C14"
       ],
-      "doc_file": "10-retention-and-release-gates.md",
+      "doc_file": "../history/2026-12-26/execution/10-retention-and-release-gates.md",
       "work_kind": "core",
       "environment_requirements": [
         "local_python"
@@ -8125,7 +8125,7 @@
       "test_file": "tests/integration/test_w32.py",
       "test_name": "test_w32_01",
       "test_command": "python -m pytest tests/integration/test_w32.py::test_w32_01 -q",
-      "evidence_path": "docs/validation/tasks/W32-01.md",
+      "evidence_path": "docs/history/2026-12-26/validation/tasks/W32-01.md",
       "read_contracts": [
         "C00",
         "C01",
@@ -8134,7 +8134,7 @@
         "C10",
         "C14"
       ],
-      "doc_file": "10-retention-and-release-gates.md",
+      "doc_file": "../history/2026-12-26/execution/10-retention-and-release-gates.md",
       "work_kind": "core",
       "environment_requirements": [
         "local_python"
@@ -8191,7 +8191,7 @@
         "C09",
         "C10"
       ],
-      "doc_file": "10-retention-and-release-gates.md",
+      "doc_file": "../history/2026-12-26/execution/10-retention-and-release-gates.md",
       "work_kind": "live_integration",
       "environment_requirements": [
         "local_python",
@@ -8244,7 +8244,7 @@
         "C10",
         "C14"
       ],
-      "doc_file": "10-retention-and-release-gates.md",
+      "doc_file": "../history/2026-12-26/execution/10-retention-and-release-gates.md",
       "work_kind": "core",
       "environment_requirements": [
         "local_python"
@@ -8306,7 +8306,7 @@
         "C10",
         "C11"
       ],
-      "doc_file": "10-retention-and-release-gates.md",
+      "doc_file": "../history/2026-12-26/execution/10-retention-and-release-gates.md",
       "work_kind": "final_gate",
       "environment_requirements": [
         "local_python"
@@ -8362,7 +8362,7 @@
         "C10",
         "C11"
       ],
-      "doc_file": "10-retention-and-release-gates.md",
+      "doc_file": "../history/2026-12-26/execution/10-retention-and-release-gates.md",
       "work_kind": "final_gate",
       "environment_requirements": [
         "local_python"
@@ -8420,7 +8420,7 @@
         "C10",
         "C11"
       ],
-      "doc_file": "10-retention-and-release-gates.md",
+      "doc_file": "../history/2026-12-26/execution/10-retention-and-release-gates.md",
       "work_kind": "final_gate",
       "environment_requirements": [
         "local_python"
@@ -8477,7 +8477,7 @@
         "C10",
         "C11"
       ],
-      "doc_file": "10-retention-and-release-gates.md",
+      "doc_file": "../history/2026-12-26/execution/10-retention-and-release-gates.md",
       "work_kind": "final_gate",
       "environment_requirements": [
         "local_python"
@@ -8493,7 +8493,7 @@
         "W28-04"
       ],
       "files": [
-        "README.md",
+        "../history/2026-12-26/execution/README.md",
         "docs/validation/mvp-results.md",
         "docs/execution/HANDOFF.md",
         "WORK_PROGRESS.md"
@@ -8532,7 +8532,7 @@
         "C10",
         "C11"
       ],
-      "doc_file": "10-retention-and-release-gates.md",
+      "doc_file": "../history/2026-12-26/execution/10-retention-and-release-gates.md",
       "work_kind": "final_gate",
       "environment_requirements": [
         "local_python"
@@ -8605,7 +8605,7 @@
     "date": "2026-11-01",
     "scope": "R01-R20/V01",
     "status": "complete",
-    "evidence": "docs/validation/reviews/2026-11-01-remediation-result.md",
+    "evidence": "docs/history/2026-12-26/validation/reviews/2026-11-01-remediation-result.md",
     "verification": "docs/validation/reviews/remediation-summary.json",
     "new_completions": 0
   }

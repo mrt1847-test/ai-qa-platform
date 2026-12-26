@@ -1,9 +1,9 @@
 # 작은 컨텍스트 모델 인계 · v0.7
 
-[전체 작업서](README.md) · [공통 계약](CONTRACTS.md) · [상위 진행표](../../WORK_PROGRESS.md).
+[전체 작업서](README.md) · [공통 계약](CONTRACTS.md) · [상위 진행표](../WORK_PROGRESS.md).
 이 양식은 특정 모델의 기억·skill·플러그인을 전제로 하지 않는다.
 
-매 실행은 [NEXT_ACTION](../../NEXT_ACTION.md)의 Current에서 시작한다. 그 파일의 최소 입력/종료 규칙으로 충분하면 이 문서 전체를 읽지 않는다. Current/실행 우선순위는 NEXT_ACTION만 관리한다.
+매 실행은 [NEXT_ACTION](../NEXT_ACTION.md)의 Current에서 시작한다. 그 파일의 최소 입력/종료 규칙으로 충분하면 이 문서 전체를 읽지 않는다. Current/실행 우선순위는 NEXT_ACTION만 관리한다.
 
 ## 작업 팩
 

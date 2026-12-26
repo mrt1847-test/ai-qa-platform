@@ -296,6 +296,8 @@ async def suite_execution_page(project_id: str, suite_id: str, request: Request)
         try:
             actor = authorize_page(request, project)
             with store.transaction() as connection:
+                from aiqa.environments.app_builds import list_app_builds
+                builds = list_app_builds(project, connection=connection)
                 name, version_id, _, entries, _ = suite_editor(
                     Transaction(connection), actor, project, parsed, ""
                 )
@@ -305,6 +307,7 @@ async def suite_execution_page(project_id: str, suite_id: str, request: Request)
         request,
         "suite_execution.html",
         {
+            "builds": builds,
             "shell": False,
             "project_id": str(project),
             "suite_id": str(parsed),

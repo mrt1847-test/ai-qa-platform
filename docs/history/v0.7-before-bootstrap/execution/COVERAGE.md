@@ -51,7 +51,7 @@ P0는32개이며 전부 상세 담당이 있다. P1 R18–R20은 후속으로 �
 각 ID는 기존 규범의 번호다. 번호를 바꾸거나 이번 문서 검사로 통과 표시하지 않는다.
 UI21개 / DATA22개 / 실행 spec10개를 모두 담당에 연결한다.
 
-### UI · [원본](../../UI_SPEC.md)
+### UI · [원본](../UI_SPEC.md)
 
 | 원본 번호 | 요구되는 검증 | 담당 상세 작업 |
 |---|---|---|
@@ -77,7 +77,7 @@ UI21개 / DATA22개 / 실행 spec10개를 모두 담당에 연결한다.
 | UI-20 | repair proposal은 원본 code/default/suite 불변·새 전체 녹화/OFF trial/사후 승인으로만 채택한다. package 없음/컴파일 실패는 저장·승인 차단으로 구분한다. | [W16-07](05b-recording-workflow.md#w16-07), [W31-05](08a-self-healing.md#w31-05) |
 | UI-21 | Web 격리/driver/broker·키 경계와 월3,000 TC 표본 비용/저장량·조건별 리포트를 확인한다. 자세한 실행 부정 시험은 실행 상세 §9·DATA_DESIGN §11을 따른다. | [W01-02](01-foundation-probes.md#w01-02), [W29-03](06-replay-packages.md#w29-03), [W32-02](10-retention-and-release-gates.md#w32-02), [W32-03](10-retention-and-release-gates.md#w32-03), [W28-04](10-retention-and-release-gates.md#w28-04) |
 
-### DATA · [원본](../../DATA_DESIGN.md)
+### DATA · [원본](../DATA_DESIGN.md)
 
 | 원본 번호 | 요구되는 검증 | 담당 상세 작업 |
 |---|---|---|
@@ -104,7 +104,7 @@ UI21개 / DATA22개 / 실행 spec10개를 모두 담당에 연결한다.
 | DATA-21 | script가 raw Playwright/CDP·model key·broker/행동 우회 시 격리·신뢰 driver에서 차단; VM/세션 종료도 기존 lease/cleanup 규칙 유지. | [W01-02](01-foundation-probes.md#w01-02), [W07-02](03-worker-and-sessions.md#w07-02), [W29-03](06-replay-packages.md#w29-03) |
 | DATA-22 | 월1회3,000 TC의 최초녹화/반복검증/예외치유/전체재녹화 비용·정상/치유 통과·저장량을 표본에서 측정/추정하고 가격/성능 보장과 구분. | [W32-01](10-retention-and-release-gates.md#w32-01), [W32-02](10-retention-and-release-gates.md#w32-02), [W32-03](10-retention-and-release-gates.md#w32-03) |
 
-### EXEC · [원본](../superpowers/specs/2026-10-31-replay-and-self-healing-design.md)
+### EXEC · [원본](../../2026-12-26/superpowers/specs/2026-10-31-replay-and-self-healing-design.md)
 
 | 원본 번호 | 요구되는 검증 | 담당 상세 작업 |
 |---|---|---|

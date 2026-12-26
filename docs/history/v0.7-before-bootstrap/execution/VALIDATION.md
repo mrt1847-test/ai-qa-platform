@@ -12,7 +12,7 @@
 | 상세 작업 | 158개, 중복/누락0, 완료0 |
 | 영역별 작업서 | 14개 |
 | 직접 선행 | 존재 여부·순환 없음·카드/JSON 일치 |
-| 실행 큐 | [NEXT_ACTION](../../NEXT_ACTION.md)의 Current W01-01·다음 후보8개·카드/계약/선행 대조 |
+| 실행 큐 | [NEXT_ACTION](../NEXT_ACTION.md)의 Current W01-01·다음 후보8개·카드/계약/선행 대조 |
 | 첫 사용 순서 | resource schema→job FK, 산식 kernel→종료/시범, source→package→finish 통합 확인 |
 | UI | 16화면+공통94개 의무 묶음, 직접 담당 정확히1개 |
 | 제품 요구 | R35개: P0 32개 모두 담당, P1 3개 후속 명시 |

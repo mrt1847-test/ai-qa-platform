@@ -23,7 +23,16 @@
 <input type="button" class="secondary" id="refresh-installed-apps" value="설치 앱 조회">
 <p id="installed-apps-observed" class="muted" role="status"></p>
 <label>앱 패키지 <input name="android_package" id="android-package" value="{{ draft.get('android_package','') }}" placeholder="com.example.app"></label>
-<details><summary>추가 앱 설정</summary><label>빌드 참조 (선택) <input name="build" value="{{ draft.get('build','') }}" placeholder="등록된 빌드의 참조 ID"></label>
+<label>녹화할 Android 빌드 (선택)
+  <select name="build" id="recording-build">
+    <option value="">빌드 확인 없이 설치된 앱 사용</option>
+    {% for item in builds|reverse if item.ready and item.signer_sha256 and item.version_code %}
+    <option value="{{ item.build_id }}" data-package="{{ item.package_name }}"{% if item.build_id|string == draft.get('build_id') %} selected{% endif %}>{{ item.package_name }} · {{ item.version_name }} ({{ item.version_code }}) · {{ item.filename }} · {{ item.content_hash[7:19] }}</option>
+    {% endfor %}
+  </select>
+  <span class="hint">선택하면 녹화 전에 설치본을 확인합니다. 다른 버전으로 회귀 테스트할 때는 실행 준비에서 변경할 수 있습니다.</span>
+</label>
+<details><summary>추가 앱 설정</summary>
 <label>계정 참조 (선택) <input name="account_ref" value="{{ draft.get('account_ref','') }}" placeholder="저장된 비밀 참조"></label></details>
 </fieldset>
 <label>테스트 데이터 (선택) <select name="data_revision_id"><option value="">사용하지 않음</option>{% for item in datasets %}<option value="{{ item.id }}"{% if item.id == draft.get('data_revision_id') %} selected{% endif %}>{{ item.name }} · v{{ item.revision }} · {{ item.rows|length }}행</option>{% endfor %}</select></label>
@@ -49,6 +58,7 @@
 </div>
 <script id="recording-snapshot" type="application/json">{{ draft|tojson }}</script>
 <script id="recording-profiles" type="application/json">{{ profiles|tojson }}</script>
+<script src="/static/android_jobs_ui.js?v={{ ui_asset_version }}"></script>
 <script src="/static/recording_setup.js?v={{ ui_asset_version }}"></script>
 <script src="/static/live_video.js?v={{ ui_asset_version }}"></script>
 {% endblock %}

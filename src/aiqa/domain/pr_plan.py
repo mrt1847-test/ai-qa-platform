@@ -6,7 +6,7 @@ from uuid import UUID
 
 from aiqa.contracts.cases import CaseDefinition, CaseRevisionInput, CheckSpec, PathPolicy, StepSpec
 from aiqa.contracts.mobile_agent_engine import is_openai_endpoint
-from aiqa.domain.ci_runs import CiRejected
+from aiqa.domain.ci_access import CiRejected
 from aiqa.domain.versions import bind_case_store, create_case, parse_case_settings, save_case_revision
 from aiqa.models.openai_server import OpenAIServerProvider
 from aiqa.models.safety import DispatchAudit

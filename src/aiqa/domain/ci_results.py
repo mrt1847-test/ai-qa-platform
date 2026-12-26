@@ -5,6 +5,7 @@ import json
 from uuid import UUID
 
 from aiqa.contracts.check_evidence import supports_visual_pass
+from aiqa.domain.ci_access import run_identity
 from aiqa.domain.ci_runs import active_approvals, required_checks
 from aiqa.store.artifacts import ArtifactRejected, expired_at, open_durable
 
@@ -122,7 +123,7 @@ def report(c, root, scope, run, origin):
     status = {"active": "running" if any(x["status"] != "queued" for x in cases) else "queued",
               "finished": "passed" if deployable else "failed", "timed_out": "timed_out"}[state]
     return dict(run_id=run, status=status, deployable=deployable, apk_sha256=digest.removeprefix("sha256:"),
-                commit_sha=commit, github_run_id=github, deadline=deadline, cases=cases,
+                commit_sha=commit, **run_identity(github), deadline=deadline, cases=cases,
                 result_url=base + "/executions/" + run)
 
 

@@ -16,7 +16,7 @@ Web과 Android에서 검증할 내용을 자연어로 입력하면 AI가 화면�
 
 Android 후보 APK의 승인된 스모크 검사를 병합 필수 조건으로 설정할 수 있습니다. 별도 AI 검사는 변경 명세에서 테스트를 만들고 사람 승인 없이 녹화하고 시범 재생합니다. **AI 생성 테스트**에서 미검증 항목과 결함 의심 화면을 확인하고, 장기 회귀에 사용할 버전만 검토해 승인합니다. 스모크 묶음 편입은 별도로 결정합니다.
 
-[PR 검증 설계와 연결 방법](docs/design/PR_FEATURE_TESTS.md)
+각 Android 프로젝트의 CI는 서명된 APK를 같은 서버에 제출할 수 있습니다. 서버는 토큰별로 허용한 프로젝트, 승인된 묶음 버전, 전용 기기와 서명을 확인합니다. [CI API 연동과 실행 예제](docs/design/CI_API.md) · [PR 검증 설계](docs/design/PR_FEATURE_TESTS.md)
 
 ## 녹화에서 회귀 테스트까지
 
@@ -61,6 +61,8 @@ python -m venv .venv
 - 로컬 데이터 기본 경로는 `%LOCALAPPDATA%\AIQA`입니다. 변경하려면 서버 시작 전에 `AIQA_RUNTIME_ROOT`를 지정합니다. [서버 설정](src/aiqa/config.py)은 프로세스 환경변수를 읽으며 루트의 `.env`는 자동으로 불러오지 않습니다. API 키는 저장소에 올리지 마세요.
 
 ### API와 화면 기본 검사
+
+이 저장소의 [Platform smoke](.github/workflows/qa-regression.yml)는 PR과 `master` 푸시 때 [핵심 10건](tests/fixtures/quality/smoke.txt)을 검사합니다. 로그인·권한 회수, 승인본 보존, 증거와 판정, CI 접수·재시도, 워커 장애, AI 참고 검사 분리를 확인합니다. 격리된 PostgreSQL과 테스트 대역을 사용해 운영 DB, 실제 기기, 유료 AI 없이 실행합니다. [전체 회귀](.github/workflows/qa-full.yml)는 GitHub Actions에서 수동으로 실행합니다.
 
 ```powershell
 .\.venv\Scripts\python.exe -B -m pytest tests/unit/test_bootstrap.py tests/integration/test_bootstrap_http.py tests/acceptance/test_bootstrap_page.py -q

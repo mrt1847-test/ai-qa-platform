@@ -5,9 +5,9 @@ import logging
 from uuid import UUID
 
 from aiqa.contracts.jobs import IdempotencyKey
-from aiqa.domain.ci_runs import configured_scope, refresh_runs
+from aiqa.domain.ci_access import current_feature
+from aiqa.domain.ci_runs import refresh_runs
 from aiqa.domain.executions import enqueue_execution, execution_item_pins, preview_execution
-from aiqa.domain.pr_features import configuration
 from aiqa.models.safety import _can_send
 from aiqa.recording.check_bindings import load_check_binding_context, save_check_bindings
 from aiqa.recording.mobile_agent_admission import require_recording_report, runtime_for_app
@@ -131,8 +131,7 @@ def advance(store, app, worker):
         actor=Actor(UUID(row["actor_id"]),UUID(row["project_id"]),False)
         c.execute("SAVEPOINT advance_pr")
         try:
-            if (configuration() != (row["actor_id"],row["environment_id"],row["stage"])
-                    or configured_scope().key != row["scope_hash"]
+            if (current_feature(row["scope_hash"]) != (row["actor_id"],row["environment_id"],row["stage"])
                     or not _can_send(c,row["project_id"],row["actor_id"],store.config.hosted)):
                 raise ValueError("feature permission changed")
             _enqueue(c,app,row,actor)

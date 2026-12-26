@@ -1,6 +1,6 @@
-"""Run submit, smoke and feature in separate trusted GitHub Actions jobs using Python 3.11+."""
+"""Submit a candidate APK, gate smoke and fetch optional advisory results from any trusted CI."""
 import argparse
-from hashlib import file_digest
+from hashlib import file_digest, sha256
 from http.client import HTTPSConnection, HTTPException
 import json
 import os
@@ -12,8 +12,10 @@ from urllib.parse import urlsplit
 from uuid import UUID
 
 
-def check_result(mode, body, run, commit, github, digest):
-    if (body["run_id"],body["commit_sha"],body["github_run_id"],body["apk_sha256"]) != (run,commit,github,digest):
+def check_result(mode, body, run, commit, external, digest, *, generic=False):
+    identity = body["ci_run_id"] if generic else body["github_run_id"]
+    if (generic and body.get("github_run_id") is not None or
+            (body["run_id"],body["commit_sha"],identity,body["apk_sha256"]) != (run,commit,external,digest)):
         raise ValueError("run identity mismatch")
     status = body["status"]
     if mode == "smoke" and "advisory" not in body:
@@ -74,18 +76,28 @@ def main():
     args = parser.parse_args()
     env = os.environ
     origin = env["AIQA_ORIGIN"].rstrip("/")
-    github, commit = env["GITHUB_RUN_ID"], env["AIQA_COMMIT_SHA"].lower()
+    generic = "AIQA_CI_RUN_ID" in env
+    external = env["AIQA_CI_RUN_ID" if generic else "GITHUB_RUN_ID"]
+    commit = env["AIQA_COMMIT_SHA"].lower()
+    if not re.fullmatch(r"[a-zA-Z0-9_.:-]{1,80}" if generic else r"[1-9][0-9]{0,19}", external):
+        raise ValueError("invalid CI run ID")
     base = "/api/v1/ci/runs"
     if args.mode=="submit":
         with args.apk.open("rb") as file:
             digest=file_digest(file,"sha256").hexdigest()
             file.seek(0)
+            key = ("ci-"+sha256((external+":"+commit).encode()).hexdigest() if generic
+                   else "smoke-"+external+"-"+commit)
+            header = "X-CI-Run-ID" if generic else "X-GitHub-Run-ID"
             response=request(origin,base,file, **{"X-Commit-SHA":commit,"X-APK-SHA256":digest,
-                "X-GitHub-Run-ID":github,"Content-Type":"application/vnd.android.package-archive",
-                "Idempotency-Key":"smoke-"+github+"-"+commit,"Content-Length":str(os.fstat(file.fileno()).st_size)})
+                header:external,"Content-Type":"application/vnd.android.package-archive",
+                "Idempotency-Key":key,"Content-Length":str(os.fstat(file.fileno()).st_size)})
         run=str(UUID(response["run_id"]))
-        with open(env["GITHUB_OUTPUT"],"a",encoding="utf8") as out:
-            out.write(f"run_id={run}\napk_sha256={digest}\n")
+        if env.get("GITHUB_OUTPUT"):
+            with open(env["GITHUB_OUTPUT"],"a",encoding="utf8") as out:
+                out.write(f"run_id={run}\napk_sha256={digest}\n")
+        else:
+            print(json.dumps(dict(run_id=run, apk_sha256=digest)))
         return 0
     run = str(UUID(env["AIQA_RUN_ID"]))
     digest = env["AIQA_APK_SHA256"]
@@ -101,7 +113,7 @@ def main():
     end = time.monotonic()+int(env.get("AIQA_WAIT_SECONDS","3900"))
     while time.monotonic()<end:
         result=request(origin,path)
-        code=check_result(args.mode,result,run,commit,github,digest)
+        code=check_result(args.mode,result,run,commit,external,digest,generic=generic)
         if code is not None:
             summary(result,origin)
             return code

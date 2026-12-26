@@ -22,6 +22,64 @@ from worker_presence_support import seed_inventory, seed_presence, seed_resource
 PATH = "/api/v1/ci/runs"
 
 
+def ci_profile(f, token):
+    return dict(token_sha256=hashlib.sha256(token.encode()).hexdigest(),
+                project_id=f["pid"], suite_version_id=f["suite_version"],
+                resource_id=f["resource"], signer_sha256="a"*64)
+
+
+def test_external_ci_token_isolates_projects_and_retries(ci, monkeypatch):
+    token, other = uuid4().hex, uuid4().hex
+    first = ci_profile(ci, token)
+    second = dict(ci_profile(ci, other), project_id=str(uuid4()))
+    monkeypatch.setenv("AIQA_CI_SCOPES_JSON", json.dumps([second, first]))
+    assert request(ci).status_code == 401  # no legacy fallback
+    headers = dict(ci["headers"], Authorization="Bearer "+token)
+    headers.pop("X-GitHub-Run-ID")
+    headers["X-CI-Run-ID"] = "pipeline:release-42.7"
+    f = dict(ci, headers=headers)
+    run = start(f)
+    assert start(f) == run
+    result = poll(f, run)
+    assert result["ci_run_id"] == "pipeline:release-42.7" and result["github_run_id"] is None
+    assert request(f, headers={**headers, "X-CI-Run-ID":"new"}).status_code == 409
+    other_headers = dict(headers, Authorization="Bearer "+other)
+    assert request(f, "GET", PATH+"/"+run, headers=other_headers).status_code == 404
+    assert request(f, headers=other_headers).status_code == 503
+    assert request(f, headers={**headers, "X-GitHub-Run-ID":"25"}).status_code == 422
+    assert request(f, headers={**headers, "X-CI-Run-ID":"bad id"}).status_code == 422
+    monkeypatch.setenv("AIQA_CI_SCOPES_JSON", json.dumps([second]))
+    assert request(f, "GET", PATH+"/"+run).status_code == 401
+
+
+def test_ci_registry_rejects_ambiguous_or_partial_configuration(ci, monkeypatch):
+    profile = ci_profile(ci, ci["headers"]["Authorization"].split()[1])
+    for raw in ("", "{}", "invalid", json.dumps([profile, profile]),
+                json.dumps([profile, dict(profile, project_id=str(uuid4()))]),
+                json.dumps([dict(profile, signer_sha256="")]),
+                json.dumps([dict(profile, feature_stage="DEV")])):
+        monkeypatch.setenv("AIQA_CI_SCOPES_JSON", raw)
+        assert request(ci).status_code == 503
+    with ci["store"].read_transaction() as c:
+        assert c.execute("SELECT COUNT(*) FROM ci_runs").fetchone()[0] == 0
+
+
+def test_ci_openapi_describes_results_and_separate_advisory(ci):
+    spec = ci["app"].openapi()
+    for suffix, keys in (("", {"deployable","ci_run_id","cases","result_url"}),
+                         ("/feature-tests", {"coverage","advisory","verdict","ci_run_id"})):
+        for operation, code in (("post","202"),("get","200")):
+            path = PATH + ("/{run_id}" if suffix or operation == "get" else "") + suffix
+            response = spec["paths"][path][operation]["responses"][code]
+            ref = response["content"]["application/json"]["schema"]["$ref"]
+            model = spec["components"]["schemas"][ref.split("/")[-1]]
+            if operation == "get":
+                assert keys.issubset(model["required"])
+                assert ("deployable" in model["properties"]) == (not suffix)
+            else:
+                assert ("feature_id" if suffix else "run_id") in model["required"]
+
+
 def request(f, method="POST", path=PATH, *, headers=None, content=None):
     async def run():
         async with httpx.AsyncClient(transport=httpx.ASGITransport(app=f["app"]), base_url="http://127.0.0.1") as client:
@@ -86,8 +144,10 @@ def start(f):
 
 
 def poll(f, run):
+    from aiqa.api.ci_contracts import SmokeReport
     response = request(f,"GET",PATH+"/"+run)
     assert response.status_code==200, response.text
+    SmokeReport.model_validate(response.json(), strict=True)
     return response.json()
 
 
@@ -114,6 +174,7 @@ def test_scope_hash_duplicate_and_claim(ci, monkeypatch):
     assert request(ci,headers={**headers,"Idempotency-Key":"other"}).status_code == 409
     assert request(ci,"GET",PATH+"/"+run,headers={}).status_code == 401
     result = poll(ci,run)
+    assert result["ci_run_id"] == result["github_run_id"] == "25"
     assert result["status"] == "queued" and not result["deployable"]
     assert result["apk_sha256"] == headers["X-APK-SHA256"] and len(result["cases"]) == 1
     assert claim(ci,capable=False).status_code == 204
@@ -150,7 +211,7 @@ def prepared_job(ci, tmp_path, *, wrong_installed_hash=False, claimed=None):
     from aiqa.worker.dispatch_journal import DispatchJournal
     from aiqa.worker.http_client import WorkerHttpClient, WorkerClientSettings, SyncASGITransport
     from test_rx_34 import _observation
-    from test_rx_75 import FakeAdb, ADB, _done
+    from test_rx_75 import FakeAdb, _done
     if claimed is None:
         run = start(ci)
         with WorkerHttpClient(WorkerClientSettings("https://127.0.0.1", ci["worker_token"]),
@@ -178,7 +239,8 @@ def prepared_job(ci, tmp_path, *, wrong_installed_hash=False, claimed=None):
         client.acknowledge(project_id=ci["pid"],job_id=job["job_id"],generation=1,runner_nonce=str(uuid4()),
                            now=datetime.now(timezone.utc).isoformat(), idempotency_key="ack-"+job["attempt_id"])
         p = AndroidTargetPreparer(capture=lambda:_observation(),launch=launch,client=client,
-            journal=DispatchJournal(tmp_path/"ci.jsonl"),build_driver=app_builds.AdbInstallDriver(ADB,SERIAL,run=adb),
+            journal=DispatchJournal(tmp_path/"ci.jsonl"),
+            build_driver=app_builds.AdbInstallDriver(tmp_path / "adb", SERIAL, run=adb),
             ci_sources=(http_app_build_fetcher(client), http_apk_provider(client,tmp_path/"apk")))
         if wrong_installed_hash:
             from aiqa.worker.android_prepare import AppPreparationFailed

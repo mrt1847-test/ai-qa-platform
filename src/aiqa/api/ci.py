@@ -1,9 +1,7 @@
-"""Bearer-only GitHub Actions ingress. The HTTP body is a single raw APK."""
+"""Bearer-only CI ingress. The HTTP body is a single raw APK."""
 from __future__ import annotations
 
 import hashlib
-import hmac
-import os
 import re
 from datetime import datetime, timezone
 from uuid import UUID
@@ -13,7 +11,9 @@ from fastapi.security import HTTPBearer
 from fastapi.responses import JSONResponse
 from starlette.concurrency import run_in_threadpool
 
-from aiqa.domain.ci_runs import CiRejected, configured_scope, admit, check_device, prior_run, refresh_runs, suite_size
+from aiqa.api.ci_contracts import AdvisoryReport, CiError, FeatureAccepted, RunAccepted, SmokeReport
+from aiqa.domain.ci_access import CiRejected, authenticate
+from aiqa.domain.ci_runs import admit, check_device, prior_run, refresh_runs, suite_size
 from aiqa.domain.executions import ExecutionRejected
 from aiqa.domain.hashing import canonical_hash
 from aiqa.environments.app_builds import ApkInspectionSpec, ApkRejected, register_app_build_staged
@@ -22,14 +22,11 @@ from aiqa.store.database import migrate_store
 
 
 def _scope(request):
-    cfg = os.environ
-    digest = cfg.get("AIQA_CI_TOKEN_SHA256", "")
     values = request.headers.getlist("authorization")
     match = re.fullmatch(r"Bearer ([A-Za-z0-9._~+/=-]{32,512})", values[0]) if len(values) == 1 else None
-    if not match or not re.fullmatch("[a-f0-9]{64}", digest) or not hmac.compare_digest(
-            hashlib.sha256(match[1].encode()).hexdigest(), digest):
+    if not match:
         raise CiRejected("unauthorized", 401)
-    return configured_scope()
+    return authenticate(match[1])
 
 
 def _header(request, name, pattern):
@@ -39,8 +36,17 @@ def _header(request, name, pattern):
     return values[0]
 
 
-def _submit(app, scope, key, digest, commit, github, apk):
-    fingerprint = canonical_hash(dict(apk=digest, commit=commit, github=github), "canon-json-v1")
+def _external_id(request):
+    if "X-CI-Run-ID" in request.headers:
+        if "X-GitHub-Run-ID" in request.headers:
+            raise CiRejected("ambiguous_ci_run_id")
+        return "ci:" + _header(request, "X-CI-Run-ID", r"[a-zA-Z0-9_.:-]{1,80}")
+    return _header(request, "X-GitHub-Run-ID", r"[1-9][0-9]{0,19}")
+
+
+def _submit(app, scope, key, digest, commit, external, apk):
+    # Retain the original canonical key for retries of previously accepted GitHub requests.
+    fingerprint = canonical_hash(dict(apk=digest, commit=commit, github=external), "canon-json-v1")
     store = app.state.open_store()
     try:
         migrate_store(store)
@@ -64,7 +70,7 @@ def _submit(app, scope, key, digest, commit, github, apk):
         if build.content_hash != "sha256:" + digest:
             raise CiRejected("apk_hash_mismatch")
         with store.transaction() as c:
-            return admit(c, scope, key, fingerprint, commit, github, build)
+            return admit(c, scope, key, fingerprint, commit, external, build)
     finally:
         store.close()
 
@@ -92,20 +98,23 @@ def _response(data, status=200):
 def install_ci(app):
     bearer = HTTPBearer(scheme_name="CI", auto_error=False, description="Dedicated CI token for a server-pinned Android suite and device.")
     headers = {
-        "Idempotency-Key": "Stable request ID. Reuse for retries of the same APK, commit and GitHub run.",
+        "Idempotency-Key": "Stable request ID. Reuse for retries of the same APK, commit and CI run.",
         "X-APK-SHA256": "SHA-256 of the raw APK, 64 hex characters.",
         "X-Commit-SHA": "Full Git commit SHA, 40 or 64 hex characters.",
-        "X-GitHub-Run-ID": "Positive decimal GitHub Actions run ID.",
+        "X-CI-Run-ID": "External pipeline ID, 1-80 ASCII letters, digits or ._:-. Supply exactly one run ID header.",
+        "X-GitHub-Run-ID": "Legacy positive decimal GitHub Actions run ID. Omit when using X-CI-Run-ID.",
     }
     binary = {"schema": {"type": "string", "format": "binary"}}
 
+    errors = {status: {"model": CiError, "description": message} for status, message in {
+        401: "Invalid CI credential", 403: "Feature permission denied", 404: "Run not found in scope",
+        409: "Idempotency conflict or device busy", 413: "Payload too large", 415: "Unsupported media type",
+        422: "Invalid request, APK or approved suite", 503: "CI configuration or worker unavailable"
+    }.items()}
     @app.post("/api/v1/ci/runs", status_code=202, tags=["CI"], dependencies=[Depends(bearer)],
-              responses={401: {"description": "Invalid CI credential"},
-                         409: {"description": "Idempotency conflict or device busy"},
-                         422: {"description": "Invalid metadata, APK or approved suite"},
-                         503: {"description": "CI configuration or worker unavailable"}},
+              response_model=RunAccepted, responses=errors,
               openapi_extra={
-                  "parameters": [{"name": name, "in": "header", "required": True, "description": info,
+                  "parameters": [{"name": name, "in": "header", "required": not name.endswith("-Run-ID"), "description": info,
                                   "schema": {"type": "string"}} for name, info in headers.items()],
                   "requestBody": {"required": True, "content": {
                       "application/vnd.android.package-archive": binary, "application/octet-stream": binary}},
@@ -117,7 +126,7 @@ def install_ci(app):
             key = _header(request, "Idempotency-Key", r"[a-zA-Z0-9_.:-]{1,128}")
             digest = _header(request, "X-APK-SHA256", r"[a-fA-F0-9]{64}").lower()
             commit = _header(request, "X-Commit-SHA", r"[a-fA-F0-9]{40}(?:[a-fA-F0-9]{24})?").lower()
-            github = _header(request, "X-GitHub-Run-ID", r"[1-9][0-9]{0,19}")
+            external = _external_id(request)
             if request.query_params or request.headers.get("content-type", "").split(";")[0] not in (
                     "application/vnd.android.package-archive", "application/octet-stream"):
                 raise CiRejected("expected_raw_apk", 415)
@@ -131,14 +140,15 @@ def install_ci(app):
                 raise CiRejected("apk_hash_mismatch")
             apk = bytes(blob)
             del blob
-            run = await run_in_threadpool(_submit, app, scope, key, digest, commit, github, apk)
+            run = await run_in_threadpool(_submit, app, scope, key, digest, commit, external, apk)
             return _response({"run_id": run}, 202)
         except CiRejected as exc:
             return _response({"error": exc.code}, exc.status)
         except (ApkRejected, ArtifactRejected, ExecutionRejected):
             return _response({"error": "apk_or_suite_invalid"}, 422)
 
-    @app.get("/api/v1/ci/runs/{run_id}", tags=["CI"], dependencies=[Depends(bearer)])
+    @app.get("/api/v1/ci/runs/{run_id}", tags=["CI"], dependencies=[Depends(bearer)],
+             response_model=SmokeReport, responses=errors)
     def read(run_id: str, request: Request):
         """Poll queued/running until passed, failed or timed_out. Only deployable=true permits release.
 
@@ -155,9 +165,10 @@ def install_ci(app):
             return _response({"error": exc.code}, exc.status)
 
 
-    @app.get("/api/v1/ci/runs/{run_id}/feature-tests",tags=["CI"],dependencies=[Depends(bearer)])
+    @app.get("/api/v1/ci/runs/{run_id}/feature-tests",tags=["CI"],dependencies=[Depends(bearer)],
+             response_model=AdvisoryReport, responses=errors)
     @app.post("/api/v1/ci/runs/{run_id}/feature-tests",tags=["CI"],dependencies=[Depends(bearer)],
-              status_code=202,openapi_extra={
+              response_model=FeatureAccepted, responses=errors, status_code=202,openapi_extra={
                   "parameters":[{"name":"Idempotency-Key","in":"header","required":True,"schema":{"type":"string"}}],
                   "requestBody":{"required":True,"content":{"application/json":{"schema":{
                       "type":"object","additionalProperties":False,"required":["pr_number","title","requirements"],

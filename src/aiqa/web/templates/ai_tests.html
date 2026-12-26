@@ -8,7 +8,7 @@
 {% if detail %}
 <section class="panel">
   <h2>PR #{{ detail.pr_number }} · {{ detail.title }}</h2>
-  <p><strong>{{ states[detail.status] }}</strong> · {{ "결함 의심" if detail.verdict=="FAIL" else "모든 요구사항 통과" if detail.verdict=="PASS" else "전체 판정 보류" }} · 커밋 <code>{{ detail.commit_sha[:12] }}</code> · GitHub 실행 {{ detail.github_run_id }}</p>
+  <p><strong>{{ states[detail.status] }}</strong> · {{ "결함 의심" if detail.verdict=="FAIL" else "모든 요구사항 통과" if detail.verdict=="PASS" else "전체 판정 보류" }} · 커밋 <code>{{ detail.commit_sha[:12] }}</code> · CI 실행 {{ detail.ci_run_id }}</p>
   <p>요구사항 {{ detail.coverage.total }}개 중 테스트 생성 {{ detail.coverage.planned }}개 · 판정 완료 {{ detail.coverage.evaluated }}개</p>
   {% if detail.reason %}<p role="status">{{ reasons.get(detail.reason,detail.reason) }}</p>{% endif %}
   <details><summary>빌드 정보와 요구사항별 검증 범위</summary>

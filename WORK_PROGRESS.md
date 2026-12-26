@@ -6,6 +6,9 @@
 
 ## PR 검증 추가 작업
 
+- [플랫폼 스모크](.github/workflows/qa-regression.yml) 구성과 동일한 10건을 로컬 격리 PostgreSQL에서 검증했다. 누락·건너뛰기 0건. [전체 회귀](.github/workflows/qa-full.yml)는 수동 실행으로 분리했다. 이전 [전체 검사 실패](https://github.com/mrt1847-test/ai-qa-platform/actions/runs/51922472242)는 별도 추적 대상이다.
+- [범용 Android CI API](docs/design/CI_API.md)에 토큰별 프로젝트·승인 묶음·기기·서명 연결, 외부 CI 실행 ID, 응답 명세와 호출 도구를 추가했다. CI·PR·검사 도구 선별 테스트 44건 통과. 스모크와 일부 중복된다. 운영 설정, 배포, 실제 외부 파이프라인 연동은 이 기록에 포함하지 않는다.
+
 [PR-01~05](docs/design/PR_FEATURE_TESTS.md) · PR 기능, 기존 CI, 워커, 모델 증거, DB 이전 관련 선별 테스트 73건 통과. [GitHub 작업 예시](docs/design/pr-checks.example.yml)의 YAML 구문과 필수·참고 검사 간 의존 관계도 확인했다.
 
 기존 필수 스모크 실행에 선택형 AI 검사를 연결했다. Markdown 요구사항에서 후보 생성, 앱 초기화, 원본 녹화 작업 배정, 단일 시범 재생, 증거 기반 판정 및 승인 화면 연결을 로컬에서 검증했다. 데이터베이스는 SQLite와 격리된 PostgreSQL을 사용했다. 모델 응답과 ADB는 대역이며 녹화와 재생의 일부 증거는 테스트 픽스처다. 실제 운영 앱 배포, GitHub 필수 검사 설정, 유료 모델·기기 수용과 사람이 직접 승인하는 과정은 PR-06에 남겨 둔다. 아래 과거 집계에는 신규 작업을 합산하지 않는다.
@@ -24,7 +27,7 @@
 
 - **로컬 제품 커밋 `019767c`**에서 [Python 2,281건과 Node 71건](docs/history/2026-12-26/validation/tasks/QR-09.md)이 통과했습니다. PostgreSQL 23건은 Python 결과에 포함됩니다.
 - **도쿄 운영 환경**의 [마지막 확인 기록](docs/validation/tasks/HS-4.md)은 Fly v11 `5bd28b8`입니다. Supabase 계정·관리자 권한·비공개 버킷과 [AOS16 워커 연결](docs/validation/tasks/HS-5.md)을 확인했습니다. 이 기록만으로 이후 배포 여부는 확인할 수 없습니다.
-- **실제 녹화와 재생**은 이전 [Mobile-Agent 시험](docs/history/2026-12-26/validation/tasks/AI-LIVE-03.md)과 도쿄 환경의 [HS-6](docs/validation/tasks/HS-6.md)을 구분합니다. 도쿄에서 운영 모델을 연결해 저장·시범·사람 승인·정식 재생을 확인하는 절차가 남았습니다.
+- **실제 녹화와 재생**은 이전 [Mobile-Agent 시험](docs/history/2026-12-26/validation/tasks/AI-LIVE-03.md)과 도쿄 환경의 [HS-6](docs/validation/tasks/HS-6.md)을 구분합니다. **사용자 확인 완료:** 시범 재생을 통과한 Android 녹화본 1건을 사람이 승인하고, 그 승인본으로 정식 회귀를 1회 실행했습니다. 해당 실행의 AI 호출 수와 워커 오프라인 검증은 HS-6에 남아 있습니다.
 
 ## 남은 개선과 검증 범위
 

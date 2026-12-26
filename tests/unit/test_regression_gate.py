@@ -1,6 +1,29 @@
 from tools.check_regression import violations
 
 
+def test_smoke_manifest_must_match_every_executed_case_including_parameters(tmp_path, monkeypatch):
+    import json
+    import sys
+    import pytest
+    from tools import check_regression, regression_inventory
+    selected = tmp_path / "smoke.txt"
+    selected.write_text("test_case[missing]\n", encoding="utf8")
+    inventory = tmp_path / "smoke.json"
+    monkeypatch.setattr(check_regression, "SMOKE", selected, raising=False)
+    monkeypatch.setattr(sys, "argv", ["gate", "smoke", str(inventory)])
+    rows = [[*regression_inventory.key("test_case[missing]", phase), "passed", ""]
+            for phase in ("setup", "call", "teardown")]
+    def run(events):
+        inventory.write_text(json.dumps(dict(collected=1, exitstatus=0, reports=events)), encoding="utf8")
+        with pytest.raises(SystemExit) as outcome:
+            check_regression.main()
+        return outcome.value.code
+    assert run(rows) == 0
+    assert run([[rows[0][0],"setup","skipped",""], rows[2]]) == 1
+    selected.write_text("test_case[missing]\nother\n", encoding="utf8")
+    assert run(rows) == 1
+
+
 def test_empty_incomplete_and_failed_inventories_cannot_pass():
     old = {('case', 'call')}
     ok = [['case', phase, 'passed', ''] for phase in ('setup', 'call', 'teardown')]

@@ -27,3 +27,6 @@ tests/integration/test_hs2_postgres.py::test_upgrade_preserves_existing_data[005
 tests/integration/test_hs2_postgres.py::test_upgrade_preserves_existing_data[0057_ai_safety]
 tests/integration/test_hs2_postgres.py::test_upgrade_preserves_existing_data[0058_apk_identity]
 tests/integration/test_hs2_postgres.py::test_upgrade_preserves_existing_data[0059_ci_runs]
+tests/integration/test_hs2_postgres.py::test_parallel_dispatch_safety_across_postgres_connections
+tests/integration/test_ci_runs.py::test_ci_postgres_admission_and_decision
+tests/integration/test_pr_features.py::test_pr_postgres_worker_and_trial

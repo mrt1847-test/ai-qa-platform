@@ -2,52 +2,14 @@
 from __future__ import annotations
 
 import json
-import os
-import re
-from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from uuid import UUID, NAMESPACE_URL, uuid5
 
 from aiqa.contracts.jobs import IdempotencyKey
 from aiqa.domain.executions import cancel_execution, enqueue_execution, execution_item_pins, preview_execution
-from aiqa.domain.hashing import canonical_hash
+from aiqa.domain.ci_access import CiRejected
 from aiqa.domain.resource_readiness import resource_readiness
 from aiqa.store.models import Actor, Transaction
-
-
-class CiRejected(Exception):
-    def __init__(self, code, status=422):
-        self.code, self.status = code, status
-
-
-@dataclass(frozen=True)
-class Scope:
-    project: UUID
-    suite: UUID
-    resource: UUID
-    timeout: int
-    signer: str = ""
-
-    @property
-    def key(self):
-        return canonical_hash([str(self.project), str(self.suite), str(self.resource), self.signer], "canon-json-v1")
-
-    @property
-    def actor(self):
-        return Actor(uuid5(NAMESPACE_URL, "aiqa:ci:" + self.key), self.project, False)
-
-
-def configured_scope():
-    cfg = os.environ
-    try:
-        timeout = int(cfg.get("AIQA_CI_TIMEOUT_SECONDS", "3600"))
-        signer = cfg.get("AIQA_CI_SIGNER_SHA256", "").lower()
-        if timeout <= 0 or timeout > 86400 or signer and not re.fullmatch("[0-9a-f]{64}", signer):
-            raise ValueError()
-        return Scope(UUID(cfg["AIQA_CI_PROJECT_ID"]), UUID(cfg["AIQA_CI_SUITE_VERSION_ID"]),
-                     UUID(cfg["AIQA_CI_RESOURCE_ID"]), timeout, signer)
-    except (KeyError, ValueError):
-        raise CiRejected("ci_not_configured", 503) from None
 
 
 def prior_run(c, scope, key, fingerprint):
@@ -151,7 +113,7 @@ def required_checks(definition):
     return [x for step in definition.get("steps", []) for x in step.get("expected", [])] + definition.get("final_expected", [])
 
 
-def admit(c, scope, key, fingerprint, commit, github, build):
+def admit(c, scope, key, fingerprint, commit, external, build):
     existing = prior_run(c, scope, key, fingerprint)
     if existing:
         return existing
@@ -164,7 +126,7 @@ def admit(c, scope, key, fingerprint, commit, github, build):
     if not build.ready or not build.signer_sha256 or (scope.signer and scope.signer != build.signer_sha256):
         raise CiRejected("apk_not_verified")
     tx, actor = Transaction(c), scope.actor
-    payload = dict(name="GitHub " + github + " · " + commit[:12], purpose="regression", source="suite",
+    payload = dict(name="CI " + external.removeprefix("ci:") + " · " + commit[:12], purpose="regression", source="suite",
                    suite_version_id=str(scope.suite), failure_policy="continue", self_healing_enabled=False,
                    build_id=str(build.build_id), exclusions=[])
     preview = preview_execution(tx, actor, scope.project, payload)
@@ -182,7 +144,7 @@ def admit(c, scope, key, fingerprint, commit, github, build):
     c.execute("""INSERT INTO ci_runs(run_id,project_id,scope_hash,request_key,request_hash,github_run_id,
         commit_sha,build_id,apk_hash,suite_version_id,resource_id,worker_id,native_id,item_count,created_at,deadline,state)
         VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'active')""",
-        (run, project, scope.key, key, fingerprint, github, commit, str(build.build_id), build.content_hash,
+        (run, project, scope.key, key, fingerprint, external, commit, str(build.build_id), build.content_hash,
          str(scope.suite), str(scope.resource), worker, serial, count, now.isoformat(), deadline))
     for job in receipt.job_ids:
         row = c.execute("SELECT limits FROM jobs WHERE project_id=? AND job_id=?", (project, str(job))).fetchone()

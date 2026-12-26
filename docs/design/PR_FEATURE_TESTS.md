@@ -70,6 +70,8 @@
 
 ## 준비와 연결
 
+여러 프로젝트를 같은 서버에 연결하거나 GitHub 이외의 CI를 쓸 때는 [범용 Android CI API](CI_API.md)를 따른다. 아래 1~2번의 단일 프로젝트 설정은 `AIQA_CI_SCOPES_JSON`이 없을 때 적용한다. 앱 저장소에서 사용하는 예제와 플랫폼 자체 개발용 스모크 검사는 독립적이다.
+
 1. 서버와 워커를 함께 갱신하고 DB 마이그레이션 `0060_pr_features`를 적용한다. 기존 `AIQA_CI_TOKEN_SHA256`, `AIQA_CI_PROJECT_ID`, `AIQA_CI_SUITE_VERSION_ID`, `AIQA_CI_RESOURCE_ID`를 사용한다. 스모크에 결정적 검증만 들어 있는 승인 묶음을 지정한다. AI 검사를 활성화하려면 `AIQA_CI_SIGNER_SHA256`에 허용한 테스트 APK 서명 인증서의 SHA-256 64자리 hex도 지정한다.
 2. 서버의 `AIQA_CI_FEATURE_ACTOR_ID`는 AI 호출 권한이 있는 프로젝트 운영자 또는 관리자 UUID다. 전용 운영자 사용을 권장한다. `AIQA_CI_FEATURE_ENVIRONMENT_REVISION_ID`는 같은 프로젝트·패키지의 Android 환경 리비전 UUID다. `AIQA_CI_FEATURE_STAGE`는 DEV 또는 STG다. 이 선언은 실제 API 서버나 네트워크를 격리하지 않는다. 운영 계정, 고객 데이터와 실제 거래가 불가능한 빌드 및 전용 기기를 먼저 준비한다. 기기의 해당 앱 데이터는 녹화와 재생 전에 각각 지워진다.
 3. 서버의 OpenAI 연결, 원본 Mobile-Agent용 `gpt-6-luna` 작성 모델, 필요한 경우 화면 검증 연결, 현재 원본 녹화에 필요한 `estimate` 가격 모드를 확인한다. 계획 호출은 기존 비밀 참조와 감사 기록을 사용한다. 명세와 목표, 실제 화면이 모델에 전달될 수 있으므로 공개 가능한 테스트 데이터만 넣는다. 일일 횟수나 월간 비용 제한은 추가하지 않는다.

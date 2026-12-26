@@ -68,8 +68,10 @@ def send(f, body=DOC, method="POST", **changes):
 
 
 def report(f):
+    from aiqa.api.ci_contracts import AdvisoryReport
     response = send(f, method="GET")
     assert response.status_code == 200, response.text
+    AdvisoryReport.model_validate(response.json(), strict=True)
     return response.json()
 
 
@@ -131,6 +133,30 @@ def test_scoped_worker_and_recording(feature):
     assert job["snapshot"]["limits"]["build_hash"]=="sha256:"+f["headers"]["X-APK-SHA256"]
     assert job["physical_key_id"]==f["resource"]
     assert report(f)["cases"][0]["status"]=="recording"
+    assert not poll(f,f["run"])["deployable"]
+
+
+def test_feature_permissions_follow_selected_profile_at_dispatch(feature, monkeypatch):
+    import os
+    from test_ci_runs import ci_profile
+    f = feature
+    profile = ci_profile(f, f["headers"]["Authorization"].split()[1])
+    second_token = uuid4().hex
+    other = dict(ci_profile(f, second_token), project_id=str(uuid4()))
+    monkeypatch.setenv("AIQA_CI_SCOPES_JSON", json.dumps([other, profile]))
+    assert send(f).status_code == 503
+    assert not f["calls"]
+    for key in ("ACTOR_ID","ENVIRONMENT_REVISION_ID","STAGE"):
+        profile["feature_"+key.lower()] = os.environ["AIQA_CI_FEATURE_"+key]
+        monkeypatch.delenv("AIQA_CI_FEATURE_"+key)
+    monkeypatch.setenv("AIQA_CI_SCOPES_JSON", json.dumps([other, profile]))
+    submit(f)
+    assert report(f)["ci_run_id"] == "25"
+    assert send(f, method="GET", Authorization="Bearer "+second_token).status_code == 404
+    assert send(f, Authorization="Bearer "+second_token).status_code == 404
+    assert send(f, method="GET", Authorization="Bearer "+uuid4().hex).status_code == 401
+    finish_smoke(f)
+    assert claim(dict(f,worker_token=f["worker_ci"])).status_code == 200
     assert not poll(f,f["run"])["deployable"]
 
 

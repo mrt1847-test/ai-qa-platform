@@ -1,27 +1,14 @@
 """One idempotent advisory per immutable smoke run. No approval or release writes."""
 import json
-import os
 from datetime import datetime, timedelta, timezone
 from uuid import UUID, uuid4
 
-from aiqa.domain.ci_runs import CiRejected
+from aiqa.domain.ci_access import CiRejected, run_identity
 from aiqa.domain.ci_results import execution_cases
 from aiqa.domain.hashing import canonical_hash
 from aiqa.domain.pr_plan import create_candidate, generate
 from aiqa.models.safety import _can_send
 from aiqa.store.models import Actor
-
-
-def configuration():
-    try:
-        env = os.environ
-        stage = env["AIQA_CI_FEATURE_STAGE"]
-        if stage not in ("DEV","STG"):
-            raise ValueError()
-        return (str(UUID(env["AIQA_CI_FEATURE_ACTOR_ID"])),
-                str(UUID(env["AIQA_CI_FEATURE_ENVIRONMENT_REVISION_ID"])), stage)
-    except (ValueError,KeyError):
-        raise CiRejected("feature_tests_disabled",503) from None
 
 
 def submit(store, app, scope, run, key, doc):
@@ -42,7 +29,9 @@ def submit(store, app, scope, run, key, doc):
             if len(prior)!=1 or tuple(prior[0][1:])!=(key,fingerprint):
                 raise CiRejected("idempotency_conflict",409)
             return prior[0][0]
-        owner, environment, stage = configuration()
+        if scope.feature is None:
+            raise CiRejected("feature_tests_disabled", 503)
+        owner, environment, stage = scope.feature
         build, package, signer = target
         env = c.execute("SELECT body_json FROM environment_revisions WHERE project_id=? AND revision_id=?",
                         (project,environment)).fetchone()
@@ -135,7 +124,7 @@ def project_report(c,root,project,scope_key,resource,run,origin):
     else:
         verdict = "INCONCLUSIVE"
     return dict(feature_id=feature,run_id=run,pr_number=doc["pr_number"],title=doc["title"],status=state,verdict=verdict,
-        advisory=True,reason=reason,deadline=deadline,commit_sha=commit,github_run_id=github,
+        advisory=True,reason=reason,deadline=deadline,commit_sha=commit,**run_identity(github),
         apk_sha256=digest.removeprefix("sha256:"),requirements=lines,cases=cases,
         coverage=dict(total=len(lines),planned=sum(x["planned"] for x in lines),evaluated=sum(x["evaluated"] for x in lines)),
         result_url=base+"/ai-tests?feature="+feature)
